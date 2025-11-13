@@ -1,11 +1,24 @@
 import { tool } from "@langchain/core/tools";
+import { routeToVendor } from "../../dataflows/interface";
+// Import vendors to register them
+import "../../dataflows/alpha_vantage";
+import "../../dataflows/yfinance";
 
 export const getNewsTool = tool(
     async (args: unknown) => {
         const { query, start_date, end_date } = args as { query: string; start_date: string; end_date: string };
         console.log(`📰 Tool called: getNews for query "${query}" from ${start_date} to ${end_date}`);
-        // 在實際實現中，這裡會調用真實的新聞 API
-        return `關於 "${query}" 的新聞：公司宣布新產品，市場反應正面。`;
+
+        try {
+            // Use the routing system similar to Python's route_to_vendor
+            const result = await routeToVendor("get_news", query, start_date, end_date);
+            return result;
+        } catch (error) {
+            console.error(`❌ Failed to get news for query "${query}":`, error);
+            // Throw error instead of returning mock data
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            throw new Error(`Unable to retrieve news for query "${query}" from ${start_date} to ${end_date}. All data vendors failed. Error: ${errorMessage}`);
+        }
     },
     {
         name: "get_news",
@@ -37,8 +50,17 @@ export const getGlobalNewsTool = tool(
         const lookBack = look_back_days || 7;
         const limitVal = limit || 10;
         console.log(`🌍 Tool called: getGlobalNews for ${curr_date}, look_back: ${lookBack}, limit: ${limitVal}`);
-        // 在實際實現中，這裡會調用真實的全球新聞 API
-        return `全球新聞（${curr_date}，回顧 ${lookBack} 天）：經濟數據顯示增長放緩，市場關注央行政策。`;
+
+        try {
+            // Use the routing system similar to Python's route_to_vendor
+            const result = await routeToVendor("get_global_news", curr_date, lookBack, limitVal);
+            return result;
+        } catch (error) {
+            console.error(`❌ Failed to get global news for ${curr_date}:`, error);
+            // Throw error instead of returning mock data
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            throw new Error(`Unable to retrieve global news for ${curr_date} with look_back ${lookBack}. All data vendors failed. Error: ${errorMessage}`);
+        }
     },
     {
         name: "get_global_news",
@@ -62,6 +84,42 @@ export const getGlobalNewsTool = tool(
                 },
             },
             required: ["curr_date"],
+        },
+    }
+);
+
+export const getInsiderTransactionsTool = tool(
+    async (args: unknown) => {
+        const { ticker, curr_date } = args as { ticker: string; curr_date: string };
+        console.log(`📊 Tool called: getInsiderTransactions for ${ticker} on ${curr_date}`);
+
+        try {
+            // Use the routing system similar to Python's route_to_vendor
+            const result = await routeToVendor("get_insider_transactions", ticker, curr_date);
+            return result;
+        } catch (error) {
+            console.error(`❌ Failed to get insider transactions for ${ticker}:`, error);
+            // Throw error instead of returning mock data
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            throw new Error(`Unable to retrieve insider transactions for ${ticker} on ${curr_date}. All data vendors failed. Error: ${errorMessage}`);
+        }
+    },
+    {
+        name: "get_insider_transactions",
+        description: "Retrieve insider transaction information about a company.",
+        schema: {
+            type: "object",
+            properties: {
+                ticker: {
+                    type: "string",
+                    description: "ticker symbol of the company",
+                },
+                curr_date: {
+                    type: "string",
+                    description: "current date you are trading at, yyyy-mm-dd",
+                },
+            },
+            required: ["ticker", "curr_date"],
         },
     }
 );

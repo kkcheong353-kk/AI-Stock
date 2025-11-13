@@ -1,11 +1,24 @@
 import { tool } from "@langchain/core/tools";
+import { routeToVendor } from "../../dataflows/interface";
+// Import vendors to register them
+import "../../dataflows/alpha_vantage";
+import "../../dataflows/yfinance";
 
 export const getFundamentalsTool = tool(
     async (args: unknown) => {
         const { ticker } = args as { ticker: string };
         console.log(`📊 Tool called: getFundamentals for ${ticker}`);
-        // 在實際實現中，這裡會調用真實的基本面數據 API
-        return `${ticker} 基本面數據：收入增長 15%，利潤率 20%，市盈率 25。`;
+
+        try {
+            // Use the routing system similar to Python's route_to_vendor
+            const result = await routeToVendor("get_fundamentals", ticker);
+            return result;
+        } catch (error) {
+            console.error(`❌ Failed to get fundamentals for ${ticker}:`, error);
+            // Throw error instead of returning mock data
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            throw new Error(`Unable to retrieve fundamentals for ${ticker}. All data vendors failed. Error: ${errorMessage}`);
+        }
     },
     {
         name: "get_fundamentals",
@@ -27,8 +40,17 @@ export const getBalanceSheetTool = tool(
     async (args: unknown) => {
         const { ticker } = args as { ticker: string };
         console.log(`📊 Tool called: getBalanceSheet for ${ticker}`);
-        // 在實際實現中，這裡會調用真實的資產負債表 API
-        return `${ticker} 資產負債表：總資產 1000M，總負債 400M，股東權益 600M。`;
+
+        try {
+            // Use the routing system similar to Python's route_to_vendor
+            const result = await routeToVendor("get_balance_sheet", ticker);
+            return result;
+        } catch (error) {
+            console.error(`❌ Failed to get balance sheet for ${ticker}:`, error);
+            // Throw error instead of returning mock data
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            throw new Error(`Unable to retrieve balance sheet for ${ticker}. All data vendors failed. Error: ${errorMessage}`);
+        }
     },
     {
         name: "get_balance_sheet",
@@ -50,8 +72,17 @@ export const getCashflowTool = tool(
     async (args: unknown) => {
         const { ticker } = args as { ticker: string };
         console.log(`📊 Tool called: getCashflow for ${ticker}`);
-        // 在實際實現中，這裡會調用真實的現金流量表 API
-        return `${ticker} 現金流量表：營運現金流 200M，投資現金流 -50M，融資現金流 -30M。`;
+
+        try {
+            // Use the routing system similar to Python's route_to_vendor
+            const result = await routeToVendor("get_cashflow", ticker);
+            return result;
+        } catch (error) {
+            console.error(`❌ Failed to get cashflow for ${ticker}:`, error);
+            // Throw error instead of returning mock data
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            throw new Error(`Unable to retrieve cashflow for ${ticker}. All data vendors failed. Error: ${errorMessage}`);
+        }
     },
     {
         name: "get_cashflow",
@@ -73,8 +104,17 @@ export const getIncomeStatementTool = tool(
     async (args: unknown) => {
         const { ticker } = args as { ticker: string };
         console.log(`📊 Tool called: getIncomeStatement for ${ticker}`);
-        // 在實際實現中，這裡會調用真實的損益表 API
-        return `${ticker} 損益表：收入 800M，營業利潤 160M，淨利潤 120M。`;
+
+        try {
+            // Use the routing system similar to Python's route_to_vendor
+            const result = await routeToVendor("get_income_statement", ticker);
+            return result;
+        } catch (error) {
+            console.error(`❌ Failed to get income statement for ${ticker}:`, error);
+            // Throw error instead of returning mock data
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            throw new Error(`Unable to retrieve income statement for ${ticker}. All data vendors failed. Error: ${errorMessage}`);
+        }
     },
     {
         name: "get_income_statement",

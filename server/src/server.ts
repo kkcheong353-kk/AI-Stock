@@ -265,30 +265,33 @@ const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResu
         const indicatorList = "close_50_sma,close_200_sma,close_10_ema,macd,macds,macdh,rsi,boll,boll_ub,boll_lb,atr,vwma".split(",");
 
         // 並行執行所有指標請求以提高效能
-        const indicatorPromises = indicatorList.map(async (indicator) => {
-            const trimmedIndicator = indicator.trim();
-            console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
-            try {
-                const result = await getIndicatorsTool.invoke({
-                    symbol: ticker,
-                    indicator: trimmedIndicator,
-                    curr_date: date,
-                    look_back_days: 30,
-                });
-                console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
-                return result;
-            } catch (error) {
-                console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
-                return `Error fetching ${trimmedIndicator}: ${error}`;
-            }
-        });
+        // const indicatorPromises = indicatorList.map(async (indicator) => {
+        //     const trimmedIndicator = indicator.trim();
+        //     console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
+        //     try {
+        //         const result = await getIndicatorsTool.invoke({
+        //             symbol: ticker,
+        //             indicator: trimmedIndicator,
+        //             curr_date: date,
+        //             look_back_days: 30,
+        //         });
+        //         console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
+        //         return result;
+        //     } catch (error) {
+        //         console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
+        //         return `Error fetching ${trimmedIndicator}: ${error}`;
+        //     }
+        // });
 
-        const indicatorResults = await Promise.all(indicatorPromises);
+        // const indicatorResults = await Promise.all(indicatorPromises);
 
-        const indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${result}`).join("\n\n---\n\n");
+        // const indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${result}`).join("\n\n---\n\n");
+
+        const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
         console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
         console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);
         //console.log("indicators", indicators);
+        logger.info(`📊 Full indicators data: ${indicators}...`);
 
         const dataFetchDuration = Date.now() - dataFetchStartTime;
         console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);

@@ -1,0 +1,429 @@
+<script setup lang="ts">
+import { ref, reactive } from 'vue'
+import Card from 'primevue/card'
+import InputText from 'primevue/inputtext'
+import DatePicker from 'primevue/datepicker'
+import Button from 'primevue/button'
+import Fieldset from 'primevue/fieldset'
+import ProgressSpinner from 'primevue/progressspinner'
+import ProgressBar from 'primevue/progressbar'
+import VueMarkdown from 'vue-markdown-render'
+
+const ticker = ref(import.meta.env.PROD ? '' : 'NVDA')
+const date = ref<Date | null>(new Date())
+const loading = ref(false)
+const currentRequestId = ref<string | null>(null)
+
+interface AnalysisMetadata {
+  duration: number
+  tokenUsage: {
+    inputTokens: number
+    outputTokens: number
+    totalTokens: number
+  }
+  finishReason: string
+  avgLogprobs: string
+}
+
+interface AnalysisResult {
+  content: string
+  metadata: AnalysisMetadata
+}
+
+interface AnalysisState {
+  marketReport: AnalysisResult | null
+  newsReport: AnalysisResult | null
+  fundamentalsReport: AnalysisResult | null
+  decision: AnalysisResult | null
+  error: string | null
+}
+
+interface ProgressState {
+  market: 'idle' | 'processing' | 'completed'
+  news: 'idle' | 'processing' | 'completed'
+  fundamentals: 'idle' | 'processing' | 'completed'
+  decision: 'idle' | 'processing' | 'completed'
+}
+
+const analysis = reactive<AnalysisState>({
+  marketReport: null,
+  newsReport: null,
+  fundamentalsReport: null,
+  decision: null,
+  error: null
+})
+
+const progress = reactive<ProgressState>({
+  market: 'idle',
+  news: 'idle',
+  fundamentals: 'idle',
+  decision: 'idle'
+})
+
+const resetAnalysis = () => {
+  analysis.marketReport = null
+  analysis.newsReport = null
+  analysis.fundamentalsReport = null
+  analysis.decision = null
+  analysis.error = null
+
+  progress.market = 'idle'
+  progress.news = 'idle'
+  progress.fundamentals = 'idle'
+  progress.decision = 'idle'
+}
+
+const analyze = () => {
+  if (!ticker.value || !date.value) {
+    alert('請輸入股票代碼和日期')
+    return
+  }
+
+  resetAnalysis()
+  loading.value = true
+  currentRequestId.value = Date.now().toString(36) + Math.random().toString(36).slice(2)
+
+  const eventSource = new EventSource(`http://localhost:3000/analyze?ticker=${ticker.value}&date=${date.value.toISOString().split('T')[0]}&requestId=${currentRequestId.value}`)
+
+  eventSource.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data)
+      console.log('Received progress update:', data)
+
+      switch (data.type) {
+        case 'market_start':
+          progress.market = 'processing'
+          break
+        case 'market_complete':
+          progress.market = 'completed'
+          analysis.marketReport = data.data.report
+          break
+        case 'news_start':
+          progress.news = 'processing'
+          break
+        case 'news_complete':
+          progress.news = 'completed'
+          analysis.newsReport = data.data.report
+          break
+        case 'fundamentals_start':
+          progress.fundamentals = 'processing'
+          break
+        case 'fundamentals_complete':
+          progress.fundamentals = 'completed'
+          analysis.fundamentalsReport = data.data.report
+          break
+        case 'decision_start':
+          progress.decision = 'processing'
+          break
+        case 'decision_complete':
+          progress.decision = 'completed'
+          analysis.decision = data.data.decision
+          break
+        case 'error':
+          analysis.error = data.data.message
+          loading.value = false
+          eventSource.close()
+          break
+        case 'complete':
+          loading.value = false
+          eventSource.close()
+          break
+      }
+    } catch (error) {
+      console.error('Error parsing SSE data:', error)
+    }
+  }
+
+  eventSource.onerror = (error) => {
+    console.error('SSE connection error:', error)
+    analysis.error = '連接服務器失敗'
+    loading.value = false
+    eventSource.close()
+  }
+}
+
+const getProgressValue = () => {
+  const steps = Object.values(progress)
+  const completed = steps.filter(step => step === 'completed').length
+  return Math.round((completed / steps.length) * 100)
+}
+
+const getStatusIcon = (status: string) => {
+  switch (status) {
+    case 'processing': return 'pi pi-spinner pi-spin'
+    case 'completed': return 'pi pi-check-circle text-green-500'
+    default: return 'pi pi-circle text-gray-400'
+  }
+}
+
+const getStatusText = (status: string) => {
+  switch (status) {
+    case 'processing': return '處理中...'
+    case 'completed': return '完成'
+    default: return '等待中'
+  }
+}
+</script>
+
+<template>
+  <div class="p-4 max-w-4xl mx-auto">
+    <Card class="mb-4">
+      <template #title>
+        <h1 class="text-2xl font-bold text-primary">股票分析工具</h1>
+      </template>
+
+      <template #content>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div class="flex flex-col">
+            <label for="ticker" class="mb-2 font-medium">股票代碼</label>
+            <InputText
+              id="ticker"
+              v-model="ticker"
+              placeholder="例如: NVDA"
+              class="w-full"
+            />
+          </div>
+
+          <div class="flex flex-col">
+            <label for="date" class="mb-2 font-medium">日期</label>
+            <DatePicker
+              id="date"
+              v-model="date"
+              dateFormat="yy-mm-dd"
+              placeholder="選擇日期"
+              class="w-full"
+              :showIcon="true"
+            />
+          </div>
+        </div>
+
+        <div class="flex justify-center">
+          <Button
+            @click="analyze"
+            :disabled="loading"
+            :loading="loading"
+            class="px-6 py-2"
+          >
+            <template #default v-if="!loading">
+              <i class="pi pi-search mr-2"></i>
+              分析
+            </template>
+            <template #default v-else>
+              <ProgressSpinner
+                style="width: 20px; height: 20px"
+                strokeWidth="4"
+                class="mr-2"
+              />
+              分析中...
+            </template>
+          </Button>
+        </div>
+      </template>
+    </Card>
+
+    <Card v-if="loading" class="mb-4">
+      <template #title>分析進度</template>
+      <template #content>
+        <div class="flex flex-col gap-4">
+          <ProgressBar :value="getProgressValue()" class="w-full" />
+          <div class="text-sm text-gray-600">總進度: {{ getProgressValue() }}%</div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="flex items-center gap-2">
+              <i :class="getStatusIcon(progress.market)"></i>
+              <span>市場分析: {{ getStatusText(progress.market) }}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i :class="getStatusIcon(progress.news)"></i>
+              <span>新聞分析: {{ getStatusText(progress.news) }}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i :class="getStatusIcon(progress.fundamentals)"></i>
+              <span>基本面分析: {{ getStatusText(progress.fundamentals) }}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i :class="getStatusIcon(progress.decision)"></i>
+              <span>最終決策: {{ getStatusText(progress.decision) }}</span>
+            </div>
+          </div>
+        </div>
+      </template>
+    </Card>
+
+    <div v-if="analysis.marketReport || analysis.newsReport || analysis.fundamentalsReport || analysis.decision || analysis.error">
+      <Fieldset legend="市場分析" :toggleable="true" class="mb-4" v-if="analysis.marketReport">
+        <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+            <div><strong>處理時間:</strong> {{ analysis.marketReport.metadata.duration }}ms</div>
+            <div><strong>輸入 Token:</strong> {{ analysis.marketReport.metadata.tokenUsage.inputTokens }}</div>
+            <div><strong>輸出 Token:</strong> {{ analysis.marketReport.metadata.tokenUsage.outputTokens }}</div>
+            <div><strong>總 Token:</strong> {{ analysis.marketReport.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>結束原因:</strong> {{ analysis.marketReport.metadata.finishReason }}</div>
+            <div><strong>平均對數概率:</strong> {{ analysis.marketReport.metadata.avgLogprobs }}</div>
+          </div>
+        </div>
+        <VueMarkdown :source="analysis.marketReport.content" class="prose prose-sm max-w-none" />
+      </Fieldset>
+
+      <Fieldset legend="新聞分析" :toggleable="true" class="mb-4" v-if="analysis.newsReport">
+        <div class="mb-3 p-3 bg-green-50 rounded-lg border-l-4 border-green-400">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+            <div><strong>處理時間:</strong> {{ analysis.newsReport.metadata.duration }}ms</div>
+            <div><strong>輸入 Token:</strong> {{ analysis.newsReport.metadata.tokenUsage.inputTokens }}</div>
+            <div><strong>輸出 Token:</strong> {{ analysis.newsReport.metadata.tokenUsage.outputTokens }}</div>
+            <div><strong>總 Token:</strong> {{ analysis.newsReport.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>結束原因:</strong> {{ analysis.newsReport.metadata.finishReason }}</div>
+            <div><strong>平均對數概率:</strong> {{ analysis.newsReport.metadata.avgLogprobs }}</div>
+          </div>
+        </div>
+        <VueMarkdown :source="analysis.newsReport.content" class="prose prose-sm max-w-none" />
+      </Fieldset>
+
+      <Fieldset legend="基本面分析" :toggleable="true" class="mb-4" v-if="analysis.fundamentalsReport">
+        <div class="mb-3 p-3 bg-purple-50 rounded-lg border-l-4 border-purple-400">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+            <div><strong>處理時間:</strong> {{ analysis.fundamentalsReport.metadata.duration }}ms</div>
+            <div><strong>輸入 Token:</strong> {{ analysis.fundamentalsReport.metadata.tokenUsage.inputTokens }}</div>
+            <div><strong>輸出 Token:</strong> {{ analysis.fundamentalsReport.metadata.tokenUsage.outputTokens }}</div>
+            <div><strong>總 Token:</strong> {{ analysis.fundamentalsReport.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>結束原因:</strong> {{ analysis.fundamentalsReport.metadata.finishReason }}</div>
+            <div><strong>平均對數概率:</strong> {{ analysis.fundamentalsReport.metadata.avgLogprobs }}</div>
+          </div>
+        </div>
+        <VueMarkdown :source="analysis.fundamentalsReport.content" class="prose prose-sm max-w-none" />
+      </Fieldset>
+
+      <Fieldset legend="最終決策" :toggleable="true" class="mb-4" v-if="analysis.decision">
+        <div class="mb-3 p-3 bg-orange-50 rounded-lg border-l-4 border-orange-400">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+            <div><strong>處理時間:</strong> {{ analysis.decision.metadata.duration }}ms</div>
+            <div><strong>輸入 Token:</strong> {{ analysis.decision.metadata.tokenUsage.inputTokens }}</div>
+            <div><strong>輸出 Token:</strong> {{ analysis.decision.metadata.tokenUsage.outputTokens }}</div>
+            <div><strong>總 Token:</strong> {{ analysis.decision.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>結束原因:</strong> {{ analysis.decision.metadata.finishReason }}</div>
+            <div><strong>平均對數概率:</strong> {{ analysis.decision.metadata.avgLogprobs }}</div>
+          </div>
+        </div>
+        <VueMarkdown :source="analysis.decision.content" class="prose prose-sm max-w-none font-semibold" />
+      </Fieldset>
+
+      <Card v-if="analysis.error" class="border-red-200 bg-red-50">
+        <template #content>
+          <div class="flex items-center text-red-700">
+            <i class="pi pi-exclamation-triangle mr-2"></i>
+            <span>{{ analysis.error }}</span>
+          </div>
+        </template>
+      </Card>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+:deep(.p-button) {
+  transition: all 0.2s;
+}
+
+:deep(.p-button:hover:not(.p-disabled)) {
+  transform: scale(1.05);
+}
+
+/* Markdown 樣式 */
+:deep(.prose) {
+  color: var(--text-color);
+  max-width: none;
+}
+
+:deep(.prose h1),
+:deep(.prose h2),
+:deep(.prose h3),
+:deep(.prose h4),
+:deep(.prose h5),
+:deep(.prose h6) {
+  color: var(--text-color);
+  font-weight: 600;
+  margin-top: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+:deep(.prose h1) {
+  font-size: 1.5rem;
+  border-bottom: 2px solid var(--primary-color);
+  padding-bottom: 0.5rem;
+}
+
+:deep(.prose h2) {
+  font-size: 1.25rem;
+  border-bottom: 1px solid var(--surface-border);
+  padding-bottom: 0.25rem;
+}
+
+:deep(.prose strong) {
+  color: var(--primary-color);
+  font-weight: 600;
+}
+
+:deep(.prose code) {
+  background-color: var(--surface-section);
+  color: var(--text-color-secondary);
+  padding: 0.125rem 0.25rem;
+  border-radius: 0.25rem;
+  font-size: 0.875em;
+  font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+}
+
+:deep(.prose pre) {
+  background-color: var(--surface-section);
+  border: 1px solid var(--surface-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+  overflow-x: auto;
+}
+
+:deep(.prose pre code) {
+  background-color: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+:deep(.prose blockquote) {
+  border-left: 4px solid var(--primary-color);
+  padding-left: 1rem;
+  color: var(--text-color-secondary);
+  font-style: italic;
+  margin: 1rem 0;
+}
+
+:deep(.prose ul),
+:deep(.prose ol) {
+  padding-left: 1.5rem;
+  margin: 1rem 0;
+}
+
+:deep(.prose li) {
+  margin: 0.25rem 0;
+}
+
+:deep(.prose p) {
+  margin: 0.75rem 0;
+  line-height: 1.6;
+}
+
+:deep(.prose table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1rem 0;
+}
+
+:deep(.prose th),
+:deep(.prose td) {
+  border: 1px solid var(--surface-border);
+  padding: 0.5rem;
+  text-align: left;
+}
+
+:deep(.prose th) {
+  background-color: var(--surface-section);
+  font-weight: 600;
+}
+</style>

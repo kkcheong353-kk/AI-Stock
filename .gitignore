@@ -1,0 +1,12 @@
+dist
+# backups
+
+# server
+# frontend
+node_modules
+
+version-app.json
+version-web.json
+auto-imports.d.ts
+components-app.d.ts
+components-web.d.ts

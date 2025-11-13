@@ -1,0 +1,805 @@
+import express, { Request, Response } from "express";
+import cors from "cors";
+import morgan from "morgan";
+import * as path from "path";
+import * as fs from "fs";
+import winston from "winston";
+import { ChatGoogleGenerativeAI } from "@langchain/google-genai";
+import { ChatPromptTemplate, MessagesPlaceholder } from "@langchain/core/prompts";
+import { tool } from "@langchain/core/tools";
+import { HumanMessage } from "@langchain/core/messages";
+import * as dotenv from "dotenv";
+
+// Import tools from separate utility files
+import { getStockDataTool } from "./agents/utils/core_stock_tools";
+import { getIndicatorsTool } from "./agents/utils/technical_indicators_tools";
+import { getNewsTool, getGlobalNewsTool } from "./agents/utils/news_data_tools";
+import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "./agents/utils/fundamental_data_tools";
+
+// Type definitions
+interface TokenUsage {
+    inputTokens: number;
+    outputTokens: number;
+    totalTokens: number;
+}
+
+interface AnalysisMetadata {
+    duration: number;
+    tokenUsage: TokenUsage;
+    finishReason: string;
+    avgLogprobs: string | number;
+}
+
+interface AnalysisResult {
+    content: string;
+    metadata: AnalysisMetadata;
+}
+
+interface ProgressEvent {
+    requestId: string;
+    type: string;
+    data: any;
+    timestamp: string;
+}
+
+// LangChain response types (loosely typed to handle API variations)
+interface LangChainTokenUsage {
+    promptTokens?: number;
+    completionTokens?: number;
+    totalTokens?: number;
+}
+
+interface LangChainResponseMetadata {
+    tokenUsage?: LangChainTokenUsage;
+    finishReason?: string;
+    avgLogprobs?: string | number;
+}
+
+interface LangChainUsageMetadata {
+    input_tokens?: number;
+    output_tokens?: number;
+    total_tokens?: number;
+}
+
+interface LangChainAdditionalKwargs {
+    finishReason?: string;
+}
+
+interface LangChainResponse {
+    content: string | any[];
+    response_metadata?: LangChainResponseMetadata;
+    usage_metadata?: LangChainUsageMetadata;
+    additional_kwargs?: LangChainAdditionalKwargs;
+    tool_calls?: any[];
+}
+
+// Load environment variables
+dotenv.config();
+
+// Global configuration - individual virtual modes for each function
+const VIRTUAL_MODE_MARKET = process.env.VIRTUAL_MODE_MARKET === "true" || false;
+const VIRTUAL_MODE_NEWS = process.env.VIRTUAL_MODE_NEWS === "true" || false;
+const VIRTUAL_MODE_FUNDAMENTALS = process.env.VIRTUAL_MODE_FUNDAMENTALS === "true" || false;
+const VIRTUAL_MODE_DECISION = process.env.VIRTUAL_MODE_DECISION === "true" || false;
+
+// Setup logging directory and rotating file stream
+const logsDir = path.join(__dirname, "..", "logs");
+if (!fs.existsSync(logsDir)) {
+    fs.mkdirSync(logsDir, { recursive: true });
+    console.log("📁 Created logs directory:", logsDir);
+}
+
+// Setup Winston logger for application logs
+const logger = winston.createLogger({
+    level: "info",
+    transports: [
+        // Write all logs with importance level of `error` or less to `error.log`
+        new winston.transports.File({
+            filename: path.join(logsDir, "error.log"),
+            level: "error",
+            format: winston.format.combine(
+                winston.format.timestamp({
+                    format: "YYYY-MM-DD HH:mm:ss.SSS",
+                }),
+                winston.format.errors({ stack: true }),
+                winston.format.printf(({ timestamp, level, message, stack }) => {
+                    if (stack) {
+                        return `${timestamp} ${level}: ${message}\n${stack}`;
+                    }
+                    return `${timestamp} ${level}: ${message}`;
+                })
+            ),
+        }),
+        // Write all logs with importance level of `info` or less to `combined.log`
+        new winston.transports.File({
+            filename: path.join(logsDir, "app.log"),
+            format: winston.format.combine(
+                winston.format.timestamp({
+                    format: "YYYY-MM-DD HH:mm:ss.SSS",
+                }),
+                winston.format.errors({ stack: true }),
+                winston.format.printf(({ timestamp, level, message, stack }) => {
+                    if (stack) {
+                        return `${timestamp} ${level}: ${message}\n${stack}`;
+                    }
+                    return `${timestamp} ${level}: ${message}`;
+                })
+            ),
+        }),
+        // Also log to console
+        new winston.transports.Console({
+            format: winston.format.combine(
+                winston.format.colorize(),
+                winston.format.timestamp({
+                    //format: "YYYY-MM-DD HH:mm:ss",
+                    format: "HH:mm:ss.SSS",
+                }),
+                winston.format.errors({ stack: true }),
+                winston.format.printf(({ timestamp, level, message, stack }) => {
+                    if (stack) {
+                        return `${timestamp} ${level}: ${message}\n${stack}`;
+                    }
+                    return `${timestamp} ${level}: ${message}`;
+                })
+            ),
+        }),
+    ],
+});
+
+// Create a stream for Morgan to use Winston
+const morganStream = {
+    write: (message: string) => {
+        // Remove trailing newline from Morgan
+        const cleanMessage = message.trim();
+        logger.info(`HTTP ${cleanMessage}`);
+    },
+};
+
+// Override console.log to use Winston
+const originalConsoleLog = console.log;
+const originalConsoleError = console.error;
+const originalConsoleWarn = console.warn;
+
+console.log = (...args: any[]) => {
+    logger.info(args.join(" "));
+};
+
+console.error = (...args: any[]) => {
+    logger.error(args.join(" "));
+};
+
+console.warn = (...args: any[]) => {
+    logger.warn(args.join(" "));
+};
+
+// Helper function to safely extract token usage from LangChain response
+function extractTokenUsage(result: LangChainResponse): TokenUsage {
+    return {
+        inputTokens: result.response_metadata?.tokenUsage?.promptTokens || result.usage_metadata?.input_tokens || 0,
+        outputTokens: result.response_metadata?.tokenUsage?.completionTokens || result.usage_metadata?.output_tokens || 0,
+        totalTokens: result.response_metadata?.tokenUsage?.totalTokens || result.usage_metadata?.total_tokens || 0,
+    };
+}
+
+// Helper function to safely extract finish reason from LangChain response
+function extractFinishReason(result: LangChainResponse): string {
+    return result.response_metadata?.finishReason || result.additional_kwargs?.finishReason || "unknown";
+}
+
+// Helper function to safely extract avg logprobs from LangChain response
+function extractAvgLogprobs(result: LangChainResponse): string | number {
+    return result.response_metadata?.avgLogprobs || "unknown";
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+// app.use(morgan("combined"));
+//app.use(morgan("combined", { stream: morganStream })); // Use Winston stream
+
+// Dynamic Morgan format based on environment
+const morganFormat = process.env.NODE_ENV === "production" ? "combined" : "dev";
+app.use(morgan(morganFormat, { stream: morganStream })); // Use Winston stream
+
+// Initialize LLM
+const llm = new ChatGoogleGenerativeAI({
+    model: "gemini-2.0-flash-lite",
+    temperature: 0.7,
+    apiKey: process.env.GOOGLE_GENAI_API_KEY,
+});
+
+console.log("=".repeat(50));
+console.log("🚀 Server starting...");
+console.log("🔧 LLM initialized with model:", "gemini-2.0-flash-lite");
+console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Decision=${VIRTUAL_MODE_DECISION}`);
+
+// Analysis functions
+const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_MARKET) {
+        console.log(`📈 Starting market analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        // 模擬處理時間
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Market analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content:
+                `市場分析報告 (${ticker}, ${date})：\n\n技術指標顯示市場趨勢向上，RSI 指標顯示適度買入信號。移動平均線呈現金叉形態，預計短期內有上漲機會。` +
+                `\n\n| 指標 | 值 | 分析 |\n|------|-----|------|\n| RSI | 65 | 適度買入 |\n| MACD | 上升 | 動能增強 |\n| 移動平均 | 金叉 | 趨勢向上 |`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`📈 Starting market analysis for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        // 預先獲取所有需要的數據
+        const dataFetchStartTime = Date.now();
+        console.log(`📊 Starting data fetch for ${ticker} on ${date}`);
+
+        // 計算往前三個月的開始日期
+        const startDate = new Date(date);
+        startDate.setMonth(startDate.getMonth() - 3);
+        const startDateStr = startDate.toISOString().split("T")[0];
+
+        console.log(`📊 Fetching stock data for ${ticker} from ${startDateStr} to ${date}`);
+        const stockData = await getStockDataTool.invoke({
+            symbol: ticker,
+            start_date: startDateStr,
+            end_date: date,
+        });
+        console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
+        //console.log("stockData", stockData);
+
+        console.log(`📊 Fetching technical indicators for ${ticker}`);
+        // 解析指標列表並並行獲取
+        const indicatorList = "close_50_sma,close_200_sma,close_10_ema,macd,macds,macdh,rsi,boll,boll_ub,boll_lb,atr,vwma".split(",");
+
+        // 並行執行所有指標請求以提高效能
+        const indicatorPromises = indicatorList.map(async (indicator) => {
+            const trimmedIndicator = indicator.trim();
+            console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
+            try {
+                const result = await getIndicatorsTool.invoke({
+                    symbol: ticker,
+                    indicator: trimmedIndicator,
+                    curr_date: date,
+                    look_back_days: 30,
+                });
+                console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
+                return result;
+            } catch (error) {
+                console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
+                return `Error fetching ${trimmedIndicator}: ${error}`;
+            }
+        });
+
+        const indicatorResults = await Promise.all(indicatorPromises);
+
+        const indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${result}`).join("\n\n---\n\n");
+        console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
+        console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);
+        //console.log("indicators", indicators);
+
+        const dataFetchDuration = Date.now() - dataFetchStartTime;
+        console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
+
+        // 組合數據
+        const dataContext = `
+股票數據：
+${stockData}
+
+技術指標數據：
+${indicators}
+`;
+
+        const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。
+
+專注於技術指標和市場趨勢分析，提供詳細的市場洞察。以下是 ${ticker} 的股票數據和技術指標數據：
+
+${dataContext}
+
+您的角色是從以下列表中為給定的市場狀況或交易策略選擇**最相關的指標**。目標是選擇最多**8個指標**，提供互補見解而不重複。類別和每個類別的指標如下：
+
+移動平均線：
+- close_50_sma：50 SMA：中期趨勢指標。用法：識別趨勢方向，並作為動態支撐阻力。提示：它滯後價格；與較快指標結合以獲得及時信號。
+- close_200_sma：200 SMA：長期趨勢基準。用法：確認整體市場趨勢，並識別金叉/死叉設置。提示：它反應緩慢；最適合戰略趨勢確認而非頻繁交易入場。
+- close_10_ema：10 EMA：響應靈敏的短期平均。用法：捕捉動量快速轉移和潛在入場點。提示：在波段市場中容易受噪音影響；與較長平均線結合以過濾假信號。
+
+MACD 相關：
+- macd：MACD：通過 EMA 差異計算動量。用法：尋找交叉和背離作為趨勢變化信號。提示：在低波動或橫盤市場中與其他指標確認。
+- macds：MACD 信號：MACD 線的 EMA 平滑。用法：與 MACD 線交叉以觸發交易。提示：應作為更廣泛策略的一部分以避免假陽性。
+- macdh：MACD 直方圖：顯示 MACD 線與其信號之間的差距。用法：視覺化動量強度和及早發現背離。提示：可能波動；在大波動市場中補充額外過濾器。
+
+動量指標：
+- rsi：RSI：測量動量以標記超買超賣狀況。用法：應用 70/30 閾值，並觀察背離以信號反轉。提示：在強趨勢中，RSI 可能保持極端；始終與趨勢分析交叉檢查。
+
+波動性指標：
+- boll：布林帶中間：20 SMA 作為布林帶基礎。用法：作為價格變動的動態基準。提示：與上、下帶結合以有效發現突破或反轉。
+- boll_ub：布林帶上帶：通常在中間線上方 2 個標準差。用法：信號潛在超買狀況和突破區。提示：用其他工具確認信號；價格可能在強趨勢中騎乘帶子。
+- boll_lb：布林帶下帶：通常在中間線下方 2 個標準差。用法：指示潛在超賣狀況。提示：使用額外分析以避免假反轉信號。
+- atr：ATR：平均真實範圍以測量波動性。用法：根據當前市場波動性設置止損水平和調整倉位大小。提示：它是反應性測量，因此作為更廣泛風險管理策略的一部分使用。
+
+基於成交量的指標：
+- vwma：VWMA：按成交量加權的移動平均。用法：通過整合價格行為與成交量數據確認趨勢。提示：注意成交量峰值可能導致結果偏差；與其他成交量分析結合使用。
+
+- 選擇提供多樣且互補信息的指標。避免冗餘（例如，不要同時選擇 rsi 和 stochrsi）。並簡要解釋為什麼它們適合給定的市場背景。寫一個非常詳細且細緻的趨勢報告。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
+
+如果您有市場分析階段的交易建議，請以 MARKET ANALYSIS PROPOSAL: 買入/持有/賣出 作為前綴，以便區分於最終決策。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", "請基於提供的數據生成市場分析報告。"],
+        ]);
+
+        // 一次性生成報告（不需要工具調用）
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = String(result.content);
+        console.log(`📝 Market analysis generated using pre-fetched data`);
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Market analysis completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Market analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
+
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+        console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Market analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_NEWS) {
+        console.log(`📰 Starting news analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        // 模擬處理時間
+        await new Promise((resolve) => setTimeout(resolve, 100));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ News analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content:
+                `新聞分析報告 (${ticker}, ${date})：\n\n公司近期新聞顯示市場信心良好，預計對股價有正面影響。新聞情緒分析顯示 70% 為正面消息。` +
+                `\n\n| 新聞類型 | 數量 | 情緒 |\n|----------|------|------|\n| 正面新聞 | 7 | 積極 |\n| 中性新聞 | 2 | 中立 |\n| 負面新聞 | 1 | 謹慎 |`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`📰 Starting news analysis for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        // 定義工具列表
+        const tools = [getNewsTool, getGlobalNewsTool];
+
+        const systemMessage = `您是一位新聞研究員，負責分析過去一周的近期新聞和趨勢。請寫一份關於當前世界狀態的綜合報告，這些狀態與交易和宏觀經濟相關。使用可用工具：get_news(query, start_date, end_date) 用於公司特定或目標新聞搜索，get_global_news(curr_date, look_back_days, limit) 用於更廣泛的宏觀經濟新聞。不要簡單陳述趨勢是混合的，提供詳細和細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            [
+                "system",
+                "您是一位有幫助的 AI 助理，與其他助理合作。使用提供的工具來推進回答問題。如果您無法完全回答，那沒關係；另一個有不同工具的助理會在您停下的地方繼續。執行您能做的來取得進展。如果您或其他助理有最終交易提案：**買入/持有/賣出** 或可交付物，請以 FINAL TRANSACTION PROPOSAL: **買入/持有/賣出** 作為前綴，以便團隊知道停止。您有權訪問以下工具：{tool_names}。\n{system_message} 供您參考，當前日期是 {current_date}。我們正在查看的公司是 {ticker}",
+            ],
+            new MessagesPlaceholder("messages"),
+        ]);
+
+        const promptWithPartials = await prompt.partial({
+            system_message: systemMessage,
+            tool_names: "get_news, get_global_news",
+            current_date: date,
+            ticker: ticker,
+        });
+
+        // 綁定工具到 LLM
+        const llmWithTools = llm.bindTools(tools);
+        const chain = promptWithPartials.pipe(llmWithTools);
+
+        // 調用鏈
+        const result = (await chain.invoke({
+            messages: [new HumanMessage("請分析近期新聞和趨勢")],
+        })) as LangChainResponse;
+
+        let finalContent: string;
+
+        // 檢查是否有工具調用
+        if (result.tool_calls && result.tool_calls.length > 0) {
+            console.log(`🔧 Tool calls detected: ${result.tool_calls.length}`);
+
+            // 執行工具調用
+            const toolResults: string[] = [];
+            for (const toolCall of result.tool_calls) {
+                const { name, args } = toolCall;
+                console.log(`🔧 Executing tool: ${name} with args:`, args);
+
+                if (name === "get_news") {
+                    const news = await getNewsTool.invoke(args);
+                    toolResults.push(`Company News:\n${news}`);
+                } else if (name === "get_global_news") {
+                    const globalNews = await getGlobalNewsTool.invoke(args);
+                    toolResults.push(`Global News:\n${globalNews}`);
+                }
+            }
+
+            // 基於工具結果生成最終報告
+            const finalPrompt = ChatPromptTemplate.fromMessages([
+                ["system", `基於以下工具結果生成詳細新聞分析報告：\n\n${toolResults.join("\n\n")}\n\n${systemMessage}`],
+                new MessagesPlaceholder("messages"),
+            ]);
+
+            const finalChain = finalPrompt.pipe(llm);
+            const finalResult = (await finalChain.invoke({
+                messages: [new HumanMessage("基於工具結果生成最終新聞分析報告")],
+            })) as LangChainResponse;
+
+            finalContent = String(finalResult.content);
+            console.log(`📝 Final news analysis generated using tool results`);
+        } else {
+            // 直接使用結果（沒有工具調用）
+            finalContent = String(result.content);
+            console.log(`📝 News analysis generated without tools`);
+        }
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ News analysis completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 News analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
+
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ News analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_FUNDAMENTALS) {
+        console.log(`📊 Starting fundamentals analysis for ${ticker} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        // 模擬處理時間
+        await new Promise((resolve) => setTimeout(resolve, 150));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Fundamentals analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content:
+                `基本面分析報告 (${ticker})：\n\n財務指標顯示公司營運穩健，收入年增長率 15%，淨利率 22%，市盈率 24 倍。資產負債表健康，現金流充足。整體基本面評級：良好。` +
+                `\n\n| 財務指標 | 值 | 評級 |\n|----------|-----|------|\n| 收入增長率 | 15% | 優秀 |\n| 淨利率 | 22% | 良好 |\n| 市盈率 | 24倍 | 合理 |\n| 現金流 | 充足 | 健康 |`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`📊 Starting fundamentals analysis for ${ticker}`);
+    const startTime = Date.now();
+
+    try {
+        const tools = [getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool];
+
+        const systemMessage = `您是一位研究員，負責分析過去一周關於一家公司的基本面信息。請寫一份關於公司基本面信息的綜合報告，例如財務文件、公司概況、基本公司財務和公司財務歷史，以獲得公司基本面信息的完整視圖來為交易者提供信息。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細和細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。使用可用工具：get_fundamentals 用於綜合公司分析，get_balance_sheet、get_cashflow 和 get_income_statement 用於特定財務報表。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            [
+                "system",
+                "您是一位有幫助的 AI 助理，與其他助理合作。使用提供的工具來推進回答問題。如果您無法完全回答，那沒關係；另一個有不同工具的助理會在您停下的地方繼續。執行您能做的來取得進展。如果您或其他助理有最終交易提案：**買入/持有/賣出** 或可交付物，請以 FINAL TRANSACTION PROPOSAL: **買入/持有/賣出** 作為前綴，以便團隊知道停止。您有權訪問以下工具：{tool_names}。\n{system_message} 供您參考，當前日期是 {current_date}。我們想要查看的公司是 {ticker}",
+            ],
+            new MessagesPlaceholder("messages"),
+        ]);
+
+        const promptWithPartials = await prompt.partial({
+            system_message: systemMessage,
+            tool_names: "get_fundamentals, get_balance_sheet, get_cashflow, get_income_statement",
+            current_date: new Date().toISOString().split("T")[0], // 使用當前日期
+            ticker: ticker,
+        });
+
+        // 綁定工具到 LLM
+        const llmWithTools = llm.bindTools(tools);
+        const chain = promptWithPartials.pipe(llmWithTools);
+
+        // 調用鏈
+        const result = (await chain.invoke({
+            messages: [new HumanMessage("請分析公司基本面信息")],
+        })) as LangChainResponse;
+
+        let finalContent: string;
+
+        // 檢查是否有工具調用
+        if (result.tool_calls && result.tool_calls.length > 0) {
+            console.log(`🔧 Tool calls detected: ${result.tool_calls.length}`);
+
+            // 執行工具調用
+            const toolResults: string[] = [];
+            for (const toolCall of result.tool_calls) {
+                const { name, args } = toolCall;
+                console.log(`🔧 Executing tool: ${name} with args:`, args);
+
+                if (name === "get_fundamentals") {
+                    const fundamentals = await getFundamentalsTool.invoke(args);
+                    toolResults.push(`Fundamentals:\n${fundamentals}`);
+                } else if (name === "get_balance_sheet") {
+                    const balanceSheet = await getBalanceSheetTool.invoke(args);
+                    toolResults.push(`Balance Sheet:\n${balanceSheet}`);
+                } else if (name === "get_cashflow") {
+                    const cashflow = await getCashflowTool.invoke(args);
+                    toolResults.push(`Cash Flow:\n${cashflow}`);
+                } else if (name === "get_income_statement") {
+                    const incomeStatement = await getIncomeStatementTool.invoke(args);
+                    toolResults.push(`Income Statement:\n${incomeStatement}`);
+                }
+            }
+
+            // 基於工具結果生成最終報告
+            const finalPrompt = ChatPromptTemplate.fromMessages([
+                ["system", `基於以下工具結果生成詳細基本面分析報告：\n\n${toolResults.join("\n\n")}\n\n${systemMessage}`],
+                new MessagesPlaceholder("messages"),
+            ]);
+
+            const finalChain = finalPrompt.pipe(llm);
+            const finalResult = (await finalChain.invoke({
+                messages: [new HumanMessage("基於工具結果生成最終基本面分析報告")],
+            })) as LangChainResponse;
+
+            finalContent = String(finalResult.content);
+            console.log(`📝 Final fundamentals analysis generated using tool results`);
+        } else {
+            // 直接使用結果（沒有工具調用）
+            finalContent = String(result.content);
+            console.log(`📝 Fundamentals analysis generated without tools`);
+        }
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Fundamentals analysis completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Fundamentals analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
+
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Fundamentals analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+const makeDecision = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_DECISION) {
+        console.log(`🤖 Starting decision making for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        // 模擬處理時間
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Decision making completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content:
+                `交易決策分析 (${ticker}, ${date})：\n\n基於市場分析、新聞分析和基本面分析的綜合評估，建議 **持有** 該股票。\n\n理由：\n- 市場趨勢正面但需要觀察\n- 新聞情緒良好\n- 基本面穩健\n\n風險提示：建議持續關注市場變化，適時調整策略。` +
+                `\n\n| 分析類型 | 評估 | 權重 |\n|----------|------|------|\n| 市場分析 | 正面 | 40% |\n| 新聞分析 | 良好 | 30% |\n| 基本面分析 | 穩健 | 30% |\n| **總結建議** | **持有** | **100%** |`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`🤖 Starting decision making for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        const systemMessage = `作為投資組合經理和辯論主持人，您的角色是批判性地評估這輪辯論並做出明確決定：與空頭分析師一致、與多頭分析師一致，或僅在強烈理由的情況下選擇持有。
+
+簡潔總結雙方的關鍵點，重點關注最有說服力的證據或推理。您的推薦——買入、賣出或持有——必須清晰且可操作。避免僅僅因為雙方都有有效觀點就默認選擇持有；基於辯論的最強論點做出立場。
+
+此外，為交易者制定詳細的投資計劃。這應該包括：
+
+您的推薦：一個由最有說服力的論點支持的明確立場。
+理由：解釋這些論點如何導致您的結論。
+戰略行動：實施推薦的具體步驟。
+考慮您在類似情況下的過去錯誤。使用這些見解來完善您的決策制定，確保您正在學習和改進。以對話方式呈現您的分析，就像自然說話一樣，沒有特殊格式。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            [
+                "system",
+                `${systemMessage}\n\n這是辯論：\n\n市場分析報告：\n${marketReport.content}\n\n新聞分析報告：\n${newsReport.content}\n\n基本面分析報告：\n${fundamentalsReport.content}\n\n對於公司 ${ticker} 在 ${date} 的投資決策是什麼？`,
+            ],
+        ]);
+
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = String(result.content);
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Decision making completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Decision result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
+
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Decision making failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+app.get("/analyze", async (req: Request, res: Response) => {
+    const { ticker, date, requestId } = req.query as { ticker?: string; date?: string; requestId?: string };
+    console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date}`);
+
+    if (!ticker || !date) {
+        console.warn(`⚠️ [${requestId}] Missing required parameters: ticker=${ticker}, date=${date}`);
+        return res.status(400).json({ error: "Ticker and date are required" });
+    }
+
+    // Set headers for Server-Sent Events
+    res.writeHead(200, {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "Cache-Control",
+    });
+
+    const sendProgress = (type: string, data: any) => {
+        const eventData = JSON.stringify({
+            requestId,
+            type,
+            data,
+            timestamp: new Date().toISOString(),
+        });
+        res.write(`data: ${eventData}\n\n`);
+        console.log(`📤 [${requestId}] Sent ${type} progress update`);
+    };
+
+    const startTime = Date.now();
+
+    try {
+        console.log(`🔄 [${requestId}] Starting parallel analysis for ${ticker}`);
+
+        // Start all analyses in parallel
+        const [marketReport, newsReport, fundamentalsReport] = await Promise.all([
+            (async () => {
+                sendProgress("market_start", { ticker, date });
+                const report = await analyzeMarket(ticker, date);
+                sendProgress("market_complete", { report });
+                return report;
+            })(),
+            (async () => {
+                sendProgress("news_start", { ticker, date });
+                const report = await analyzeNews(ticker, date);
+                sendProgress("news_complete", { report });
+                return report;
+            })(),
+            (async () => {
+                sendProgress("fundamentals_start", { ticker });
+                const report = await analyzeFundamentals(ticker);
+                sendProgress("fundamentals_complete", { report });
+                return report;
+            })(),
+        ]);
+
+        // Final Decision (depends on all previous analyses)
+        sendProgress("decision_start", { ticker, date });
+        const decision = await makeDecision(marketReport, newsReport, fundamentalsReport, ticker, date);
+        sendProgress("decision_complete", { decision });
+
+        const totalDuration = Date.now() - startTime;
+        console.log(`✅ [${requestId}] All analysis completed successfully in ${totalDuration}ms`);
+        console.log(`⏱️ [${requestId}] Time breakdown:`);
+        console.log(`   📈 Market analysis: ${marketReport.metadata.duration}ms`);
+        console.log(`   📰 News analysis: ${newsReport.metadata.duration}ms`);
+        console.log(`   📊 Fundamentals analysis: ${fundamentalsReport.metadata.duration}ms`);
+        console.log(`   🤖 Decision making: ${decision.metadata.duration}ms`);
+        console.log(`   🔄 Total: ${totalDuration}ms`);
+
+        // Send completion signal
+        sendProgress("complete", {
+            totalDuration,
+            ticker,
+            date,
+        });
+
+        res.end();
+    } catch (error) {
+        const totalDuration = Date.now() - startTime;
+        console.error(`❌ [${requestId}] Analysis failed after ${totalDuration}ms:`, (error as Error).message);
+        console.error(`❌ [${requestId}] Stack trace:`, (error as Error).stack);
+
+        sendProgress("error", {
+            message: (error as Error).message,
+            requestId: requestId,
+            duration: totalDuration,
+        });
+
+        res.end();
+    }
+});
+
+(async () => {
+    // Now start the server after logging is setup
+    app.listen(3000, () => {
+        console.log("🌟 Server running on port 3000");
+        console.log("📡 Ready to accept requests at http://localhost:3000");
+    });
+})();

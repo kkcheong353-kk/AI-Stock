@@ -625,9 +625,9 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
     }
 };
 
-const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
+const analyzeFundamentals = async (ticker: string, date: string): Promise<AnalysisResult> => {
     if (VIRTUAL_MODE_FUNDAMENTALS) {
-        console.log(`📊 Starting fundamentals analysis for ${ticker} (VIRTUAL MODE)`);
+        console.log(`📊 Starting fundamentals analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -638,7 +638,7 @@ const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
 
         return {
             content:
-                `基本面分析報告 (${ticker})：\n\n財務指標顯示公司營運穩健，收入年增長率 15%，淨利率 22%，市盈率 24 倍。資產負債表健康，現金流充足。整體基本面評級：良好。` +
+                `基本面分析報告 (${ticker}, ${date})：\n\n財務指標顯示公司營運穩健，收入年增長率 15%，淨利率 22%，市盈率 24 倍。資產負債表健康，現金流充足。整體基本面評級：良好。` +
                 `\n\n| 財務指標 | 值 | 評級 |\n|----------|-----|------|\n| 收入增長率 | 15% | 優秀 |\n| 淨利率 | 22% | 良好 |\n| 市盈率 | 24倍 | 合理 |\n| 現金流 | 充足 | 健康 |`,
             metadata: {
                 duration,
@@ -649,12 +649,12 @@ const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
         };
     }
 
-    console.log(`📊 Starting fundamentals analysis for ${ticker}`);
+    console.log(`📊 Starting fundamentals analysis for ${ticker} on ${date}`);
     const startTime = Date.now();
 
     try {
         // 檢查是否存在緩存的基本面數據
-        const fundamentalsFolderPath = path.join(__dirname, "..", "logs", ticker);
+        const fundamentalsFolderPath = path.join(__dirname, "..", "logs", ticker, date);
         const fundamentalsFilePath = path.join(fundamentalsFolderPath, "fundamentals.json");
 
         let fundamentals: any;
@@ -731,7 +731,7 @@ const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
             saveDataToFile(fundamentalsFilePath, fundamentalsData, fundamentalsFolderPath);
         }
 
-        const systemMessage = `您是一位研究員，負責分析一家公司的基本面信息。請寫一份關於公司基本面信息的綜合報告，例如財務文件、公司概況、基本公司財務和公司財務歷史，以獲得公司基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 的基本面數據：
+        const systemMessage = `您是一位研究員，負責分析一家公司的基本面信息。請寫一份關於公司基本面信息的綜合報告，例如財務文件、公司概況、基本公司財務和公司財務歷史，以獲得公司基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 在 ${date} 的基本面數據：
 
 基本面數據：
 {fundamentals}
@@ -1459,7 +1459,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
             })(),
             (async () => {
                 sendProgress("fundamentals_start", { ticker });
-                const report = await analyzeFundamentals(ticker);
+                const report = await analyzeFundamentals(ticker, date);
                 sendProgress("fundamentals_complete", { report });
                 return report;
             })(),

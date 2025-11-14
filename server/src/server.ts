@@ -279,67 +279,115 @@ const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResu
     const startTime = Date.now();
 
     try {
-        // 預先獲取所有需要的數據
-        const dataFetchStartTime = Date.now();
-        console.log(`📊 Starting data fetch for ${ticker} on ${date}`);
+        // 檢查是否存在緩存的指標數據
+        const indicatorsFolderPath = path.join(__dirname, "..", "logs", ticker, date);
+        const indicatorsFilePath = path.join(indicatorsFolderPath, "indicators.json");
 
-        // 計算往前三個月的開始日期
-        const startDate = new Date(date);
-        startDate.setMonth(startDate.getMonth() - 3);
-        const startDateStr = startDate.toISOString().split("T")[0];
+        let stockData: any = undefined;
+        let indicators: string | undefined = undefined;
+        let dataSource = "api"; // 默認為從API獲取
 
-        console.log(`📊 Fetching stock data for ${ticker} from ${startDateStr} to ${date}`);
-        const stockData = await getStockDataTool.invoke({
-            symbol: ticker,
-            start_date: startDateStr,
-            end_date: date,
-        });
-        console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
-        //console.log("stockData", stockData);
-
-        console.log(`📊 Fetching technical indicators for ${ticker}`);
-        // 解析指標列表並並行獲取
-        const indicatorList = "close_50_sma,close_200_sma,close_10_ema,macd,macds,macdh,rsi,boll,boll_ub,boll_lb,atr,vwma".split(",");
-
-        // 並行執行所有指標請求以提高效能
-        const indicatorPromises = indicatorList.map(async (indicator) => {
-            const trimmedIndicator = indicator.trim();
-            console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
+        if (fs.existsSync(indicatorsFilePath)) {
             try {
-                const result = await getIndicatorsTool.invoke({
-                    symbol: ticker,
-                    indicator: trimmedIndicator,
-                    curr_date: date,
-                    look_back_days: 30,
-                });
-                console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
-                return result;
+                console.log(`📂 Found cached indicators data at ${indicatorsFilePath}, loading from file...`);
+                const cachedData = JSON.parse(fs.readFileSync(indicatorsFilePath, 'utf-8'));
+                stockData = cachedData.stockData;
+                indicators = cachedData.indicators;
+                dataSource = "cache";
+                console.log(`✅ Successfully loaded indicators data from cache`);
             } catch (error) {
-                console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
-                return `Error fetching ${trimmedIndicator}: ${error}`;
+                console.warn(`⚠️ Failed to load cached indicators data:`, error);
+                console.log(`🔄 Falling back to API fetch`);
             }
-        });
+        }
 
-        const indicatorResults = await Promise.all(indicatorPromises);
+        // 如果沒有緩存數據，從API獲取
+        if (!stockData || !indicators) {
+            // 預先獲取所有需要的數據
+            const dataFetchStartTime = Date.now();
+            console.log(`📊 Starting data fetch for ${ticker} on ${date}`);
 
-        const indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${result}`).join("\n\n---\n\n");
+            // 計算往前三個月的開始日期
+            const startDate = new Date(date);
+            startDate.setMonth(startDate.getMonth() - 3);
+            const startDateStr = startDate.toISOString().split("T")[0];
 
-        //const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
-        console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
-        console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);
-        //console.log("indicators", indicators);
-        logger.info(`📊 Full indicators data: ${indicators}...`);
+            console.log(`📊 Fetching stock data for ${ticker} from ${startDateStr} to ${date}`);
+            stockData = await getStockDataTool.invoke({
+                symbol: ticker,
+                start_date: startDateStr,
+                end_date: date,
+            });
+            console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
+            //console.log("stockData", stockData);
 
-        const dataFetchDuration = Date.now() - dataFetchStartTime;
-        console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
+            console.log(`📊 Fetching technical indicators for ${ticker}`);
+            // 解析指標列表並並行獲取
+            const indicatorList = "close_50_sma,close_200_sma,close_10_ema,macd,macds,macdh,rsi,boll,boll_ub,boll_lb,atr,vwma".split(",");
+
+            // 並行執行所有指標請求以提高效能
+            const indicatorPromises = indicatorList.map(async (indicator) => {
+                const trimmedIndicator = indicator.trim();
+                console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
+                try {
+                    const result = await getIndicatorsTool.invoke({
+                        symbol: ticker,
+                        indicator: trimmedIndicator,
+                        curr_date: date,
+                        look_back_days: 30,
+                    });
+                    console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
+                    return result;
+                } catch (error) {
+                    console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
+                    return `Error fetching ${trimmedIndicator}: ${error}`;
+                }
+            });
+
+            const indicatorResults = await Promise.all(indicatorPromises);
+
+            indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${result}`).join("\n\n---\n\n");
+
+            //const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
+            console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
+            console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);
+            //console.log("indicators", indicators);
+            // logger.info(`📊 Full indicators data: ${indicators}...`);
+
+            // 保存 indicators 到檔案
+            // 確保資料夾存在
+            if (!fs.existsSync(indicatorsFolderPath)) {
+                fs.mkdirSync(indicatorsFolderPath, { recursive: true });
+            }
+
+            const indicatorsData = {
+                ticker,
+                date,
+                timestamp: new Date().toISOString(),
+                stockData: String(stockData),
+                indicators: indicators,
+            };
+
+            try {
+                fs.writeFileSync(indicatorsFilePath, JSON.stringify(indicatorsData, null, 2), 'utf-8');
+                console.log(`💾 Indicators data saved to ${indicatorsFilePath}`);
+            } catch (error) {
+                console.error(`❌ Failed to save indicators data to file:`, error);
+            }
+
+            const dataFetchDuration = Date.now() - dataFetchStartTime;
+            console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
+        } else {
+            console.log(`📂 Using cached indicators data (data source: ${dataSource})`);
+        }
 
         // 組合數據
         const dataContext = `
 股票數據：
-${stockData}
+${JSON.stringify(stockData)}
 
 技術指標數據：
-${indicators}
+${JSON.stringify(indicators)}
 `;
 
         const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。
@@ -443,41 +491,89 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
     const startTime = Date.now();
 
     try {
-        // 預先獲取所有需要的數據
-        const dataFetchStartTime = Date.now();
-        console.log(`📰 Starting data fetch for ${ticker} on ${date}`);
+        // 檢查是否存在緩存的新聞數據
+        const newsFolderPath = path.join(__dirname, "..", "logs", ticker, date);
+        const newsFilePath = path.join(newsFolderPath, "news.json");
 
-        // 計算往前一周的開始日期
-        const startDate = new Date(date);
-        startDate.setDate(startDate.getDate() - 7);
-        const startDateStr = startDate.toISOString().split("T")[0];
+        let companyNews: any;
+        let globalNews: any;
+        let dataSource = "api"; // 默認為從API獲取
 
-        console.log(`📰 Fetching company news for ${ticker} from ${startDateStr} to ${date}`);
-        const companyNews = await getNewsTool.invoke({
-            query: ticker,
-            start_date: startDateStr,
-            end_date: date,
-        });
-        console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
+        if (fs.existsSync(newsFilePath)) {
+            try {
+                console.log(`📂 Found cached news data at ${newsFilePath}, loading from file...`);
+                const cachedData = JSON.parse(fs.readFileSync(newsFilePath, 'utf-8'));
+                companyNews = cachedData.companyNews;
+                globalNews = cachedData.globalNews;
+                dataSource = "cache";
+                console.log(`✅ Successfully loaded news data from cache`);
+            } catch (error) {
+                console.warn(`⚠️ Failed to load cached news data:`, error);
+                console.log(`🔄 Falling back to API fetch`);
+            }
+        }
 
-        console.log(`📰 Fetching global news for ${date}, look_back: 7 days, limit: 10`);
-        const globalNews = await getGlobalNewsTool.invoke({
-            curr_date: date,
-            look_back_days: 7,
-            limit: 10,
-        });
-        console.log(`📰 Global news result (first 50 chars): ${String(globalNews).slice(0, 50)}...`);
+        // 如果沒有緩存數據，從API獲取
+        if (!companyNews || !globalNews) {
+            // 預先獲取所有需要的數據
+            const dataFetchStartTime = Date.now();
+            console.log(`📰 Starting data fetch for ${ticker} on ${date}`);
 
-        const dataFetchDuration = Date.now() - dataFetchStartTime;
-        console.log(`📰 Data fetch completed in ${dataFetchDuration}ms`);
+            // 計算往前一周的開始日期
+            const startDate = new Date(date);
+            startDate.setDate(startDate.getDate() - 7);
+            const startDateStr = startDate.toISOString().split("T")[0];
+
+            console.log(`📰 Fetching company news for ${ticker} from ${startDateStr} to ${date}`);
+            companyNews = await getNewsTool.invoke({
+                query: ticker,
+                start_date: startDateStr,
+                end_date: date,
+            });
+            console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
+
+            console.log(`📰 Fetching global news for ${date}, look_back: 7 days, limit: 10`);
+            globalNews = await getGlobalNewsTool.invoke({
+                curr_date: date,
+                look_back_days: 7,
+                limit: 10,
+            });
+            console.log(`📰 Global news result (first 50 chars): ${String(globalNews).slice(0, 50)}...`);
+
+            const dataFetchDuration = Date.now() - dataFetchStartTime;
+            console.log(`📰 Data fetch completed in ${dataFetchDuration}ms`);
+
+            // 保存新聞數據到檔案
+            // 確保資料夾存在
+            if (!fs.existsSync(newsFolderPath)) {
+                fs.mkdirSync(newsFolderPath, { recursive: true });
+            }
+
+            const newsData = {
+                ticker,
+                date,
+                timestamp: new Date().toISOString(),
+                companyNews: companyNews,
+                globalNews: globalNews,
+            };
+
+            try {
+                fs.writeFileSync(newsFilePath, JSON.stringify(newsData, null, 2), 'utf-8');
+                console.log(`💾 News data saved to ${newsFilePath}`);
+            } catch (error) {
+                console.error(`❌ Failed to save news data to file:`, error);
+            }
+        } else {
+            console.log(`📂 Using cached news data (data source: ${dataSource})`);
+        }
 
         // 組合數據
         const dataContext = `
 公司新聞：
-${companyNews}
+${JSON.stringify(companyNews)}
 
 全球新聞：
-${globalNews}
+${JSON.stringify(globalNews)}
 `;
 
         const systemMessage = `您是一位新聞研究員，負責分析過去一周的近期新聞和趨勢。請寫一份關於當前世界狀態的綜合報告，這些狀態與交易和宏觀經濟相關。以下是 ${ticker} 的公司新聞和全球新聞數據：
@@ -487,6 +583,8 @@ ${dataContext}
 您的角色是從新聞數據中提取關鍵見解，提供詳細的趨勢分析。重點關注可能影響交易決策的新聞事件、市場情緒和宏觀經濟指標。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
 
 如果您有新聞分析階段的交易建議，請以 NEWS ANALYSIS PROPOSAL: 買入/持有/賣出 作為前綴，以便區分於最終決策。`;
+
+logger.info(systemMessage);
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -498,7 +596,7 @@ ${dataContext}
         const result = (await chain.invoke({})) as LangChainResponse;
 
         const finalContent = String(result.content);
-        console.log(`📝 News analysis generated using pre-fetched data`);
+        console.log(`📝 News analysis generated using ${dataSource} data`);
 
         const duration = Date.now() - startTime;
         console.log(`✅ News analysis completed for ${ticker} in ${duration}ms`);
@@ -554,50 +652,103 @@ const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
     const startTime = Date.now();
 
     try {
-        // 預先獲取所有需要的數據
-        const dataFetchStartTime = Date.now();
-        console.log(`📊 Starting data fetch for ${ticker}`);
+        // 檢查是否存在緩存的基本面數據
+        const fundamentalsFolderPath = path.join(__dirname, "..", "logs", ticker);
+        const fundamentalsFilePath = path.join(fundamentalsFolderPath, "fundamentals.json");
 
-        console.log(`📊 Fetching fundamentals for ${ticker}`);
-        const fundamentals = await getFundamentalsTool.invoke({
-            ticker: ticker,
-        });
-        console.log(`📊 Fundamentals result (first 50 chars): ${String(fundamentals).slice(0, 50)}...`);
+        let fundamentals: any;
+        let balanceSheet: any;
+        let cashflow: any;
+        let incomeStatement: any;
+        let dataSource = "api"; // 默認為從API獲取
 
-        console.log(`📊 Fetching balance sheet for ${ticker}`);
-        const balanceSheet = await getBalanceSheetTool.invoke({
-            ticker: ticker,
-        });
-        console.log(`📊 Balance sheet result (first 50 chars): ${String(balanceSheet).slice(0, 50)}...`);
+        if (fs.existsSync(fundamentalsFilePath)) {
+            try {
+                console.log(`📂 Found cached fundamentals data at ${fundamentalsFilePath}, loading from file...`);
+                const cachedData = JSON.parse(fs.readFileSync(fundamentalsFilePath, 'utf-8'));
+                fundamentals = cachedData.fundamentals;
+                balanceSheet = cachedData.balanceSheet;
+                cashflow = cachedData.cashflow;
+                incomeStatement = cachedData.incomeStatement;
+                dataSource = "cache";
+                console.log(`✅ Successfully loaded fundamentals data from cache`);
+            } catch (error) {
+                console.warn(`⚠️ Failed to load cached fundamentals data:`, error);
+                console.log(`🔄 Falling back to API fetch`);
+            }
+        }
 
-        console.log(`📊 Fetching cash flow for ${ticker}`);
-        const cashflow = await getCashflowTool.invoke({
-            ticker: ticker,
-        });
-        console.log(`📊 Cash flow result (first 50 chars): ${String(cashflow).slice(0, 50)}...`);
+        // 如果沒有緩存數據，從API獲取
+        if (!fundamentals || !balanceSheet || !cashflow || !incomeStatement) {
+            // 預先獲取所有需要的數據
+            const dataFetchStartTime = Date.now();
+            console.log(`📊 Starting data fetch for ${ticker}`);
 
-        console.log(`📊 Fetching income statement for ${ticker}`);
-        const incomeStatement = await getIncomeStatementTool.invoke({
-            ticker: ticker,
-        });
-        console.log(`📊 Income statement result (first 50 chars): ${String(incomeStatement).slice(0, 50)}...`);
+            console.log(`📊 Fetching fundamentals for ${ticker}`);
+            fundamentals = await getFundamentalsTool.invoke({
+                ticker: ticker,
+            });
+            console.log(`📊 Fundamentals result (first 50 chars): ${String(fundamentals).slice(0, 50)}...`);
 
-        const dataFetchDuration = Date.now() - dataFetchStartTime;
-        console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
+            console.log(`📊 Fetching balance sheet for ${ticker}`);
+            balanceSheet = await getBalanceSheetTool.invoke({
+                ticker: ticker,
+            });
+            console.log(`📊 Balance sheet result (first 50 chars): ${String(balanceSheet).slice(0, 50)}...`);
+
+            console.log(`📊 Fetching cash flow for ${ticker}`);
+            cashflow = await getCashflowTool.invoke({
+                ticker: ticker,
+            });
+            console.log(`📊 Cash flow result (first 50 chars): ${String(cashflow).slice(0, 50)}...`);
+
+            console.log(`📊 Fetching income statement for ${ticker}`);
+            incomeStatement = await getIncomeStatementTool.invoke({
+                ticker: ticker,
+            });
+            console.log(`📊 Income statement result (first 50 chars): ${String(incomeStatement).slice(0, 50)}...`);
+
+            const dataFetchDuration = Date.now() - dataFetchStartTime;
+            console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
+
+            // 保存基本面數據到檔案
+            // 確保資料夾存在
+            if (!fs.existsSync(fundamentalsFolderPath)) {
+                fs.mkdirSync(fundamentalsFolderPath, { recursive: true });
+            }
+
+            const fundamentalsData = {
+                ticker,
+                timestamp: new Date().toISOString(),
+                fundamentals: fundamentals,
+                balanceSheet: balanceSheet,
+                cashflow: cashflow,
+                incomeStatement: incomeStatement,
+            };
+
+            try {
+                fs.writeFileSync(fundamentalsFilePath, JSON.stringify(fundamentalsData, null, 2), 'utf-8');
+                console.log(`💾 Fundamentals data saved to ${fundamentalsFilePath}`);
+            } catch (error) {
+                console.error(`❌ Failed to save fundamentals data to file:`, error);
+            }
+        } else {
+            console.log(`📂 Using cached fundamentals data (data source: ${dataSource})`);
+        }
 
         // 組合數據
         const dataContext = `
 基本面數據：
-${fundamentals}
+${JSON.stringify(fundamentals)}
 
 資產負債表：
-${balanceSheet}
+${JSON.stringify(balanceSheet)}
 
 現金流量表：
-${cashflow}
+${JSON.stringify(cashflow)}
 
 損益表：
-${incomeStatement}
+${JSON.stringify(incomeStatement)}
 `;
 
         const systemMessage = `您是一位研究員，負責分析一家公司的基本面信息。請寫一份關於公司基本面信息的綜合報告，例如財務文件、公司概況、基本公司財務和公司財務歷史，以獲得公司基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 的基本面數據：
@@ -618,7 +769,7 @@ ${dataContext}
         const result = (await chain.invoke({})) as LangChainResponse;
 
         const finalContent = String(result.content);
-        console.log(`📝 Fundamentals analysis generated using pre-fetched data`);
+        console.log(`📝 Fundamentals analysis generated using ${dataSource} data`);
 
         const duration = Date.now() - startTime;
         console.log(`✅ Fundamentals analysis completed for ${ticker} in ${duration}ms`);
@@ -1438,11 +1589,39 @@ app.get("/analyze", async (req: Request, res: Response) => {
         console.log(`   ⚠️ Risk assessment: ${riskAssessment.metadata.duration}ms`);
         console.log(`   🔄 Total: ${totalDuration}ms`);
 
+        // 計算總TOKEN使用量
+        const totalTokenUsage = {
+            inputTokens: marketReport.metadata.tokenUsage.inputTokens +
+                        newsReport.metadata.tokenUsage.inputTokens +
+                        fundamentalsReport.metadata.tokenUsage.inputTokens +
+                        investmentPlan.metadata.tokenUsage.inputTokens +
+                        traderDecision.metadata.tokenUsage.inputTokens +
+                        riskAssessment.metadata.tokenUsage.inputTokens,
+            outputTokens: marketReport.metadata.tokenUsage.outputTokens +
+                         newsReport.metadata.tokenUsage.outputTokens +
+                         fundamentalsReport.metadata.tokenUsage.outputTokens +
+                         investmentPlan.metadata.tokenUsage.outputTokens +
+                         traderDecision.metadata.tokenUsage.outputTokens +
+                         riskAssessment.metadata.tokenUsage.outputTokens,
+            totalTokens: marketReport.metadata.tokenUsage.totalTokens +
+                        newsReport.metadata.tokenUsage.totalTokens +
+                        fundamentalsReport.metadata.tokenUsage.totalTokens +
+                        investmentPlan.metadata.tokenUsage.totalTokens +
+                        traderDecision.metadata.tokenUsage.totalTokens +
+                        riskAssessment.metadata.tokenUsage.totalTokens,
+        };
+
+        console.log(`📊 [${requestId}] Token usage summary:`);
+        console.log(`   📥 Input tokens: ${totalTokenUsage.inputTokens}`);
+        console.log(`   📤 Output tokens: ${totalTokenUsage.outputTokens}`);
+        console.log(`   🔄 Total tokens: ${totalTokenUsage.totalTokens}`);
+
         // Send completion signal
         sendProgress("complete", {
             totalDuration,
             ticker,
             date,
+            totalTokenUsage,
         });
 
         res.end();

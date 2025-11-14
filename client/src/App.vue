@@ -43,6 +43,12 @@ interface AnalysisState {
   neutralReports: AnalysisResult[]
   riskAssessment: AnalysisResult | null
   error: string | null
+  totalDuration: number | null
+  totalTokenUsage: {
+    inputTokens: number
+    outputTokens: number
+    totalTokens: number
+  } | null
 }
 
 interface ProgressState {
@@ -71,7 +77,9 @@ const analysis = reactive<AnalysisState>({
   safeReports: [],
   neutralReports: [],
   riskAssessment: null,
-  error: null
+  error: null,
+  totalDuration: null,
+  totalTokenUsage: null
 })
 
 const progress = reactive<ProgressState>({
@@ -101,6 +109,8 @@ const resetAnalysis = () => {
   analysis.neutralReports = []
   analysis.riskAssessment = null
   analysis.error = null
+  analysis.totalDuration = null
+  analysis.totalTokenUsage = null
 
   progress.market = 'idle'
   progress.news = 'idle'
@@ -217,6 +227,8 @@ const analyze = () => {
           break
         case 'complete':
           loading.value = false
+          analysis.totalDuration = data.data.totalDuration
+          analysis.totalTokenUsage = data.data.totalTokenUsage
           eventSource.close()
           break
       }
@@ -370,6 +382,32 @@ const getStatusText = (status: string) => {
     </Card>
 
     <div v-if="analysis.marketReport || analysis.newsReport || analysis.fundamentalsReport || analysis.bullReports.length > 0 || analysis.bearReports.length > 0 || analysis.investmentPlan || analysis.traderDecision || analysis.riskyReports.length > 0 || analysis.safeReports.length > 0 || analysis.neutralReports.length > 0 || analysis.riskAssessment || analysis.error">
+      <Card v-if="analysis.totalDuration && analysis.totalTokenUsage" class="mb-4 border-green-200 bg-green-50">
+        <template #title>
+          <i class="pi pi-check-circle text-green-600 mr-2"></i>
+          分析完成總結
+        </template>
+        <template #content>
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            <div class="p-3 bg-white rounded-lg border border-green-200">
+              <div class="text-2xl font-bold text-green-600">{{ analysis.totalDuration }}ms</div>
+              <div class="text-sm text-gray-600">總處理時間</div>
+            </div>
+            <div class="p-3 bg-white rounded-lg border border-green-200">
+              <div class="text-2xl font-bold text-blue-600">{{ analysis.totalTokenUsage.inputTokens }}</div>
+              <div class="text-sm text-gray-600">輸入 Token</div>
+            </div>
+            <div class="p-3 bg-white rounded-lg border border-green-200">
+              <div class="text-2xl font-bold text-orange-600">{{ analysis.totalTokenUsage.outputTokens }}</div>
+              <div class="text-sm text-gray-600">輸出 Token</div>
+            </div>
+            <div class="p-3 bg-white rounded-lg border border-green-200">
+              <div class="text-2xl font-bold text-purple-600">{{ analysis.totalTokenUsage.totalTokens }}</div>
+              <div class="text-sm text-gray-600">總 Token</div>
+            </div>
+          </div>
+        </template>
+      </Card>
       <Fieldset legend="市場分析" :toggleable="true" class="mb-4" v-if="analysis.marketReport">
         <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">

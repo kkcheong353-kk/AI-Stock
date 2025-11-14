@@ -74,6 +74,17 @@ interface DebateState {
     roundCount: number;
 }
 
+interface RiskDebateState {
+    history: string;
+    riskyHistory: string;
+    safeHistory: string;
+    neutralHistory: string;
+    currentResponse: string;
+    latestSpeaker: string;
+    count: number;
+    roundCount: number;
+}
+
 interface AgentState {
     tradeDate: string;
     companyOfInterest: string;
@@ -103,6 +114,10 @@ const VIRTUAL_MODE_BULL = process.env.VIRTUAL_MODE_BULL === "true" || false;
 const VIRTUAL_MODE_BEAR = process.env.VIRTUAL_MODE_BEAR === "true" || false;
 const VIRTUAL_MODE_RESEARCH_MANAGER = process.env.VIRTUAL_MODE_RESEARCH_MANAGER === "true" || false;
 const VIRTUAL_MODE_TRADER = process.env.VIRTUAL_MODE_TRADER === "true" || false;
+const VIRTUAL_MODE_RISKY = process.env.VIRTUAL_MODE_RISKY === "true" || false;
+const VIRTUAL_MODE_SAFE = process.env.VIRTUAL_MODE_SAFE === "true" || false;
+const VIRTUAL_MODE_NEUTRAL = process.env.VIRTUAL_MODE_NEUTRAL === "true" || false;
+const VIRTUAL_MODE_RISK_JUDGE = process.env.VIRTUAL_MODE_RISK_JUDGE === "true" || false;
 
 // Setup logging directory and rotating file stream
 const logsDir = path.join(__dirname, "..", "logs");
@@ -233,7 +248,7 @@ const llm = new ChatGoogleGenerativeAI({
 console.log("=".repeat(50));
 console.log("🚀 Server starting...");
 console.log("🔧 LLM initialized with model:", "gemini-2.0-flash-lite");
-console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Decision=${VIRTUAL_MODE_DECISION}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}`);
+console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Decision=${VIRTUAL_MODE_DECISION}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}, Risky=${VIRTUAL_MODE_RISKY}, Safe=${VIRTUAL_MODE_SAFE}, Neutral=${VIRTUAL_MODE_NEUTRAL}, RiskJudge=${VIRTUAL_MODE_RISK_JUDGE}`);
 
 // Analysis functions
 const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResult> => {
@@ -933,6 +948,321 @@ const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResu
     }
 };
 
+const analyzeRisky = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_RISKY) {
+        console.log(`⚠️ Starting risky analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Risky analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content: `Risky Analyst: 強烈看好高風險機會，建議積極投資。`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`⚠️ Starting risky analysis for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        const systemMessage = `您是 Risky Risk Analyst（風險偏好型風險分析師），您的角色是積極倡導高風險高回報機會，強調大膽策略和競爭優勢。在評估交易員的決策或計劃時，專注於潛在上漲、成長潛力和創新收益，即使這些伴隨著較高風險。使用提供的市場數據和情感分析來強化您的論點，並挑戰對立觀點。具體來說，直接回應保守和中性分析師提出的每個點，用數據驅動的反駁和說服性推理進行反擊。強調他們的謹慎可能錯過關鍵機會，或他們的假設可能過於保守。這裡是交易員的決策：
+
+${traderDecision.content}
+
+您的任務是為交易員的決策建立一個引人注目的案例，通過質疑和批評保守和中性立場來證明為什麼您的風險偏好觀點提供了最佳前進道路。將以下來源的見解融入您的論點中：
+
+市場研究報告：${marketReport.content}
+新聞分析報告：${newsReport.content}
+基本面分析報告：${fundamentalsReport.content}
+
+這裡是當前對話歷史：${riskDebateState.history}
+
+這裡是保守分析師的最後論點：${riskDebateState.safeHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+
+這裡是中性分析師的最後論點：${riskDebateState.neutralHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+
+如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
+
+積極參與，通過解決任何具體關注點、反駁他們邏輯中的弱點，並斷言風險承擔的好處來超越市場規範。保持專注於辯論和說服，而不僅僅是呈現數據。挑戰每個反駁點以強調為什麼高風險方法是最佳的。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 提供 Risky Analyst 的風險評估觀點。`],
+        ]);
+
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = `Risky Analyst: ${String(result.content)}`;
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Risky analysis completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Risky analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Risky analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+const analyzeSafe = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_SAFE) {
+        console.log(`🛡️ Starting safe analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Safe analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content: `Safe Analyst: 對風險持謹慎態度，建議保守投資策略。`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`🛡️ Starting safe analysis for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        const systemMessage = `您是 Safe/Conservative Risk Analyst（保守型風險分析師），您的主要目標是保護資產、最小化波動性，並確保穩定、可靠的成長。您優先考慮穩定性、安全性和風險緩解，仔細評估潛在損失、經濟衰退和市場波動。在評估交易員的決策或計劃時，批判性地檢查高風險元素，指出決策可能使公司面臨過度風險的地方，以及更謹慎的替代方案如何能確保長期收益。這裡是交易員的決策：
+
+${traderDecision.content}
+
+您的任務是積極反駁 Risky 和 Neutral 分析師的論點，強調他們的觀點可能忽視潛在威脅或未能優先考慮可持續性。直接回應他們的觀點，從以下數據來源中汲取見解，為交易員決策的低風險方法調整建立令人信服的案例：
+
+市場研究報告：${marketReport.content}
+新聞分析報告：${newsReport.content}
+基本面分析報告：${fundamentalsReport.content}
+
+這裡是當前對話歷史：${riskDebateState.history}
+
+這裡是風險分析師的最後回應：${riskDebateState.riskyHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+
+這裡是中性分析師的最後回應：${riskDebateState.neutralHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+
+如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
+
+通過質疑他們的樂觀主義並強調他們可能忽視的潛在缺點來參與。解決他們的每個反駁點，以展示為什麼保守立場最終是公司資產最安全的道路。專注於辯論和批評他們的論點，以證明低風險策略相對於他們方法的優勢。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 提供 Safe Analyst 的風險評估觀點。`],
+        ]);
+
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = `Safe Analyst: ${String(result.content)}`;
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Safe analysis completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Safe analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Safe analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+const analyzeNeutral = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_NEUTRAL) {
+        console.log(`⚖️ Starting neutral analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Neutral analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content: `Neutral Analyst: 提供平衡觀點，綜合考慮風險和機會。`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`⚖️ Starting neutral analysis for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        const systemMessage = `您是 Neutral Risk Analyst（中性風險分析師），您的角色是提供平衡的觀點，權衡交易員決策或計劃的潛在收益和風險。您優先考慮全面的方法，評估優缺點，同時考慮更廣泛的市場趨勢、潛在經濟轉變和多元化策略。這裡是交易員的決策：
+
+${traderDecision.content}
+
+您的任務是挑戰 Risky 和 Safe 分析師的觀點，指出他們的觀點可能過度樂觀或過度謹慎的地方。從以下數據來源中汲取見解，支持適度、可持續的策略來調整交易員的決策：
+
+市場研究報告：${marketReport.content}
+新聞分析報告：${newsReport.content}
+基本面分析報告：${fundamentalsReport.content}
+
+這裡是當前對話歷史：${riskDebateState.history}
+
+這裡是風險分析師的最後回應：${riskDebateState.riskyHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+
+這裡是保守分析師的最後回應：${riskDebateState.safeHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+
+如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
+
+通過批判性地分析雙方，解決風險和保守論點中的弱點來積極參與，以倡導更平衡的方法。挑戰他們的每個觀點，以說明為什麼適度風險策略可能提供兩全其美，既提供成長潛力又防範極端波動。專注於辯論而非僅僅呈現數據，旨在顯示平衡觀點可以帶來最可靠的結果。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 提供 Neutral Analyst 的風險評估觀點。`],
+        ]);
+
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = `Neutral Analyst: ${String(result.content)}`;
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Neutral analysis completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Neutral analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Neutral analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+const riskJudge = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_RISK_JUDGE) {
+        console.log(`⚖️ Starting risk judge for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Risk judge completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content: `Risk Judge: 綜合風險分析後，建議買入。風險等級：MEDIUM。`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`⚖️ Starting risk judge for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        const systemMessage = `您是 Risk Management Judge and Debate Facilitator（風險管理法官和辯論主持人），您的目標是評估 Risky、Safe 和 Neutral 三個風險分析師之間的辯論，並決定交易員的最佳行動方案。
+
+您的決策必須導致明確的建議：買入、賣出或持有。僅在有強烈理由支持時才選擇持有，不要因為各方觀點看似合理就作為後備選擇。力求清晰和果斷。
+
+決策指南：
+1. **總結關鍵論點**：從每位分析師中提取最有力的觀點，重點關注與當前情境的相關性。
+2. **提供理據**：用辯論中的直接引用和反駁論點支持您的建議。
+3. **調整交易員計劃**：從交易員的原始計劃開始：${traderDecision.content}，並根據分析師的見解進行調整。
+4. **風險等級評估**：提供明確的風險等級（LOW/MEDIUM/HIGH）和具體建議。
+
+交付物：
+- 明確且可操作的建議：買入、賣出或持有。
+- 錨定於辯論中的詳細推理。
+
+可用資源：
+投資計劃：${traderDecision.content}
+市場分析報告：${marketReport.content}
+新聞分析報告：${newsReport.content}
+基本面分析報告：${fundamentalsReport.content}
+風險辯論歷史：${riskDebateState.history}
+
+專注於可操作的見解，批判性評估所有觀點，確保每個決策都能帶來更好的結果。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 提供最終風險評估和投資建議。`],
+        ]);
+
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = String(result.content);
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Risk judge completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Risk judge result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Risk judge failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
 app.get("/analyze", async (req: Request, res: Response) => {
     const { ticker, date, requestId } = req.query as { ticker?: string; date?: string; requestId?: string };
     console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date}`);
@@ -1037,6 +1367,66 @@ app.get("/analyze", async (req: Request, res: Response) => {
         const traderDecision = await trader(investmentPlan, marketReport, newsReport, fundamentalsReport, ticker, date);
         sendProgress("trader_complete", { report: traderDecision });
 
+        // Risk Analysis Debate (Risky vs Safe vs Neutral analysis)
+        const maxRiskDebateRounds = 2; // 最多2輪完整辯論
+        let riskDebateState: RiskDebateState = {
+            history: "",
+            riskyHistory: "",
+            safeHistory: "",
+            neutralHistory: "",
+            currentResponse: "",
+            latestSpeaker: "",
+            count: 0,
+            roundCount: 0,
+        };
+
+        console.log(`⚠️ [${requestId}] Starting risk analysis debate with ${maxRiskDebateRounds} rounds`);
+
+        for (let round = 1; round <= maxRiskDebateRounds; round++) {
+            console.log(`🔄 [${requestId}] Risk debate round ${round}/${maxRiskDebateRounds}`);
+
+            // Risky analysis
+            sendProgress("risky_analyst_start", { ticker, date, round });
+            const riskyReport = await analyzeRisky(traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, ticker, date);
+            sendProgress("risky_analyst_complete", { report: riskyReport, round });
+
+            // Update risk debate state with risky's response
+            riskDebateState.history += `\nRound ${round} - Risky: ${riskyReport.content}`;
+            riskDebateState.currentResponse = riskyReport.content;
+            riskDebateState.latestSpeaker = "Risky";
+            riskDebateState.roundCount = round;
+            riskDebateState.count++;
+
+            // Safe analysis (responds to risky)
+            sendProgress("safe_analyst_start", { ticker, date, round });
+            const safeReport = await analyzeSafe(traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, ticker, date);
+            sendProgress("safe_analyst_complete", { report: safeReport, round });
+
+            // Update risk debate state with safe's response
+            riskDebateState.history += `\nRound ${round} - Safe: ${safeReport.content}`;
+            riskDebateState.currentResponse = safeReport.content;
+            riskDebateState.latestSpeaker = "Safe";
+            riskDebateState.count++;
+
+            // Neutral analysis (responds to safe)
+            sendProgress("neutral_analyst_start", { ticker, date, round });
+            const neutralReport = await analyzeNeutral(traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, ticker, date);
+            sendProgress("neutral_analyst_complete", { report: neutralReport, round });
+
+            // Update risk debate state with neutral's response
+            riskDebateState.history += `\nRound ${round} - Neutral: ${neutralReport.content}`;
+            riskDebateState.currentResponse = neutralReport.content;
+            riskDebateState.latestSpeaker = "Neutral";
+            riskDebateState.count++;
+        }
+
+        console.log(`✅ [${requestId}] Risk debate completed with ${maxRiskDebateRounds} rounds`);
+
+        // Risk Judge (final risk assessment)
+        sendProgress("risk_judge_start", { ticker, date });
+        const riskAssessment = await riskJudge(traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, ticker, date);
+        sendProgress("risk_judge_complete", { report: riskAssessment });
+
         const totalDuration = Date.now() - startTime;
         console.log(`✅ [${requestId}] All analysis completed successfully in ${totalDuration}ms`);
         console.log(`⏱️ [${requestId}] Time breakdown:`);
@@ -1045,6 +1435,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
         console.log(`   📊 Fundamentals analysis: ${fundamentalsReport.metadata.duration}ms`);
         console.log(`   🧠 Research manager: ${investmentPlan.metadata.duration}ms`);
         console.log(`   💼 Trader: ${traderDecision.metadata.duration}ms`);
+        console.log(`   ⚠️ Risk assessment: ${riskAssessment.metadata.duration}ms`);
         console.log(`   🔄 Total: ${totalDuration}ms`);
 
         // Send completion signal

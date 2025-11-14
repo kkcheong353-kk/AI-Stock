@@ -38,6 +38,10 @@ interface AnalysisState {
   bearReports: AnalysisResult[]
   investmentPlan: AnalysisResult | null
   traderDecision: AnalysisResult | null
+  riskyReports: AnalysisResult[]
+  safeReports: AnalysisResult[]
+  neutralReports: AnalysisResult[]
+  riskAssessment: AnalysisResult | null
   error: string | null
 }
 
@@ -49,6 +53,10 @@ interface ProgressState {
   bear: 'idle' | 'processing' | 'completed'
   researchManager: 'idle' | 'processing' | 'completed'
   trader: 'idle' | 'processing' | 'completed'
+  riskyAnalyst: 'idle' | 'processing' | 'completed'
+  safeAnalyst: 'idle' | 'processing' | 'completed'
+  neutralAnalyst: 'idle' | 'processing' | 'completed'
+  riskJudge: 'idle' | 'processing' | 'completed'
 }
 
 const analysis = reactive<AnalysisState>({
@@ -59,6 +67,10 @@ const analysis = reactive<AnalysisState>({
   bearReports: [],
   investmentPlan: null,
   traderDecision: null,
+  riskyReports: [],
+  safeReports: [],
+  neutralReports: [],
+  riskAssessment: null,
   error: null
 })
 
@@ -69,7 +81,11 @@ const progress = reactive<ProgressState>({
   bull: 'idle',
   bear: 'idle',
   researchManager: 'idle',
-  trader: 'idle'
+  trader: 'idle',
+  riskyAnalyst: 'idle',
+  safeAnalyst: 'idle',
+  neutralAnalyst: 'idle',
+  riskJudge: 'idle'
 })
 
 const resetAnalysis = () => {
@@ -80,6 +96,10 @@ const resetAnalysis = () => {
   analysis.bearReports = []
   analysis.investmentPlan = null
   analysis.traderDecision = null
+  analysis.riskyReports = []
+  analysis.safeReports = []
+  analysis.neutralReports = []
+  analysis.riskAssessment = null
   analysis.error = null
 
   progress.market = 'idle'
@@ -89,6 +109,10 @@ const resetAnalysis = () => {
   progress.bear = 'idle'
   progress.researchManager = 'idle'
   progress.trader = 'idle'
+  progress.riskyAnalyst = 'idle'
+  progress.safeAnalyst = 'idle'
+  progress.neutralAnalyst = 'idle'
+  progress.riskJudge = 'idle'
 }
 
 const analyze = () => {
@@ -157,6 +181,34 @@ const analyze = () => {
         case 'trader_complete':
           progress.trader = 'completed'
           analysis.traderDecision = data.data.report
+          break
+        case 'risky_analyst_start':
+          progress.riskyAnalyst = 'processing'
+          break
+        case 'risky_analyst_complete':
+          progress.riskyAnalyst = 'completed'
+          analysis.riskyReports.push(data.data.report)
+          break
+        case 'safe_analyst_start':
+          progress.safeAnalyst = 'processing'
+          break
+        case 'safe_analyst_complete':
+          progress.safeAnalyst = 'completed'
+          analysis.safeReports.push(data.data.report)
+          break
+        case 'neutral_analyst_start':
+          progress.neutralAnalyst = 'processing'
+          break
+        case 'neutral_analyst_complete':
+          progress.neutralAnalyst = 'completed'
+          analysis.neutralReports.push(data.data.report)
+          break
+        case 'risk_judge_start':
+          progress.riskJudge = 'processing'
+          break
+        case 'risk_judge_complete':
+          progress.riskJudge = 'completed'
+          analysis.riskAssessment = data.data.report
           break
         case 'error':
           analysis.error = data.data.message
@@ -296,12 +348,28 @@ const getStatusText = (status: string) => {
               <i :class="getStatusIcon(progress.trader)"></i>
               <span>Trader: {{ getStatusText(progress.trader) }}</span>
             </div>
+            <div class="flex items-center space-x-2">
+              <i :class="getStatusIcon(progress.riskyAnalyst)"></i>
+              <span>Risky Analyst: {{ getStatusText(progress.riskyAnalyst) }}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <i :class="getStatusIcon(progress.safeAnalyst)"></i>
+              <span>Safe Analyst: {{ getStatusText(progress.safeAnalyst) }}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <i :class="getStatusIcon(progress.neutralAnalyst)"></i>
+              <span>Neutral Analyst: {{ getStatusText(progress.neutralAnalyst) }}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <i :class="getStatusIcon(progress.riskJudge)"></i>
+              <span>Risk Judge: {{ getStatusText(progress.riskJudge) }}</span>
+            </div>
           </div>
         </div>
       </template>
     </Card>
 
-    <div v-if="analysis.marketReport || analysis.newsReport || analysis.fundamentalsReport || analysis.investmentPlan || analysis.traderDecision || analysis.error">
+    <div v-if="analysis.marketReport || analysis.newsReport || analysis.fundamentalsReport || analysis.bullReports.length > 0 || analysis.bearReports.length > 0 || analysis.investmentPlan || analysis.traderDecision || analysis.riskyReports.length > 0 || analysis.safeReports.length > 0 || analysis.neutralReports.length > 0 || analysis.riskAssessment || analysis.error">
       <Fieldset legend="市場分析" :toggleable="true" class="mb-4" v-if="analysis.marketReport">
         <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
@@ -408,6 +476,77 @@ const getStatusText = (status: string) => {
           </div>
         </div>
         <VueMarkdown :source="analysis.traderDecision.content" class="prose prose-sm max-w-none font-semibold" />
+      </Fieldset>
+
+      <Fieldset legend="Risky 分析師辯論" :toggleable="true" class="mb-4" v-if="analysis.riskyReports.length > 0">
+        <div v-for="(report, index) in analysis.riskyReports" :key="`risky-${index}`" class="mb-4">
+          <div class="mb-3 p-3 bg-yellow-50 rounded-lg border-l-4 border-yellow-400">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-semibold text-yellow-800">第 {{ index + 1 }} 輪 Risky 分析</h4>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
+              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
+              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
+              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
+              <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
+            </div>
+          </div>
+          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+        </div>
+      </Fieldset>
+
+      <Fieldset legend="Safe 分析師辯論" :toggleable="true" class="mb-4" v-if="analysis.safeReports.length > 0">
+        <div v-for="(report, index) in analysis.safeReports" :key="`safe-${index}`" class="mb-4">
+          <div class="mb-3 p-3 bg-green-50 rounded-lg border-l-4 border-green-400">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-semibold text-green-800">第 {{ index + 1 }} 輪 Safe 分析</h4>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
+              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
+              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
+              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
+              <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
+            </div>
+          </div>
+          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+        </div>
+      </Fieldset>
+
+      <Fieldset legend="Neutral 分析師辯論" :toggleable="true" class="mb-4" v-if="analysis.neutralReports.length > 0">
+        <div v-for="(report, index) in analysis.neutralReports" :key="`neutral-${index}`" class="mb-4">
+          <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-semibold text-blue-800">第 {{ index + 1 }} 輪 Neutral 分析</h4>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
+              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
+              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
+              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
+              <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
+            </div>
+          </div>
+          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+        </div>
+      </Fieldset>
+
+      <Fieldset legend="風險評估" :toggleable="true" class="mb-4" v-if="analysis.riskAssessment">
+        <div class="mb-3 p-3 bg-red-50 rounded-lg border-l-4 border-red-400">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+            <div><strong>處理時間:</strong> {{ analysis.riskAssessment.metadata.duration }}ms</div>
+            <div><strong>輸入 Token:</strong> {{ analysis.riskAssessment.metadata.tokenUsage.inputTokens }}</div>
+            <div><strong>輸出 Token:</strong> {{ analysis.riskAssessment.metadata.tokenUsage.outputTokens }}</div>
+            <div><strong>總 Token:</strong> {{ analysis.riskAssessment.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>結束原因:</strong> {{ analysis.riskAssessment.metadata.finishReason }}</div>
+            <div><strong>平均對數概率:</strong> {{ analysis.riskAssessment.metadata.avgLogprobs }}</div>
+          </div>
+        </div>
+        <VueMarkdown :source="analysis.riskAssessment.content" class="prose prose-sm max-w-none font-semibold" />
       </Fieldset>
 
       <Card v-if="analysis.error" class="border-red-200 bg-red-50">

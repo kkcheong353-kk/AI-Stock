@@ -265,29 +265,29 @@ const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResu
         const indicatorList = "close_50_sma,close_200_sma,close_10_ema,macd,macds,macdh,rsi,boll,boll_ub,boll_lb,atr,vwma".split(",");
 
         // 並行執行所有指標請求以提高效能
-        // const indicatorPromises = indicatorList.map(async (indicator) => {
-        //     const trimmedIndicator = indicator.trim();
-        //     console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
-        //     try {
-        //         const result = await getIndicatorsTool.invoke({
-        //             symbol: ticker,
-        //             indicator: trimmedIndicator,
-        //             curr_date: date,
-        //             look_back_days: 30,
-        //         });
-        //         console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
-        //         return result;
-        //     } catch (error) {
-        //         console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
-        //         return `Error fetching ${trimmedIndicator}: ${error}`;
-        //     }
-        // });
+        const indicatorPromises = indicatorList.map(async (indicator) => {
+            const trimmedIndicator = indicator.trim();
+            console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
+            try {
+                const result = await getIndicatorsTool.invoke({
+                    symbol: ticker,
+                    indicator: trimmedIndicator,
+                    curr_date: date,
+                    look_back_days: 30,
+                });
+                console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
+                return result;
+            } catch (error) {
+                console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
+                return `Error fetching ${trimmedIndicator}: ${error}`;
+            }
+        });
 
-        // const indicatorResults = await Promise.all(indicatorPromises);
+        const indicatorResults = await Promise.all(indicatorPromises);
 
-        // const indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${result}`).join("\n\n---\n\n");
+        const indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${result}`).join("\n\n---\n\n");
 
-        const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
+        //const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
         console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
         console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);
         //console.log("indicators", indicators);
@@ -406,74 +406,62 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
     const startTime = Date.now();
 
     try {
-        // 定義工具列表
-        const tools = [getNewsTool, getGlobalNewsTool];
+        // 預先獲取所有需要的數據
+        const dataFetchStartTime = Date.now();
+        console.log(`📰 Starting data fetch for ${ticker} on ${date}`);
 
-        const systemMessage = `您是一位新聞研究員，負責分析過去一周的近期新聞和趨勢。請寫一份關於當前世界狀態的綜合報告，這些狀態與交易和宏觀經濟相關。使用可用工具：get_news(query, start_date, end_date) 用於公司特定或目標新聞搜索，get_global_news(curr_date, look_back_days, limit) 用於更廣泛的宏觀經濟新聞。不要簡單陳述趨勢是混合的，提供詳細和細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。`;
+        // 計算往前一周的開始日期
+        const startDate = new Date(date);
+        startDate.setDate(startDate.getDate() - 7);
+        const startDateStr = startDate.toISOString().split("T")[0];
+
+        console.log(`📰 Fetching company news for ${ticker} from ${startDateStr} to ${date}`);
+        const companyNews = await getNewsTool.invoke({
+            query: ticker,
+            start_date: startDateStr,
+            end_date: date,
+        });
+        console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
+
+        console.log(`📰 Fetching global news for ${date}, look_back: 7 days, limit: 10`);
+        const globalNews = await getGlobalNewsTool.invoke({
+            curr_date: date,
+            look_back_days: 7,
+            limit: 10,
+        });
+        console.log(`📰 Global news result (first 50 chars): ${String(globalNews).slice(0, 50)}...`);
+
+        const dataFetchDuration = Date.now() - dataFetchStartTime;
+        console.log(`📰 Data fetch completed in ${dataFetchDuration}ms`);
+
+        // 組合數據
+        const dataContext = `
+公司新聞：
+${companyNews}
+
+全球新聞：
+${globalNews}
+`;
+
+        const systemMessage = `您是一位新聞研究員，負責分析過去一周的近期新聞和趨勢。請寫一份關於當前世界狀態的綜合報告，這些狀態與交易和宏觀經濟相關。以下是 ${ticker} 的公司新聞和全球新聞數據：
+
+${dataContext}
+
+您的角色是從新聞數據中提取關鍵見解，提供詳細的趨勢分析。重點關注可能影響交易決策的新聞事件、市場情緒和宏觀經濟指標。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
+
+如果您有新聞分析階段的交易建議，請以 NEWS ANALYSIS PROPOSAL: 買入/持有/賣出 作為前綴，以便區分於最終決策。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
-            [
-                "system",
-                "您是一位有幫助的 AI 助理，與其他助理合作。使用提供的工具來推進回答問題。如果您無法完全回答，那沒關係；另一個有不同工具的助理會在您停下的地方繼續。執行您能做的來取得進展。如果您或其他助理有最終交易提案：**買入/持有/賣出** 或可交付物，請以 FINAL TRANSACTION PROPOSAL: **買入/持有/賣出** 作為前綴，以便團隊知道停止。您有權訪問以下工具：{tool_names}。\n{system_message} 供您參考，當前日期是 {current_date}。我們正在查看的公司是 {ticker}",
-            ],
-            new MessagesPlaceholder("messages"),
+            ["system", systemMessage],
+            ["human", "請基於提供的數據生成新聞分析報告。"],
         ]);
 
-        const promptWithPartials = await prompt.partial({
-            system_message: systemMessage,
-            tool_names: "get_news, get_global_news",
-            current_date: date,
-            ticker: ticker,
-        });
+        // 一次性生成報告（不需要工具調用）
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
 
-        // 綁定工具到 LLM
-        const llmWithTools = llm.bindTools(tools);
-        const chain = promptWithPartials.pipe(llmWithTools);
-
-        // 調用鏈
-        const result = (await chain.invoke({
-            messages: [new HumanMessage("請分析近期新聞和趨勢")],
-        })) as LangChainResponse;
-
-        let finalContent: string;
-
-        // 檢查是否有工具調用
-        if (result.tool_calls && result.tool_calls.length > 0) {
-            console.log(`🔧 Tool calls detected: ${result.tool_calls.length}`);
-
-            // 執行工具調用
-            const toolResults: string[] = [];
-            for (const toolCall of result.tool_calls) {
-                const { name, args } = toolCall;
-                console.log(`🔧 Executing tool: ${name} with args:`, args);
-
-                if (name === "get_news") {
-                    const news = await getNewsTool.invoke(args);
-                    toolResults.push(`Company News:\n${news}`);
-                } else if (name === "get_global_news") {
-                    const globalNews = await getGlobalNewsTool.invoke(args);
-                    toolResults.push(`Global News:\n${globalNews}`);
-                }
-            }
-
-            // 基於工具結果生成最終報告
-            const finalPrompt = ChatPromptTemplate.fromMessages([
-                ["system", `基於以下工具結果生成詳細新聞分析報告：\n\n${toolResults.join("\n\n")}\n\n${systemMessage}`],
-                new MessagesPlaceholder("messages"),
-            ]);
-
-            const finalChain = finalPrompt.pipe(llm);
-            const finalResult = (await finalChain.invoke({
-                messages: [new HumanMessage("基於工具結果生成最終新聞分析報告")],
-            })) as LangChainResponse;
-
-            finalContent = String(finalResult.content);
-            console.log(`📝 Final news analysis generated using tool results`);
-        } else {
-            // 直接使用結果（沒有工具調用）
-            finalContent = String(result.content);
-            console.log(`📝 News analysis generated without tools`);
-        }
+        const finalContent = String(result.content);
+        console.log(`📝 News analysis generated using pre-fetched data`);
 
         const duration = Date.now() - startTime;
         console.log(`✅ News analysis completed for ${ticker} in ${duration}ms`);
@@ -529,79 +517,71 @@ const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
     const startTime = Date.now();
 
     try {
-        const tools = [getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool];
+        // 預先獲取所有需要的數據
+        const dataFetchStartTime = Date.now();
+        console.log(`📊 Starting data fetch for ${ticker}`);
 
-        const systemMessage = `您是一位研究員，負責分析過去一周關於一家公司的基本面信息。請寫一份關於公司基本面信息的綜合報告，例如財務文件、公司概況、基本公司財務和公司財務歷史，以獲得公司基本面信息的完整視圖來為交易者提供信息。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細和細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。使用可用工具：get_fundamentals 用於綜合公司分析，get_balance_sheet、get_cashflow 和 get_income_statement 用於特定財務報表。`;
-
-        const prompt = ChatPromptTemplate.fromMessages([
-            [
-                "system",
-                "您是一位有幫助的 AI 助理，與其他助理合作。使用提供的工具來推進回答問題。如果您無法完全回答，那沒關係；另一個有不同工具的助理會在您停下的地方繼續。執行您能做的來取得進展。如果您或其他助理有最終交易提案：**買入/持有/賣出** 或可交付物，請以 FINAL TRANSACTION PROPOSAL: **買入/持有/賣出** 作為前綴，以便團隊知道停止。您有權訪問以下工具：{tool_names}。\n{system_message} 供您參考，當前日期是 {current_date}。我們想要查看的公司是 {ticker}",
-            ],
-            new MessagesPlaceholder("messages"),
-        ]);
-
-        const promptWithPartials = await prompt.partial({
-            system_message: systemMessage,
-            tool_names: "get_fundamentals, get_balance_sheet, get_cashflow, get_income_statement",
-            current_date: new Date().toISOString().split("T")[0], // 使用當前日期
+        console.log(`📊 Fetching fundamentals for ${ticker}`);
+        const fundamentals = await getFundamentalsTool.invoke({
             ticker: ticker,
         });
+        console.log(`📊 Fundamentals result (first 50 chars): ${String(fundamentals).slice(0, 50)}...`);
 
-        // 綁定工具到 LLM
-        const llmWithTools = llm.bindTools(tools);
-        const chain = promptWithPartials.pipe(llmWithTools);
+        console.log(`📊 Fetching balance sheet for ${ticker}`);
+        const balanceSheet = await getBalanceSheetTool.invoke({
+            ticker: ticker,
+        });
+        console.log(`📊 Balance sheet result (first 50 chars): ${String(balanceSheet).slice(0, 50)}...`);
 
-        // 調用鏈
-        const result = (await chain.invoke({
-            messages: [new HumanMessage("請分析公司基本面信息")],
-        })) as LangChainResponse;
+        console.log(`📊 Fetching cash flow for ${ticker}`);
+        const cashflow = await getCashflowTool.invoke({
+            ticker: ticker,
+        });
+        console.log(`📊 Cash flow result (first 50 chars): ${String(cashflow).slice(0, 50)}...`);
 
-        let finalContent: string;
+        console.log(`📊 Fetching income statement for ${ticker}`);
+        const incomeStatement = await getIncomeStatementTool.invoke({
+            ticker: ticker,
+        });
+        console.log(`📊 Income statement result (first 50 chars): ${String(incomeStatement).slice(0, 50)}...`);
 
-        // 檢查是否有工具調用
-        if (result.tool_calls && result.tool_calls.length > 0) {
-            console.log(`🔧 Tool calls detected: ${result.tool_calls.length}`);
+        const dataFetchDuration = Date.now() - dataFetchStartTime;
+        console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
 
-            // 執行工具調用
-            const toolResults: string[] = [];
-            for (const toolCall of result.tool_calls) {
-                const { name, args } = toolCall;
-                console.log(`🔧 Executing tool: ${name} with args:`, args);
+        // 組合數據
+        const dataContext = `
+基本面數據：
+${fundamentals}
 
-                if (name === "get_fundamentals") {
-                    const fundamentals = await getFundamentalsTool.invoke(args);
-                    toolResults.push(`Fundamentals:\n${fundamentals}`);
-                } else if (name === "get_balance_sheet") {
-                    const balanceSheet = await getBalanceSheetTool.invoke(args);
-                    toolResults.push(`Balance Sheet:\n${balanceSheet}`);
-                } else if (name === "get_cashflow") {
-                    const cashflow = await getCashflowTool.invoke(args);
-                    toolResults.push(`Cash Flow:\n${cashflow}`);
-                } else if (name === "get_income_statement") {
-                    const incomeStatement = await getIncomeStatementTool.invoke(args);
-                    toolResults.push(`Income Statement:\n${incomeStatement}`);
-                }
-            }
+資產負債表：
+${balanceSheet}
 
-            // 基於工具結果生成最終報告
-            const finalPrompt = ChatPromptTemplate.fromMessages([
-                ["system", `基於以下工具結果生成詳細基本面分析報告：\n\n${toolResults.join("\n\n")}\n\n${systemMessage}`],
-                new MessagesPlaceholder("messages"),
-            ]);
+現金流量表：
+${cashflow}
 
-            const finalChain = finalPrompt.pipe(llm);
-            const finalResult = (await finalChain.invoke({
-                messages: [new HumanMessage("基於工具結果生成最終基本面分析報告")],
-            })) as LangChainResponse;
+損益表：
+${incomeStatement}
+`;
 
-            finalContent = String(finalResult.content);
-            console.log(`📝 Final fundamentals analysis generated using tool results`);
-        } else {
-            // 直接使用結果（沒有工具調用）
-            finalContent = String(result.content);
-            console.log(`📝 Fundamentals analysis generated without tools`);
-        }
+        const systemMessage = `您是一位研究員，負責分析一家公司的基本面信息。請寫一份關於公司基本面信息的綜合報告，例如財務文件、公司概況、基本公司財務和公司財務歷史，以獲得公司基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 的基本面數據：
+
+${dataContext}
+
+您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
+
+如果您有基本面分析階段的交易建議，請以 FUNDAMENTALS ANALYSIS PROPOSAL: 買入/持有/賣出 作為前綴，以便區分於最終決策。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", "請基於提供的數據生成基本面分析報告。"],
+        ]);
+
+        // 一次性生成報告（不需要工具調用）
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = String(result.content);
+        console.log(`📝 Fundamentals analysis generated using pre-fetched data`);
 
         const duration = Date.now() - startTime;
         console.log(`✅ Fundamentals analysis completed for ${ticker} in ${duration}ms`);

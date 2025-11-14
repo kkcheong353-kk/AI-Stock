@@ -109,7 +109,6 @@ dotenv.config();
 const VIRTUAL_MODE_MARKET = process.env.VIRTUAL_MODE_MARKET === "true" || false;
 const VIRTUAL_MODE_NEWS = process.env.VIRTUAL_MODE_NEWS === "true" || false;
 const VIRTUAL_MODE_FUNDAMENTALS = process.env.VIRTUAL_MODE_FUNDAMENTALS === "true" || false;
-const VIRTUAL_MODE_DECISION = process.env.VIRTUAL_MODE_DECISION === "true" || false;
 const VIRTUAL_MODE_BULL = process.env.VIRTUAL_MODE_BULL === "true" || false;
 const VIRTUAL_MODE_BEAR = process.env.VIRTUAL_MODE_BEAR === "true" || false;
 const VIRTUAL_MODE_RESEARCH_MANAGER = process.env.VIRTUAL_MODE_RESEARCH_MANAGER === "true" || false;
@@ -118,6 +117,26 @@ const VIRTUAL_MODE_RISKY = process.env.VIRTUAL_MODE_RISKY === "true" || false;
 const VIRTUAL_MODE_SAFE = process.env.VIRTUAL_MODE_SAFE === "true" || false;
 const VIRTUAL_MODE_NEUTRAL = process.env.VIRTUAL_MODE_NEUTRAL === "true" || false;
 const VIRTUAL_MODE_RISK_JUDGE = process.env.VIRTUAL_MODE_RISK_JUDGE === "true" || false;
+
+// Debate configuration
+const MAX_DEBATE_ROUNDS = parseInt(process.env.MAX_DEBATE_ROUNDS || '1', 10);
+const MAX_RISK_DEBATE_ROUNDS = parseInt(process.env.MAX_RISK_DEBATE_ROUNDS || '1', 10);
+
+// 通用函數：保存數據到檔案
+function saveDataToFile(filePath: string, data: any, folderPath?: string): void {
+    try {
+        // 確保資料夾存在（如果提供）
+        if (folderPath && !fs.existsSync(folderPath)) {
+            fs.mkdirSync(folderPath, { recursive: true });
+        }
+
+        // 將數據序列化為 JSON 並寫入檔案
+        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+        console.log(`💾 Data saved to ${filePath}`);
+    } catch (error) {
+        console.error(`❌ Failed to save data to file:`, error);
+    }
+}
 
 // Setup logging directory and rotating file stream
 const logsDir = path.join(__dirname, "..", "logs");
@@ -248,7 +267,7 @@ const llm = new ChatGoogleGenerativeAI({
 console.log("=".repeat(50));
 console.log("🚀 Server starting...");
 console.log("🔧 LLM initialized with model:", "gemini-2.0-flash-lite");
-console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Decision=${VIRTUAL_MODE_DECISION}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}, Risky=${VIRTUAL_MODE_RISKY}, Safe=${VIRTUAL_MODE_SAFE}, Neutral=${VIRTUAL_MODE_NEUTRAL}, RiskJudge=${VIRTUAL_MODE_RISK_JUDGE}`);
+console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}, Risky=${VIRTUAL_MODE_RISKY}, Safe=${VIRTUAL_MODE_SAFE}, Neutral=${VIRTUAL_MODE_NEUTRAL}, RiskJudge=${VIRTUAL_MODE_RISK_JUDGE}`);
 
 // Analysis functions
 const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResult> => {
@@ -302,6 +321,7 @@ const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResu
         }
 
         // 如果沒有緩存數據，從API獲取
+        let saveToDataFile = false;
         if (!stockData || !indicators) {
             // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
@@ -354,47 +374,35 @@ const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResu
             //console.log("indicators", indicators);
             // logger.info(`📊 Full indicators data: ${indicators}...`);
 
-            // 保存 indicators 到檔案
-            // 確保資料夾存在
-            if (!fs.existsSync(indicatorsFolderPath)) {
-                fs.mkdirSync(indicatorsFolderPath, { recursive: true });
-            }
-
-            const indicatorsData = {
-                ticker,
-                date,
-                timestamp: new Date().toISOString(),
-                stockData: String(stockData),
-                indicators: indicators,
-            };
-
-            try {
-                fs.writeFileSync(indicatorsFilePath, JSON.stringify(indicatorsData, null, 2), 'utf-8');
-                console.log(`💾 Indicators data saved to ${indicatorsFilePath}`);
-            } catch (error) {
-                console.error(`❌ Failed to save indicators data to file:`, error);
-            }
-
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
+            saveToDataFile = true;
         } else {
             console.log(`📂 Using cached indicators data (data source: ${dataSource})`);
         }
 
-        // 組合數據
-        const dataContext = `
-股票數據：
-${JSON.stringify(stockData)}
+        // 統一處理數據類型（只做一次檢查）
+        const marketData = {
+            ticker,
+            date,
+            timestamp: new Date().toISOString(),
+            stockData: typeof stockData === 'string' ? stockData : JSON.stringify(stockData),
+            indicators: typeof indicators === 'string' ? indicators : indicators,
+        };
 
-技術指標數據：
-${JSON.stringify(indicators)}
-`;
+        if (saveToDataFile) {
+            saveDataToFile(indicatorsFilePath, marketData, indicatorsFolderPath);
+        }
 
         const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。
 
 專注於技術指標和市場趨勢分析，提供詳細的市場洞察。以下是 ${ticker} 的股票數據和技術指標數據：
 
-${dataContext}
+股票數據：
+{stockData}
+
+技術指標數據：
+{indicators}
 
 您的角色是從以下列表中為給定的市場狀況或交易策略選擇**最相關的指標**。目標是選擇最多**8個指標**，提供互補見解而不重複。類別和每個類別的指標如下：
 
@@ -431,7 +439,7 @@ MACD 相關：
 
         // 一次性生成報告（不需要工具調用）
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({ stockData: marketData.stockData, indicators: marketData.indicators })) as LangChainResponse;
 
         const finalContent = String(result.content);
         console.log(`📝 Market analysis generated using pre-fetched data`);
@@ -514,6 +522,7 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
         }
 
         // 如果沒有緩存數據，從API獲取
+        let saveToDataFile = false;
         if (!companyNews || !globalNews) {
             // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
@@ -531,6 +540,8 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
                 end_date: date,
             });
             console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
+            //logger.info(companyNews)
+            //logger.info(String(companyNews))
 
             console.log(`📰 Fetching global news for ${date}, look_back: 7 days, limit: 10`);
             globalNews = await getGlobalNewsTool.invoke({
@@ -539,52 +550,42 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
                 limit: 10,
             });
             console.log(`📰 Global news result (first 50 chars): ${String(globalNews).slice(0, 50)}...`);
+            //logger.info(globalNews)
+            //logger.info(String(globalNews))
 
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📰 Data fetch completed in ${dataFetchDuration}ms`);
-
-            // 保存新聞數據到檔案
-            // 確保資料夾存在
-            if (!fs.existsSync(newsFolderPath)) {
-                fs.mkdirSync(newsFolderPath, { recursive: true });
-            }
-
-            const newsData = {
-                ticker,
-                date,
-                timestamp: new Date().toISOString(),
-                companyNews: companyNews,
-                globalNews: globalNews,
-            };
-
-            try {
-                fs.writeFileSync(newsFilePath, JSON.stringify(newsData, null, 2), 'utf-8');
-                console.log(`💾 News data saved to ${newsFilePath}`);
-            } catch (error) {
-                console.error(`❌ Failed to save news data to file:`, error);
-            }
+            saveToDataFile = true;
         } else {
             console.log(`📂 Using cached news data (data source: ${dataSource})`);
         }
 
-        // 組合數據
-        const dataContext = `
-公司新聞：
-${JSON.stringify(companyNews)}
+        // 統一處理數據類型（只做一次檢查）
+        const newsData = {
+            ticker,
+            date,
+            timestamp: new Date().toISOString(),
+            companyNews: typeof companyNews === 'string' ? companyNews : JSON.stringify(companyNews),
+            globalNews: typeof globalNews === 'string' ? globalNews : JSON.stringify(globalNews),
+        };
 
-全球新聞：
-${JSON.stringify(globalNews)}
-`;
+        if (saveToDataFile) {
+            saveDataToFile(newsFilePath, newsData, newsFolderPath);
+        }
 
         const systemMessage = `您是一位新聞研究員，負責分析過去一周的近期新聞和趨勢。請寫一份關於當前世界狀態的綜合報告，這些狀態與交易和宏觀經濟相關。以下是 ${ticker} 的公司新聞和全球新聞數據：
 
-${dataContext}
+公司新聞：
+{companyNews}
+
+全球新聞：
+{globalNews}
 
 您的角色是從新聞數據中提取關鍵見解，提供詳細的趨勢分析。重點關注可能影響交易決策的新聞事件、市場情緒和宏觀經濟指標。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
 
 如果您有新聞分析階段的交易建議，請以 NEWS ANALYSIS PROPOSAL: 買入/持有/賣出 作為前綴，以便區分於最終決策。`;
 
-logger.info(systemMessage);
+//logger.info(systemMessage);
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -593,7 +594,7 @@ logger.info(systemMessage);
 
         // 一次性生成報告（不需要工具調用）
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({ companyNews: newsData.companyNews, globalNews: newsData.globalNews })) as LangChainResponse;
 
         const finalContent = String(result.content);
         console.log(`📝 News analysis generated using ${dataSource} data`);
@@ -679,6 +680,7 @@ const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
         }
 
         // 如果沒有緩存數據，從API獲取
+        let saveToDataFile = false;
         if (!fundamentals || !balanceSheet || !cashflow || !incomeStatement) {
             // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
@@ -710,50 +712,38 @@ const analyzeFundamentals = async (ticker: string): Promise<AnalysisResult> => {
 
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
-
-            // 保存基本面數據到檔案
-            // 確保資料夾存在
-            if (!fs.existsSync(fundamentalsFolderPath)) {
-                fs.mkdirSync(fundamentalsFolderPath, { recursive: true });
-            }
-
-            const fundamentalsData = {
-                ticker,
-                timestamp: new Date().toISOString(),
-                fundamentals: fundamentals,
-                balanceSheet: balanceSheet,
-                cashflow: cashflow,
-                incomeStatement: incomeStatement,
-            };
-
-            try {
-                fs.writeFileSync(fundamentalsFilePath, JSON.stringify(fundamentalsData, null, 2), 'utf-8');
-                console.log(`💾 Fundamentals data saved to ${fundamentalsFilePath}`);
-            } catch (error) {
-                console.error(`❌ Failed to save fundamentals data to file:`, error);
-            }
+            saveToDataFile = true;
         } else {
             console.log(`📂 Using cached fundamentals data (data source: ${dataSource})`);
         }
 
-        // 組合數據
-        const dataContext = `
-基本面數據：
-${JSON.stringify(fundamentals)}
+        // 統一處理數據類型（只做一次檢查）
+        const fundamentalsData = {
+            ticker,
+            timestamp: new Date().toISOString(),
+            fundamentals: typeof fundamentals === 'string' ? fundamentals : JSON.stringify(fundamentals),
+            balanceSheet: typeof balanceSheet === 'string' ? balanceSheet : JSON.stringify(balanceSheet),
+            cashflow: typeof cashflow === 'string' ? cashflow : JSON.stringify(cashflow),
+            incomeStatement: typeof incomeStatement === 'string' ? incomeStatement : JSON.stringify(incomeStatement),
+        };
 
-資產負債表：
-${JSON.stringify(balanceSheet)}
-
-現金流量表：
-${JSON.stringify(cashflow)}
-
-損益表：
-${JSON.stringify(incomeStatement)}
-`;
+        if (saveToDataFile) {
+            saveDataToFile(fundamentalsFilePath, fundamentalsData, fundamentalsFolderPath);
+        }
 
         const systemMessage = `您是一位研究員，負責分析一家公司的基本面信息。請寫一份關於公司基本面信息的綜合報告，例如財務文件、公司概況、基本公司財務和公司財務歷史，以獲得公司基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 的基本面數據：
 
-${dataContext}
+基本面數據：
+{fundamentals}
+
+資產負債表：
+{balanceSheet}
+
+現金流量表：
+{cashflow}
+
+損益表：
+{incomeStatement}
 
 您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
 
@@ -766,7 +756,12 @@ ${dataContext}
 
         // 一次性生成報告（不需要工具調用）
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            fundamentals: fundamentalsData.fundamentals,
+            balanceSheet: fundamentalsData.balanceSheet,
+            cashflow: fundamentalsData.cashflow,
+            incomeStatement: fundamentalsData.incomeStatement,
+        })) as LangChainResponse;
 
         const finalContent = String(result.content);
         console.log(`📝 Fundamentals analysis generated using ${dataSource} data`);
@@ -1471,7 +1466,6 @@ app.get("/analyze", async (req: Request, res: Response) => {
         ]);
 
         // Debate rounds (Bull vs Bear analysis)
-        const maxDebateRounds = 2;
         let debateState: DebateState = {
             history: "",
             bullHistory: "",
@@ -1481,10 +1475,10 @@ app.get("/analyze", async (req: Request, res: Response) => {
             roundCount: 0,
         };
 
-        console.log(`🎭 [${requestId}] Starting debate with ${maxDebateRounds} rounds`);
+        console.log(`🎭 [${requestId}] Starting debate with ${MAX_DEBATE_ROUNDS} rounds`);
 
-        for (let round = 1; round <= maxDebateRounds; round++) {
-            console.log(`🔄 [${requestId}] Debate round ${round}/${maxDebateRounds}`);
+        for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
+            console.log(`🔄 [${requestId}] Debate round ${round}/${MAX_DEBATE_ROUNDS}`);
 
             // Bull analysis
             sendProgress("bull_start", { ticker, date, round });
@@ -1506,7 +1500,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
             debateState.currentResponse = bearReport.content;
         }
 
-        console.log(`✅ [${requestId}] Debate completed with ${maxDebateRounds} rounds`);
+        console.log(`✅ [${requestId}] Debate completed with ${MAX_DEBATE_ROUNDS} rounds`);
 
         // Research Manager (evaluates debate and creates investment plan)
         sendProgress("research_manager_start", { ticker, date });
@@ -1519,7 +1513,6 @@ app.get("/analyze", async (req: Request, res: Response) => {
         sendProgress("trader_complete", { report: traderDecision });
 
         // Risk Analysis Debate (Risky vs Safe vs Neutral analysis)
-        const maxRiskDebateRounds = 2; // 最多2輪完整辯論
         let riskDebateState: RiskDebateState = {
             history: "",
             riskyHistory: "",
@@ -1531,10 +1524,10 @@ app.get("/analyze", async (req: Request, res: Response) => {
             roundCount: 0,
         };
 
-        console.log(`⚠️ [${requestId}] Starting risk analysis debate with ${maxRiskDebateRounds} rounds`);
+        console.log(`⚠️ [${requestId}] Starting risk analysis debate with ${MAX_RISK_DEBATE_ROUNDS} rounds`);
 
-        for (let round = 1; round <= maxRiskDebateRounds; round++) {
-            console.log(`🔄 [${requestId}] Risk debate round ${round}/${maxRiskDebateRounds}`);
+        for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
+            console.log(`🔄 [${requestId}] Risk debate round ${round}/${MAX_RISK_DEBATE_ROUNDS}`);
 
             // Risky analysis
             sendProgress("risky_analyst_start", { ticker, date, round });
@@ -1571,7 +1564,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
             riskDebateState.count++;
         }
 
-        console.log(`✅ [${requestId}] Risk debate completed with ${maxRiskDebateRounds} rounds`);
+        console.log(`✅ [${requestId}] Risk debate completed with ${MAX_RISK_DEBATE_ROUNDS} rounds`);
 
         // Risk Judge (final risk assessment)
         sendProgress("risk_judge_start", { ticker, date });

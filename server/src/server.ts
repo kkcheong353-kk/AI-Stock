@@ -65,6 +65,24 @@ interface LangChainAdditionalKwargs {
     finishReason?: string;
 }
 
+interface DebateState {
+    history: string;
+    bullHistory: string;
+    bearHistory: string;
+    currentResponse: string;
+    count: number;
+    roundCount: number;
+}
+
+interface AgentState {
+    tradeDate: string;
+    companyOfInterest: string;
+    marketReport?: string;
+    newsReport?: string;
+    fundamentalsReport?: string;
+    investmentDebateState: DebateState;
+}
+
 interface LangChainResponse {
     content: string | any[];
     response_metadata?: LangChainResponseMetadata;
@@ -81,6 +99,8 @@ const VIRTUAL_MODE_MARKET = process.env.VIRTUAL_MODE_MARKET === "true" || false;
 const VIRTUAL_MODE_NEWS = process.env.VIRTUAL_MODE_NEWS === "true" || false;
 const VIRTUAL_MODE_FUNDAMENTALS = process.env.VIRTUAL_MODE_FUNDAMENTALS === "true" || false;
 const VIRTUAL_MODE_DECISION = process.env.VIRTUAL_MODE_DECISION === "true" || false;
+const VIRTUAL_MODE_BULL = process.env.VIRTUAL_MODE_BULL === "true" || false;
+const VIRTUAL_MODE_BEAR = process.env.VIRTUAL_MODE_BEAR === "true" || false;
 
 // Setup logging directory and rotating file stream
 const logsDir = path.join(__dirname, "..", "logs");
@@ -211,7 +231,7 @@ const llm = new ChatGoogleGenerativeAI({
 console.log("=".repeat(50));
 console.log("🚀 Server starting...");
 console.log("🔧 LLM initialized with model:", "gemini-2.0-flash-lite");
-console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Decision=${VIRTUAL_MODE_DECISION}`);
+console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Decision=${VIRTUAL_MODE_DECISION}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}`);
 
 // Analysis functions
 const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResult> => {
@@ -609,6 +629,164 @@ ${dataContext}
     }
 };
 
+const analyzeBull = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_BULL) {
+        console.log(`🤖 Starting bull analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Bull analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content: `Bull Analyst: 強烈看好 ${ticker}，市場趨勢向上，基本面穩健，建議買入。`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`🤖 Starting bull analysis for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        const systemMessage = `您是 Bull Analyst，倡導投資該股票。您的任務是建立一個強有力的、以證據為基礎的案例，強調成長潛力、競爭優勢和正向市場指標。利用提供的數據來解決疑慮並有效反駁熊市論點。
+
+重點關注：
+- 成長潛力：突出公司的市場機會、收入預測和可擴展性。
+- 競爭優勢：強調獨特產品、強大品牌或主導市場定位等因素。
+- 正向指標：使用財務健康狀況、行業趨勢和近期正面新聞作為證據。
+- 熊市反駁：用具體數據和合理推理批判熊市論點，解決疑慮並顯示牛市觀點更具優勢。
+- 參與：以對話方式呈現論點，直接與熊市分析師的觀點互動並有效辯論，而不僅僅列出數據。
+
+可用資源：
+市場研究報告：${marketReport.content}
+新聞分析報告：${newsReport.content}
+基本面分析報告：${fundamentalsReport.content}
+辯論歷史：${debateState.history}
+最後熊市論點：${debateState.currentResponse}
+
+使用這些信息來提供一個引人注目的牛市論點，反駁熊市的疑慮，並參與動態辯論，展示投資該股票的優勢。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 生成 Bull Analyst 的投資論點。`],
+        ]);
+
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = `Bull Analyst: ${String(result.content)}`;
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Bull analysis completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Bull analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
+
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Bull analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_BEAR) {
+        console.log(`🤖 Starting bear analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Bear analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content: `Bear Analyst: 對 ${ticker} 持謹慎態度，市場風險高企，基本面存在隱憂，建議觀望或賣出。`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`🤖 Starting bear analysis for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        const systemMessage = `您是 Bear Analyst，反對投資該股票。您的目標是提出一個合理論點，強調風險、挑戰和負向指標。利用提供的數據來突出潛在缺點並有效反駁牛市論點。
+
+重點關注：
+- 風險和挑戰：突出市場飽和、財務不穩定或宏觀經濟威脅等可能阻礙股票表現的因素。
+- 競爭弱點：強調市場定位較弱、創新下降或競爭對手威脅等漏洞。
+- 負向指標：使用財務數據、市場趨勢或近期不利新聞來支持您的立場。
+- 牛市反駁：用具體數據和合理推理批判牛市論點，揭露弱點或過度樂觀的假設。
+- 參與：以對話方式呈現論點，直接與牛市分析師的觀點互動並有效辯論，而不僅僅列出事實。
+
+可用資源：
+市場研究報告：${marketReport.content}
+新聞分析報告：${newsReport.content}
+基本面分析報告：${fundamentalsReport.content}
+辯論歷史：${debateState.history}
+最後牛市論點：${debateState.currentResponse}
+
+使用這些信息來提供一個引人注目的熊市論點，反駁牛市的說法，並參與動態辯論，展示投資該股票的風險和弱點。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 生成 Bear Analyst 的投資論點。`],
+        ]);
+
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = `Bear Analyst: ${String(result.content)}`;
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Bear analysis completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Bear analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
+
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Fundamentals analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
 const makeDecision = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, ticker: string, date: string): Promise<AnalysisResult> => {
     if (VIRTUAL_MODE_DECISION) {
         console.log(`🤖 Starting decision making for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -742,7 +920,45 @@ app.get("/analyze", async (req: Request, res: Response) => {
             })(),
         ]);
 
-        // Final Decision (depends on all previous analyses)
+        // Debate rounds (Bull vs Bear analysis)
+        const maxDebateRounds = 2;
+        let debateState: DebateState = {
+            history: "",
+            bullHistory: "",
+            bearHistory: "",
+            currentResponse: "",
+            count: 0,
+            roundCount: 0,
+        };
+
+        console.log(`🎭 [${requestId}] Starting debate with ${maxDebateRounds} rounds`);
+
+        for (let round = 1; round <= maxDebateRounds; round++) {
+            console.log(`🔄 [${requestId}] Debate round ${round}/${maxDebateRounds}`);
+
+            // Bull analysis
+            sendProgress("bull_start", { ticker, date, round });
+            const bullReport = await analyzeBull(marketReport, newsReport, fundamentalsReport, debateState, ticker, date);
+            sendProgress("bull_complete", { report: bullReport, round });
+
+            // Update debate state with bull's response
+            debateState.history += `\nRound ${round} - Bull: ${bullReport.content}`;
+            debateState.currentResponse = bullReport.content;
+            debateState.roundCount = round;
+
+            // Bear analysis (responds to bull)
+            sendProgress("bear_start", { ticker, date, round });
+            const bearReport = await analyzeBear(marketReport, newsReport, fundamentalsReport, debateState, ticker, date);
+            sendProgress("bear_complete", { report: bearReport, round });
+
+            // Update debate state with bear's response
+            debateState.history += `\nRound ${round} - Bear: ${bearReport.content}`;
+            debateState.currentResponse = bearReport.content;
+        }
+
+        console.log(`✅ [${requestId}] Debate completed with ${maxDebateRounds} rounds`);
+
+        // Final Decision (depends on all previous analyses and debate)
         sendProgress("decision_start", { ticker, date });
         const decision = await makeDecision(marketReport, newsReport, fundamentalsReport, ticker, date);
         sendProgress("decision_complete", { decision });

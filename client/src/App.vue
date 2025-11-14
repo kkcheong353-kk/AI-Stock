@@ -34,6 +34,8 @@ interface AnalysisState {
   marketReport: AnalysisResult | null
   newsReport: AnalysisResult | null
   fundamentalsReport: AnalysisResult | null
+  bullReports: AnalysisResult[]
+  bearReports: AnalysisResult[]
   decision: AnalysisResult | null
   error: string | null
 }
@@ -42,6 +44,8 @@ interface ProgressState {
   market: 'idle' | 'processing' | 'completed'
   news: 'idle' | 'processing' | 'completed'
   fundamentals: 'idle' | 'processing' | 'completed'
+  bull: 'idle' | 'processing' | 'completed'
+  bear: 'idle' | 'processing' | 'completed'
   decision: 'idle' | 'processing' | 'completed'
 }
 
@@ -49,6 +53,8 @@ const analysis = reactive<AnalysisState>({
   marketReport: null,
   newsReport: null,
   fundamentalsReport: null,
+  bullReports: [],
+  bearReports: [],
   decision: null,
   error: null
 })
@@ -57,6 +63,8 @@ const progress = reactive<ProgressState>({
   market: 'idle',
   news: 'idle',
   fundamentals: 'idle',
+  bull: 'idle',
+  bear: 'idle',
   decision: 'idle'
 })
 
@@ -64,12 +72,16 @@ const resetAnalysis = () => {
   analysis.marketReport = null
   analysis.newsReport = null
   analysis.fundamentalsReport = null
+  analysis.bullReports = []
+  analysis.bearReports = []
   analysis.decision = null
   analysis.error = null
 
   progress.market = 'idle'
   progress.news = 'idle'
   progress.fundamentals = 'idle'
+  progress.bull = 'idle'
+  progress.bear = 'idle'
   progress.decision = 'idle'
 }
 
@@ -111,6 +123,20 @@ const analyze = () => {
         case 'fundamentals_complete':
           progress.fundamentals = 'completed'
           analysis.fundamentalsReport = data.data.report
+          break
+        case 'bull_start':
+          progress.bull = 'processing'
+          break
+        case 'bull_complete':
+          progress.bull = 'completed'
+          analysis.bullReports.push(data.data.report)
+          break
+        case 'bear_start':
+          progress.bear = 'processing'
+          break
+        case 'bear_complete':
+          progress.bear = 'completed'
+          analysis.bearReports.push(data.data.report)
           break
         case 'decision_start':
           progress.decision = 'processing'
@@ -242,6 +268,14 @@ const getStatusText = (status: string) => {
               <span>基本面分析: {{ getStatusText(progress.fundamentals) }}</span>
             </div>
             <div class="flex items-center gap-2">
+              <i :class="getStatusIcon(progress.bull)"></i>
+              <span>Bull 分析: {{ getStatusText(progress.bull) }}</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <i :class="getStatusIcon(progress.bear)"></i>
+              <span>Bear 分析: {{ getStatusText(progress.bear) }}</span>
+            </div>
+            <div class="flex items-center gap-2">
               <i :class="getStatusIcon(progress.decision)"></i>
               <span>最終決策: {{ getStatusText(progress.decision) }}</span>
             </div>
@@ -291,6 +325,44 @@ const getStatusText = (status: string) => {
           </div>
         </div>
         <VueMarkdown :source="analysis.fundamentalsReport.content" class="prose prose-sm max-w-none" />
+      </Fieldset>
+
+      <Fieldset legend="Bull 分析師辯論" :toggleable="true" class="mb-4" v-if="analysis.bullReports.length > 0">
+        <div v-for="(report, index) in analysis.bullReports" :key="`bull-${index}`" class="mb-4">
+          <div class="mb-3 p-3 bg-green-50 rounded-lg border-l-4 border-green-400">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-semibold text-green-800">第 {{ index + 1 }} 輪 Bull 分析</h4>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
+              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
+              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
+              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
+              <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
+            </div>
+          </div>
+          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+        </div>
+      </Fieldset>
+
+      <Fieldset legend="Bear 分析師辯論" :toggleable="true" class="mb-4" v-if="analysis.bearReports.length > 0">
+        <div v-for="(report, index) in analysis.bearReports" :key="`bear-${index}`" class="mb-4">
+          <div class="mb-3 p-3 bg-red-50 rounded-lg border-l-4 border-red-400">
+            <div class="flex items-center justify-between mb-2">
+              <h4 class="font-semibold text-red-800">第 {{ index + 1 }} 輪 Bear 分析</h4>
+            </div>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
+              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
+              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
+              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
+              <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
+            </div>
+          </div>
+          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+        </div>
       </Fieldset>
 
       <Fieldset legend="最終決策" :toggleable="true" class="mb-4" v-if="analysis.decision">

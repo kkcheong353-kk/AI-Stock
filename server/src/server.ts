@@ -33,6 +33,7 @@ interface AnalysisMetadata {
 interface AnalysisResult {
     content: string;
     metadata: AnalysisMetadata;
+    rawData?: any;
 }
 
 interface ProgressEvent {
@@ -291,6 +292,10 @@ const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResu
                 finishReason: "virtual",
                 avgLogprobs: 0,
             },
+            rawData: {
+                stockData: `模擬股票數據 (${ticker})：\n- 日期範圍：過去3個月\n- 平均價格：150美元\n- 波動性：中度\n- 成交量：每日100萬股`,
+                indicators: `模擬技術指標數據 (${ticker})：\n- RSI: 65 (適度買入)\n- MACD: 上升趨勢\n- 移動平均: 金叉形態\n- 布林帶: 價格在中間線附近\n- ATR: 適中波動性`,
+            },
         };
     }
 
@@ -464,6 +469,10 @@ MACD 相關：
                 finishReason,
                 avgLogprobs,
             },
+            rawData: {
+                stockData: marketData.stockData,
+                indicators: marketData.indicators,
+            },
         };
     } catch (error) {
         console.error(`❌ Market analysis failed for ${ticker}:`, (error as Error).message);
@@ -491,6 +500,10 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
                 tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
                 finishReason: "virtual",
                 avgLogprobs: 0,
+            },
+            rawData: {
+                companyNews: `模擬公司新聞數據 (${ticker}, ${date})：\n- 公司宣布季度業績優於預期\n- 市場分析師上調目標價\n- 新產品發布獲得積極反響`,
+                globalNews: `模擬全球新聞數據 (${date})：\n- 全球經濟數據顯示復甦跡象\n- 央行政策會議關注點\n- 科技股表現強勁`,
             },
         };
     }
@@ -618,6 +631,7 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
                 finishReason,
                 avgLogprobs,
             },
+            rawData: { companyNews: newsData.companyNews, globalNews: newsData.globalNews },
         };
     } catch (error) {
         console.error(`❌ News analysis failed for ${ticker}:`, (error as Error).message);
@@ -645,6 +659,12 @@ const analyzeFundamentals = async (ticker: string, date: string): Promise<Analys
                 tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
                 finishReason: "virtual",
                 avgLogprobs: 0,
+            },
+            rawData: {
+                fundamentals: `模擬基本面數據 (${ticker})：\n- 市值：500億美元\n- 收入：100億美元\n- 淨利：20億美元\n- 總資產：300億美元`,
+                balanceSheet: `模擬資產負債表 (${ticker})：\n- 總資產：300億美元\n- 總負債：100億美元\n- 股東權益：200億美元\n- 現金及等價物：50億美元`,
+                cashflow: `模擬現金流量表 (${ticker})：\n- 營業現金流：30億美元\n- 投資現金流：-10億美元\n- 融資現金流：-5億美元\n- 淨現金流：15億美元`,
+                incomeStatement: `模擬損益表 (${ticker})：\n- 總收入：100億美元\n- 營業費用：70億美元\n- 淨利：20億美元\n- 每股盈餘：5美元`,
             },
         };
     }
@@ -784,6 +804,12 @@ const analyzeFundamentals = async (ticker: string, date: string): Promise<Analys
                 tokenUsage,
                 finishReason,
                 avgLogprobs,
+            },
+            rawData: {
+                fundamentals: fundamentalsData.fundamentals,
+                balanceSheet: fundamentalsData.balanceSheet,
+                cashflow: fundamentalsData.cashflow,
+                incomeStatement: fundamentalsData.incomeStatement,
             },
         };
     } catch (error) {

@@ -266,6 +266,22 @@ const getStatusText = (status: string) => {
     default: return '等待中'
   }
 }
+
+const formatDuration = (ms: number) => {
+  if (ms < 1000) {
+    return `${ms}ms`
+  } else if (ms < 60000) {
+    return `${(ms / 1000).toFixed(1)}s`
+  } else {
+    const minutes = Math.floor(ms / 60000)
+    const seconds = ((ms % 60000) / 1000).toFixed(1)
+    return `${minutes}m ${seconds}s`
+  }
+}
+
+const formatNumber = (num: number) => {
+  return num.toLocaleString('zh-TW')
+}
 </script>
 
 <template>
@@ -390,19 +406,19 @@ const getStatusText = (status: string) => {
         <template #content>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
             <div class="p-3 bg-white rounded-lg border border-green-200">
-              <div class="text-2xl font-bold text-green-600">{{ analysis.totalDuration }}ms</div>
+              <div class="text-2xl font-bold text-green-600">{{ formatDuration(analysis.totalDuration) }}</div>
               <div class="text-sm text-gray-600">總處理時間</div>
             </div>
             <div class="p-3 bg-white rounded-lg border border-green-200">
-              <div class="text-2xl font-bold text-blue-600">{{ analysis.totalTokenUsage.inputTokens }}</div>
+              <div class="text-2xl font-bold text-blue-600">{{ formatNumber(analysis.totalTokenUsage.inputTokens) }}</div>
               <div class="text-sm text-gray-600">輸入 Token</div>
             </div>
             <div class="p-3 bg-white rounded-lg border border-green-200">
-              <div class="text-2xl font-bold text-orange-600">{{ analysis.totalTokenUsage.outputTokens }}</div>
+              <div class="text-2xl font-bold text-orange-600">{{ formatNumber(analysis.totalTokenUsage.outputTokens) }}</div>
               <div class="text-sm text-gray-600">輸出 Token</div>
             </div>
             <div class="p-3 bg-white rounded-lg border border-green-200">
-              <div class="text-2xl font-bold text-purple-600">{{ analysis.totalTokenUsage.totalTokens }}</div>
+              <div class="text-2xl font-bold text-purple-600">{{ formatNumber(analysis.totalTokenUsage.totalTokens) }}</div>
               <div class="text-sm text-gray-600">總 Token</div>
             </div>
           </div>
@@ -411,10 +427,10 @@ const getStatusText = (status: string) => {
       <Fieldset legend="市場分析" :toggleable="true" class="mb-4" v-if="analysis.marketReport">
         <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-            <div><strong>處理時間:</strong> {{ analysis.marketReport.metadata.duration }}ms</div>
-            <div><strong>輸入 Token:</strong> {{ analysis.marketReport.metadata.tokenUsage.inputTokens }}</div>
-            <div><strong>輸出 Token:</strong> {{ analysis.marketReport.metadata.tokenUsage.outputTokens }}</div>
-            <div><strong>總 Token:</strong> {{ analysis.marketReport.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>處理時間:</strong> {{ formatDuration(analysis.marketReport.metadata.duration) }}</div>
+            <div><strong>輸入 Token:</strong> {{ formatNumber(analysis.marketReport.metadata.tokenUsage.inputTokens) }}</div>
+            <div><strong>輸出 Token:</strong> {{ formatNumber(analysis.marketReport.metadata.tokenUsage.outputTokens) }}</div>
+            <div><strong>總 Token:</strong> {{ formatNumber(analysis.marketReport.metadata.tokenUsage.totalTokens) }}</div>
             <div><strong>結束原因:</strong> {{ analysis.marketReport.metadata.finishReason }}</div>
             <div><strong>平均對數概率:</strong> {{ analysis.marketReport.metadata.avgLogprobs }}</div>
           </div>
@@ -425,10 +441,10 @@ const getStatusText = (status: string) => {
       <Fieldset legend="新聞分析" :toggleable="true" class="mb-4" v-if="analysis.newsReport">
         <div class="mb-3 p-3 bg-green-50 rounded-lg border-l-4 border-green-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-            <div><strong>處理時間:</strong> {{ analysis.newsReport.metadata.duration }}ms</div>
-            <div><strong>輸入 Token:</strong> {{ analysis.newsReport.metadata.tokenUsage.inputTokens }}</div>
-            <div><strong>輸出 Token:</strong> {{ analysis.newsReport.metadata.tokenUsage.outputTokens }}</div>
-            <div><strong>總 Token:</strong> {{ analysis.newsReport.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>處理時間:</strong> {{ formatDuration(analysis.newsReport.metadata.duration) }}</div>
+            <div><strong>輸入 Token:</strong> {{ formatNumber(analysis.newsReport.metadata.tokenUsage.inputTokens) }}</div>
+            <div><strong>輸出 Token:</strong> {{ formatNumber(analysis.newsReport.metadata.tokenUsage.outputTokens) }}</div>
+            <div><strong>總 Token:</strong> {{ formatNumber(analysis.newsReport.metadata.tokenUsage.totalTokens) }}</div>
             <div><strong>結束原因:</strong> {{ analysis.newsReport.metadata.finishReason }}</div>
             <div><strong>平均對數概率:</strong> {{ analysis.newsReport.metadata.avgLogprobs }}</div>
           </div>
@@ -439,10 +455,10 @@ const getStatusText = (status: string) => {
       <Fieldset legend="基本面分析" :toggleable="true" class="mb-4" v-if="analysis.fundamentalsReport">
         <div class="mb-3 p-3 bg-purple-50 rounded-lg border-l-4 border-purple-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-            <div><strong>處理時間:</strong> {{ analysis.fundamentalsReport.metadata.duration }}ms</div>
-            <div><strong>輸入 Token:</strong> {{ analysis.fundamentalsReport.metadata.tokenUsage.inputTokens }}</div>
-            <div><strong>輸出 Token:</strong> {{ analysis.fundamentalsReport.metadata.tokenUsage.outputTokens }}</div>
-            <div><strong>總 Token:</strong> {{ analysis.fundamentalsReport.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>處理時間:</strong> {{ formatDuration(analysis.fundamentalsReport.metadata.duration) }}</div>
+            <div><strong>輸入 Token:</strong> {{ formatNumber(analysis.fundamentalsReport.metadata.tokenUsage.inputTokens) }}</div>
+            <div><strong>輸出 Token:</strong> {{ formatNumber(analysis.fundamentalsReport.metadata.tokenUsage.outputTokens) }}</div>
+            <div><strong>總 Token:</strong> {{ formatNumber(analysis.fundamentalsReport.metadata.tokenUsage.totalTokens) }}</div>
             <div><strong>結束原因:</strong> {{ analysis.fundamentalsReport.metadata.finishReason }}</div>
             <div><strong>平均對數概率:</strong> {{ analysis.fundamentalsReport.metadata.avgLogprobs }}</div>
           </div>
@@ -457,10 +473,10 @@ const getStatusText = (status: string) => {
               <h4 class="font-semibold text-green-800">第 {{ index + 1 }} 輪 Bull 分析</h4>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
-              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
-              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
-              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>處理時間:</strong> {{ formatDuration(report.metadata.duration) }}</div>
+              <div><strong>輸入 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.inputTokens) }}</div>
+              <div><strong>輸出 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.outputTokens) }}</div>
+              <div><strong>總 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.totalTokens) }}</div>
               <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
@@ -476,10 +492,10 @@ const getStatusText = (status: string) => {
               <h4 class="font-semibold text-red-800">第 {{ index + 1 }} 輪 Bear 分析</h4>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
-              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
-              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
-              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>處理時間:</strong> {{ formatDuration(report.metadata.duration) }}</div>
+              <div><strong>輸入 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.inputTokens) }}</div>
+              <div><strong>輸出 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.outputTokens) }}</div>
+              <div><strong>總 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.totalTokens) }}</div>
               <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
@@ -491,10 +507,10 @@ const getStatusText = (status: string) => {
       <Fieldset legend="投資計劃" :toggleable="true" class="mb-4" v-if="analysis.investmentPlan">
         <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-            <div><strong>處理時間:</strong> {{ analysis.investmentPlan.metadata.duration }}ms</div>
-            <div><strong>輸入 Token:</strong> {{ analysis.investmentPlan.metadata.tokenUsage.inputTokens }}</div>
-            <div><strong>輸出 Token:</strong> {{ analysis.investmentPlan.metadata.tokenUsage.outputTokens }}</div>
-            <div><strong>總 Token:</strong> {{ analysis.investmentPlan.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>處理時間:</strong> {{ formatDuration(analysis.investmentPlan.metadata.duration) }}</div>
+            <div><strong>輸入 Token:</strong> {{ formatNumber(analysis.investmentPlan.metadata.tokenUsage.inputTokens) }}</div>
+            <div><strong>輸出 Token:</strong> {{ formatNumber(analysis.investmentPlan.metadata.tokenUsage.outputTokens) }}</div>
+            <div><strong>總 Token:</strong> {{ formatNumber(analysis.investmentPlan.metadata.tokenUsage.totalTokens) }}</div>
             <div><strong>結束原因:</strong> {{ analysis.investmentPlan.metadata.finishReason }}</div>
             <div><strong>平均對數概率:</strong> {{ analysis.investmentPlan.metadata.avgLogprobs }}</div>
           </div>
@@ -505,10 +521,10 @@ const getStatusText = (status: string) => {
       <Fieldset legend="Trader 決策" :toggleable="true" class="mb-4" v-if="analysis.traderDecision">
         <div class="mb-3 p-3 bg-orange-50 rounded-lg border-l-4 border-orange-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-            <div><strong>處理時間:</strong> {{ analysis.traderDecision.metadata.duration }}ms</div>
-            <div><strong>輸入 Token:</strong> {{ analysis.traderDecision.metadata.tokenUsage.inputTokens }}</div>
-            <div><strong>輸出 Token:</strong> {{ analysis.traderDecision.metadata.tokenUsage.outputTokens }}</div>
-            <div><strong>總 Token:</strong> {{ analysis.traderDecision.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>處理時間:</strong> {{ formatDuration(analysis.traderDecision.metadata.duration) }}</div>
+            <div><strong>輸入 Token:</strong> {{ formatNumber(analysis.traderDecision.metadata.tokenUsage.inputTokens) }}</div>
+            <div><strong>輸出 Token:</strong> {{ formatNumber(analysis.traderDecision.metadata.tokenUsage.outputTokens) }}</div>
+            <div><strong>總 Token:</strong> {{ formatNumber(analysis.traderDecision.metadata.tokenUsage.totalTokens) }}</div>
             <div><strong>結束原因:</strong> {{ analysis.traderDecision.metadata.finishReason }}</div>
             <div><strong>平均對數概率:</strong> {{ analysis.traderDecision.metadata.avgLogprobs }}</div>
           </div>
@@ -523,10 +539,10 @@ const getStatusText = (status: string) => {
               <h4 class="font-semibold text-yellow-800">第 {{ index + 1 }} 輪 Risky 分析</h4>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
-              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
-              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
-              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>處理時間:</strong> {{ formatDuration(report.metadata.duration) }}</div>
+              <div><strong>輸入 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.inputTokens) }}</div>
+              <div><strong>輸出 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.outputTokens) }}</div>
+              <div><strong>總 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.totalTokens) }}</div>
               <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
@@ -542,10 +558,10 @@ const getStatusText = (status: string) => {
               <h4 class="font-semibold text-green-800">第 {{ index + 1 }} 輪 Safe 分析</h4>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
-              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
-              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
-              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>處理時間:</strong> {{ formatDuration(report.metadata.duration) }}</div>
+              <div><strong>輸入 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.inputTokens) }}</div>
+              <div><strong>輸出 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.outputTokens) }}</div>
+              <div><strong>總 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.totalTokens) }}</div>
               <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
@@ -561,10 +577,10 @@ const getStatusText = (status: string) => {
               <h4 class="font-semibold text-blue-800">第 {{ index + 1 }} 輪 Neutral 分析</h4>
             </div>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-              <div><strong>處理時間:</strong> {{ report.metadata.duration }}ms</div>
-              <div><strong>輸入 Token:</strong> {{ report.metadata.tokenUsage.inputTokens }}</div>
-              <div><strong>輸出 Token:</strong> {{ report.metadata.tokenUsage.outputTokens }}</div>
-              <div><strong>總 Token:</strong> {{ report.metadata.tokenUsage.totalTokens }}</div>
+              <div><strong>處理時間:</strong> {{ formatDuration(report.metadata.duration) }}</div>
+              <div><strong>輸入 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.inputTokens) }}</div>
+              <div><strong>輸出 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.outputTokens) }}</div>
+              <div><strong>總 Token:</strong> {{ formatNumber(report.metadata.tokenUsage.totalTokens) }}</div>
               <div><strong>結束原因:</strong> {{ report.metadata.finishReason }}</div>
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
@@ -576,10 +592,10 @@ const getStatusText = (status: string) => {
       <Fieldset legend="風險評估" :toggleable="true" class="mb-4" v-if="analysis.riskAssessment">
         <div class="mb-3 p-3 bg-red-50 rounded-lg border-l-4 border-red-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-            <div><strong>處理時間:</strong> {{ analysis.riskAssessment.metadata.duration }}ms</div>
-            <div><strong>輸入 Token:</strong> {{ analysis.riskAssessment.metadata.tokenUsage.inputTokens }}</div>
-            <div><strong>輸出 Token:</strong> {{ analysis.riskAssessment.metadata.tokenUsage.outputTokens }}</div>
-            <div><strong>總 Token:</strong> {{ analysis.riskAssessment.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>處理時間:</strong> {{ formatDuration(analysis.riskAssessment.metadata.duration) }}</div>
+            <div><strong>輸入 Token:</strong> {{ formatNumber(analysis.riskAssessment.metadata.tokenUsage.inputTokens) }}</div>
+            <div><strong>輸出 Token:</strong> {{ formatNumber(analysis.riskAssessment.metadata.tokenUsage.outputTokens) }}</div>
+            <div><strong>總 Token:</strong> {{ formatNumber(analysis.riskAssessment.metadata.tokenUsage.totalTokens) }}</div>
             <div><strong>結束原因:</strong> {{ analysis.riskAssessment.metadata.finishReason }}</div>
             <div><strong>平均對數概率:</strong> {{ analysis.riskAssessment.metadata.avgLogprobs }}</div>
           </div>

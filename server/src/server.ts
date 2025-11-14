@@ -139,6 +139,38 @@ function saveDataToFile(filePath: string, data: any, folderPath?: string): void 
     }
 }
 
+// 通用函數：獲取快取的分析報告
+function getCachedAnalysis(ticker: string, date: string, analysisType: string, round?: number): AnalysisResult | null {
+    try {
+        const roundSuffix = round !== undefined ? `_round${round}` : '';
+        const cacheFilePath = path.join(__dirname, "..", "logs", ticker, date, `${analysisType}_report${roundSuffix}.json`);
+        if (fs.existsSync(cacheFilePath)) {
+            const cachedData = JSON.parse(fs.readFileSync(cacheFilePath, 'utf-8'));
+            console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${date}${round !== undefined ? ` (round ${round})` : ''}`);
+            return cachedData;
+        }
+    } catch (error) {
+        console.warn(`⚠️ Failed to load cached ${analysisType} analysis:`, error);
+    }
+    return null;
+}
+
+// 通用函數：保存分析報告到快取
+function saveCachedAnalysis(ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number): void {
+    try {
+        const roundSuffix = round !== undefined ? `_round${round}` : '';
+        const cacheFilePath = path.join(__dirname, "..", "logs", ticker, date, `${analysisType}_report${roundSuffix}.json`);
+        const cacheDir = path.dirname(cacheFilePath);
+        if (!fs.existsSync(cacheDir)) {
+            fs.mkdirSync(cacheDir, { recursive: true });
+        }
+        fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), 'utf-8');
+        console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${date}${round !== undefined ? ` (round ${round})` : ''}`);
+    } catch (error) {
+        console.error(`❌ Failed to cache ${analysisType} analysis:`, error);
+    }
+}
+
 // Setup logging directory and rotating file stream
 const logsDir = path.join(__dirname, "..", "logs");
 if (!fs.existsSync(logsDir)) {
@@ -272,6 +304,13 @@ console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_M
 
 // Analysis functions
 const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取
+    const cachedResult = getCachedAnalysis(ticker, date, "market");
+    if (cachedResult) {
+        console.log(`📂 Returning cached market analysis for ${ticker} on ${date}`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_MARKET) {
         console.log(`📈 Starting market analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -461,7 +500,7 @@ MACD 相關：
         console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -474,6 +513,11 @@ MACD 相關：
                 indicators: marketData.indicators,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "market", analysisResult);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Market analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -481,6 +525,13 @@ MACD 相關：
 };
 
 const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取
+    const cachedResult = getCachedAnalysis(ticker, date, "news");
+    if (cachedResult) {
+        console.log(`📂 Returning cached news analysis for ${ticker} on ${date}`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_NEWS) {
         console.log(`📰 Starting news analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -623,7 +674,7 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
         const avgLogprobs = extractAvgLogprobs(result);
         console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -633,6 +684,11 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
             },
             rawData: { companyNews: newsData.companyNews, globalNews: newsData.globalNews },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "news", analysisResult);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ News analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -640,6 +696,13 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
 };
 
 const analyzeFundamentals = async (ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取
+    const cachedResult = getCachedAnalysis(ticker, date, "fundamentals");
+    if (cachedResult) {
+        console.log(`📂 Returning cached fundamentals analysis for ${ticker} on ${date}`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_FUNDAMENTALS) {
         console.log(`📊 Starting fundamentals analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -797,7 +860,7 @@ const analyzeFundamentals = async (ticker: string, date: string): Promise<Analys
         const avgLogprobs = extractAvgLogprobs(result);
         console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -812,6 +875,11 @@ const analyzeFundamentals = async (ticker: string, date: string): Promise<Analys
                 incomeStatement: fundamentalsData.incomeStatement,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "fundamentals", analysisResult);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Fundamentals analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -819,6 +887,13 @@ const analyzeFundamentals = async (ticker: string, date: string): Promise<Analys
 };
 
 const analyzeBull = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取 - 基於輪次
+    const cachedResult = getCachedAnalysis(ticker, date, "bull", debateState.roundCount);
+    if (cachedResult) {
+        console.log(`📂 Returning cached bull analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_BULL) {
         console.log(`🤖 Starting bull analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -882,7 +957,7 @@ const analyzeBull = async (marketReport: AnalysisResult, newsReport: AnalysisRes
         const avgLogprobs = extractAvgLogprobs(result);
         console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -891,6 +966,11 @@ const analyzeBull = async (marketReport: AnalysisResult, newsReport: AnalysisRes
                 avgLogprobs,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "bull", analysisResult, debateState.roundCount);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Bull analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -898,6 +978,13 @@ const analyzeBull = async (marketReport: AnalysisResult, newsReport: AnalysisRes
 };
 
 const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取 - 基於輪次
+    const cachedResult = getCachedAnalysis(ticker, date, "bear", debateState.roundCount);
+    if (cachedResult) {
+        console.log(`📂 Returning cached bear analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_BEAR) {
         console.log(`🤖 Starting bear analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -961,7 +1048,7 @@ const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisRes
         const avgLogprobs = extractAvgLogprobs(result);
         console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -970,6 +1057,11 @@ const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisRes
                 avgLogprobs,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "bear", analysisResult, debateState.roundCount);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Fundamentals analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -977,6 +1069,13 @@ const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisRes
 };
 
 const researchManager = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取 - 基於輪次
+    const cachedResult = getCachedAnalysis(ticker, date, "research_manager", debateState.roundCount);
+    if (cachedResult) {
+        console.log(`📂 Returning cached research manager for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_RESEARCH_MANAGER) {
         console.log(`🤖 Starting research manager for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -1037,7 +1136,7 @@ const researchManager = async (marketReport: AnalysisResult, newsReport: Analysi
         const avgLogprobs = extractAvgLogprobs(result);
         console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -1046,6 +1145,11 @@ const researchManager = async (marketReport: AnalysisResult, newsReport: Analysi
                 avgLogprobs,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "research_manager", analysisResult, debateState.roundCount);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Research manager failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -1053,6 +1157,13 @@ const researchManager = async (marketReport: AnalysisResult, newsReport: Analysi
 };
 
 const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取
+    const cachedResult = getCachedAnalysis(ticker, date, "trader");
+    if (cachedResult) {
+        console.log(`📂 Returning cached trader decision for ${ticker} on ${date}`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_TRADER) {
         console.log(`🤖 Starting trader for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -1105,7 +1216,7 @@ const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResu
         const avgLogprobs = extractAvgLogprobs(result);
         console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -1114,6 +1225,11 @@ const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResu
                 avgLogprobs,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "trader", analysisResult);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Trader failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -1121,6 +1237,13 @@ const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResu
 };
 
 const analyzeRisky = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取 - 基於輪次
+    const cachedResult = getCachedAnalysis(ticker, date, "risky", riskDebateState.roundCount);
+    if (cachedResult) {
+        console.log(`📂 Returning cached risky analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_RISKY) {
         console.log(`⚠️ Starting risky analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -1183,7 +1306,7 @@ ${traderDecision.content}
         const finishReason = extractFinishReason(result);
         const avgLogprobs = extractAvgLogprobs(result);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -1192,6 +1315,11 @@ ${traderDecision.content}
                 avgLogprobs,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "risky", analysisResult, riskDebateState.roundCount);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Risky analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -1199,6 +1327,13 @@ ${traderDecision.content}
 };
 
 const analyzeSafe = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取 - 基於輪次
+    const cachedResult = getCachedAnalysis(ticker, date, "safe", riskDebateState.roundCount);
+    if (cachedResult) {
+        console.log(`📂 Returning cached safe analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_SAFE) {
         console.log(`🛡️ Starting safe analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -1261,7 +1396,7 @@ ${traderDecision.content}
         const finishReason = extractFinishReason(result);
         const avgLogprobs = extractAvgLogprobs(result);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -1270,6 +1405,11 @@ ${traderDecision.content}
                 avgLogprobs,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "safe", analysisResult, riskDebateState.roundCount);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Safe analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -1277,6 +1417,13 @@ ${traderDecision.content}
 };
 
 const analyzeNeutral = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取 - 基於輪次
+    const cachedResult = getCachedAnalysis(ticker, date, "neutral", riskDebateState.roundCount);
+    if (cachedResult) {
+        console.log(`📂 Returning cached neutral analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_NEUTRAL) {
         console.log(`⚖️ Starting neutral analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -1339,7 +1486,7 @@ ${traderDecision.content}
         const finishReason = extractFinishReason(result);
         const avgLogprobs = extractAvgLogprobs(result);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -1348,6 +1495,11 @@ ${traderDecision.content}
                 avgLogprobs,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "neutral", analysisResult, riskDebateState.roundCount);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Neutral analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
@@ -1355,6 +1507,13 @@ ${traderDecision.content}
 };
 
 const riskJudge = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    // 檢查快取
+    const cachedResult = getCachedAnalysis(ticker, date, "risk_judge");
+    if (cachedResult) {
+        console.log(`📂 Returning cached risk judge for ${ticker} on ${date}`);
+        return cachedResult;
+    }
+
     if (VIRTUAL_MODE_RISK_JUDGE) {
         console.log(`⚖️ Starting risk judge for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -1420,7 +1579,7 @@ const riskJudge = async (traderDecision: AnalysisResult, marketReport: AnalysisR
         const finishReason = extractFinishReason(result);
         const avgLogprobs = extractAvgLogprobs(result);
 
-        return {
+        const analysisResult = {
             content: finalContent,
             metadata: {
                 duration,
@@ -1429,6 +1588,11 @@ const riskJudge = async (traderDecision: AnalysisResult, marketReport: AnalysisR
                 avgLogprobs,
             },
         };
+
+        // 保存快取
+        saveCachedAnalysis(ticker, date, "risk_judge", analysisResult);
+
+        return analysisResult;
     } catch (error) {
         console.error(`❌ Risk judge failed for ${ticker}:`, (error as Error).message);
         throw error;

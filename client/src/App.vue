@@ -36,7 +36,8 @@ interface AnalysisState {
   fundamentalsReport: AnalysisResult | null
   bullReports: AnalysisResult[]
   bearReports: AnalysisResult[]
-  decision: AnalysisResult | null
+  investmentPlan: AnalysisResult | null
+  traderDecision: AnalysisResult | null
   error: string | null
 }
 
@@ -46,7 +47,8 @@ interface ProgressState {
   fundamentals: 'idle' | 'processing' | 'completed'
   bull: 'idle' | 'processing' | 'completed'
   bear: 'idle' | 'processing' | 'completed'
-  decision: 'idle' | 'processing' | 'completed'
+  researchManager: 'idle' | 'processing' | 'completed'
+  trader: 'idle' | 'processing' | 'completed'
 }
 
 const analysis = reactive<AnalysisState>({
@@ -55,7 +57,8 @@ const analysis = reactive<AnalysisState>({
   fundamentalsReport: null,
   bullReports: [],
   bearReports: [],
-  decision: null,
+  investmentPlan: null,
+  traderDecision: null,
   error: null
 })
 
@@ -65,7 +68,8 @@ const progress = reactive<ProgressState>({
   fundamentals: 'idle',
   bull: 'idle',
   bear: 'idle',
-  decision: 'idle'
+  researchManager: 'idle',
+  trader: 'idle'
 })
 
 const resetAnalysis = () => {
@@ -74,7 +78,8 @@ const resetAnalysis = () => {
   analysis.fundamentalsReport = null
   analysis.bullReports = []
   analysis.bearReports = []
-  analysis.decision = null
+  analysis.investmentPlan = null
+  analysis.traderDecision = null
   analysis.error = null
 
   progress.market = 'idle'
@@ -82,7 +87,8 @@ const resetAnalysis = () => {
   progress.fundamentals = 'idle'
   progress.bull = 'idle'
   progress.bear = 'idle'
-  progress.decision = 'idle'
+  progress.researchManager = 'idle'
+  progress.trader = 'idle'
 }
 
 const analyze = () => {
@@ -138,12 +144,19 @@ const analyze = () => {
           progress.bear = 'completed'
           analysis.bearReports.push(data.data.report)
           break
-        case 'decision_start':
-          progress.decision = 'processing'
+        case 'research_manager_start':
+          progress.researchManager = 'processing'
           break
-        case 'decision_complete':
-          progress.decision = 'completed'
-          analysis.decision = data.data.decision
+        case 'research_manager_complete':
+          progress.researchManager = 'completed'
+          analysis.investmentPlan = data.data.report
+          break
+        case 'trader_start':
+          progress.trader = 'processing'
+          break
+        case 'trader_complete':
+          progress.trader = 'completed'
+          analysis.traderDecision = data.data.report
           break
         case 'error':
           analysis.error = data.data.message
@@ -275,16 +288,20 @@ const getStatusText = (status: string) => {
               <i :class="getStatusIcon(progress.bear)"></i>
               <span>Bear 分析: {{ getStatusText(progress.bear) }}</span>
             </div>
-            <div class="flex items-center gap-2">
-              <i :class="getStatusIcon(progress.decision)"></i>
-              <span>最終決策: {{ getStatusText(progress.decision) }}</span>
+            <div class="flex items-center space-x-2">
+              <i :class="getStatusIcon(progress.researchManager)"></i>
+              <span>Research Manager: {{ getStatusText(progress.researchManager) }}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <i :class="getStatusIcon(progress.trader)"></i>
+              <span>Trader: {{ getStatusText(progress.trader) }}</span>
             </div>
           </div>
         </div>
       </template>
     </Card>
 
-    <div v-if="analysis.marketReport || analysis.newsReport || analysis.fundamentalsReport || analysis.decision || analysis.error">
+    <div v-if="analysis.marketReport || analysis.newsReport || analysis.fundamentalsReport || analysis.investmentPlan || analysis.traderDecision || analysis.error">
       <Fieldset legend="市場分析" :toggleable="true" class="mb-4" v-if="analysis.marketReport">
         <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
@@ -365,18 +382,32 @@ const getStatusText = (status: string) => {
         </div>
       </Fieldset>
 
-      <Fieldset legend="最終決策" :toggleable="true" class="mb-4" v-if="analysis.decision">
-        <div class="mb-3 p-3 bg-orange-50 rounded-lg border-l-4 border-orange-400">
+      <Fieldset legend="投資計劃" :toggleable="true" class="mb-4" v-if="analysis.investmentPlan">
+        <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-            <div><strong>處理時間:</strong> {{ analysis.decision.metadata.duration }}ms</div>
-            <div><strong>輸入 Token:</strong> {{ analysis.decision.metadata.tokenUsage.inputTokens }}</div>
-            <div><strong>輸出 Token:</strong> {{ analysis.decision.metadata.tokenUsage.outputTokens }}</div>
-            <div><strong>總 Token:</strong> {{ analysis.decision.metadata.tokenUsage.totalTokens }}</div>
-            <div><strong>結束原因:</strong> {{ analysis.decision.metadata.finishReason }}</div>
-            <div><strong>平均對數概率:</strong> {{ analysis.decision.metadata.avgLogprobs }}</div>
+            <div><strong>處理時間:</strong> {{ analysis.investmentPlan.metadata.duration }}ms</div>
+            <div><strong>輸入 Token:</strong> {{ analysis.investmentPlan.metadata.tokenUsage.inputTokens }}</div>
+            <div><strong>輸出 Token:</strong> {{ analysis.investmentPlan.metadata.tokenUsage.outputTokens }}</div>
+            <div><strong>總 Token:</strong> {{ analysis.investmentPlan.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>結束原因:</strong> {{ analysis.investmentPlan.metadata.finishReason }}</div>
+            <div><strong>平均對數概率:</strong> {{ analysis.investmentPlan.metadata.avgLogprobs }}</div>
           </div>
         </div>
-        <VueMarkdown :source="analysis.decision.content" class="prose prose-sm max-w-none font-semibold" />
+        <VueMarkdown :source="analysis.investmentPlan.content" class="prose prose-sm max-w-none" />
+      </Fieldset>
+
+      <Fieldset legend="Trader 決策" :toggleable="true" class="mb-4" v-if="analysis.traderDecision">
+        <div class="mb-3 p-3 bg-orange-50 rounded-lg border-l-4 border-orange-400">
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
+            <div><strong>處理時間:</strong> {{ analysis.traderDecision.metadata.duration }}ms</div>
+            <div><strong>輸入 Token:</strong> {{ analysis.traderDecision.metadata.tokenUsage.inputTokens }}</div>
+            <div><strong>輸出 Token:</strong> {{ analysis.traderDecision.metadata.tokenUsage.outputTokens }}</div>
+            <div><strong>總 Token:</strong> {{ analysis.traderDecision.metadata.tokenUsage.totalTokens }}</div>
+            <div><strong>結束原因:</strong> {{ analysis.traderDecision.metadata.finishReason }}</div>
+            <div><strong>平均對數概率:</strong> {{ analysis.traderDecision.metadata.avgLogprobs }}</div>
+          </div>
+        </div>
+        <VueMarkdown :source="analysis.traderDecision.content" class="prose prose-sm max-w-none font-semibold" />
       </Fieldset>
 
       <Card v-if="analysis.error" class="border-red-200 bg-red-50">

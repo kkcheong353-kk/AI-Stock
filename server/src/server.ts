@@ -101,6 +101,8 @@ const VIRTUAL_MODE_FUNDAMENTALS = process.env.VIRTUAL_MODE_FUNDAMENTALS === "tru
 const VIRTUAL_MODE_DECISION = process.env.VIRTUAL_MODE_DECISION === "true" || false;
 const VIRTUAL_MODE_BULL = process.env.VIRTUAL_MODE_BULL === "true" || false;
 const VIRTUAL_MODE_BEAR = process.env.VIRTUAL_MODE_BEAR === "true" || false;
+const VIRTUAL_MODE_RESEARCH_MANAGER = process.env.VIRTUAL_MODE_RESEARCH_MANAGER === "true" || false;
+const VIRTUAL_MODE_TRADER = process.env.VIRTUAL_MODE_TRADER === "true" || false;
 
 // Setup logging directory and rotating file stream
 const logsDir = path.join(__dirname, "..", "logs");
@@ -231,7 +233,7 @@ const llm = new ChatGoogleGenerativeAI({
 console.log("=".repeat(50));
 console.log("🚀 Server starting...");
 console.log("🔧 LLM initialized with model:", "gemini-2.0-flash-lite");
-console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Decision=${VIRTUAL_MODE_DECISION}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}`);
+console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Decision=${VIRTUAL_MODE_DECISION}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}`);
 
 // Analysis functions
 const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResult> => {
@@ -787,21 +789,20 @@ const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisRes
     }
 };
 
-const makeDecision = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, ticker: string, date: string): Promise<AnalysisResult> => {
-    if (VIRTUAL_MODE_DECISION) {
-        console.log(`🤖 Starting decision making for ${ticker} on ${date} (VIRTUAL MODE)`);
+const researchManager = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_RESEARCH_MANAGER) {
+        console.log(`🤖 Starting research manager for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
-        // 模擬處理時間
         await new Promise((resolve) => setTimeout(resolve, 200));
 
         const duration = Date.now() - startTime;
-        console.log(`✅ Decision making completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+        console.log(`✅ Research manager completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
         return {
             content:
-                `交易決策分析 (${ticker}, ${date})：\n\n基於市場分析、新聞分析和基本面分析的綜合評估，建議 **持有** 該股票。\n\n理由：\n- 市場趨勢正面但需要觀察\n- 新聞情緒良好\n- 基本面穩健\n\n風險提示：建議持續關注市場變化，適時調整策略。` +
-                `\n\n| 分析類型 | 評估 | 權重 |\n|----------|------|------|\n| 市場分析 | 正面 | 40% |\n| 新聞分析 | 良好 | 30% |\n| 基本面分析 | 穩健 | 30% |\n| **總結建議** | **持有** | **100%** |`,
+                `研究經理評估 (${ticker}, ${date})：\n\n基於 Bull/Bear 辯論的綜合分析，建議 **買入** 該股票。\n\n辯論總結：\n- Bull 觀點：市場趨勢向上，基本面強勁\n- Bear 觀點：存在風險但論點較弱\n\n投資計劃：\n- 推薦：買入\n- 理由：Bull 論點更具說服力\n- 行動：立即執行買入策略` +
+                `\n\n| 辯論階段 | 評估 | 結論 |\n|----------|------|------|\n| Bull 分析 | 強勁 | 支持買入 |\n| Bear 分析 | 謹慎 | 風險可控 |\n| **最終建議** | **買入** | **積極** |`,
             metadata: {
                 duration,
                 tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
@@ -811,7 +812,7 @@ const makeDecision = async (marketReport: AnalysisResult, newsReport: AnalysisRe
         };
     }
 
-    console.log(`🤖 Starting decision making for ${ticker} on ${date}`);
+    console.log(`🤖 Starting research manager for ${ticker} on ${date}`);
     const startTime = Date.now();
 
     try {
@@ -829,7 +830,7 @@ const makeDecision = async (marketReport: AnalysisResult, newsReport: AnalysisRe
         const prompt = ChatPromptTemplate.fromMessages([
             [
                 "system",
-                `${systemMessage}\n\n這是辯論：\n\n市場分析報告：\n${marketReport.content}\n\n新聞分析報告：\n${newsReport.content}\n\n基本面分析報告：\n${fundamentalsReport.content}\n\n對於公司 ${ticker} 在 ${date} 的投資決策是什麼？`,
+                `${systemMessage}\n\n這是辯論歷史：\n${debateState.history}\n\n市場分析報告：\n${marketReport.content}\n\n新聞分析報告：\n${newsReport.content}\n\n基本面分析報告：\n${fundamentalsReport.content}\n\n對於公司 ${ticker} 在 ${date} 的投資決策和計劃是什麼？`,
             ],
         ]);
 
@@ -839,8 +840,8 @@ const makeDecision = async (marketReport: AnalysisResult, newsReport: AnalysisRe
         const finalContent = String(result.content);
 
         const duration = Date.now() - startTime;
-        console.log(`✅ Decision making completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Decision result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+        console.log(`✅ Research manager completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Research manager result (first 50 chars): ${finalContent.slice(0, 50)}...`);
 
         const tokenUsage = extractTokenUsage(result);
         console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
@@ -859,7 +860,75 @@ const makeDecision = async (marketReport: AnalysisResult, newsReport: AnalysisRe
             },
         };
     } catch (error) {
-        console.error(`❌ Decision making failed for ${ticker}:`, (error as Error).message);
+        console.error(`❌ Research manager failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};
+
+const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, ticker: string, date: string): Promise<AnalysisResult> => {
+    if (VIRTUAL_MODE_TRADER) {
+        console.log(`🤖 Starting trader for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        await new Promise((resolve) => setTimeout(resolve, 150));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Trader completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content:
+                `交易員決策 (${ticker}, ${date})：\n\n基於投資計劃的分析，決定 **買入** 該股票。\n\n交易建議：\n- 行動：立即買入\n- 倉位：中等倉位 (30%)\n- 止損：設置在當前價格的 5% 以下\n\n最終交易提案：**買入**`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+        };
+    }
+
+    console.log(`🤖 Starting trader for ${ticker} on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        const systemMessage = `您是交易員，負責根據投資計劃做出具體的交易決策。基於您的分析，提供具體的買入、賣出或持有建議。始終以 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' 結束您的回應來確認您的推薦。
+
+不要忘記利用過去決策的教訓來從錯誤中學習。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            [
+                "system",
+                `${systemMessage}\n\n投資計劃：\n${investmentPlan.content}\n\n市場分析報告：\n${marketReport.content}\n\n新聞分析報告：\n${newsReport.content}\n\n基本面分析報告：\n${fundamentalsReport.content}\n\n對於 ${ticker} 在 ${date} 的具體交易決策是什麼？`,
+            ],
+        ]);
+
+        const chain = prompt.pipe(llm);
+        const result = (await chain.invoke({})) as LangChainResponse;
+
+        const finalContent = String(result.content);
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Trader completed for ${ticker} in ${duration}ms`);
+        console.log(`📝 Trader result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+
+        const tokenUsage = extractTokenUsage(result);
+        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
+
+        const finishReason = extractFinishReason(result);
+        const avgLogprobs = extractAvgLogprobs(result);
+        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+
+        return {
+            content: finalContent,
+            metadata: {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+        };
+    } catch (error) {
+        console.error(`❌ Trader failed for ${ticker}:`, (error as Error).message);
         throw error;
     }
 };
@@ -958,10 +1027,15 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
         console.log(`✅ [${requestId}] Debate completed with ${maxDebateRounds} rounds`);
 
-        // Final Decision (depends on all previous analyses and debate)
-        sendProgress("decision_start", { ticker, date });
-        const decision = await makeDecision(marketReport, newsReport, fundamentalsReport, ticker, date);
-        sendProgress("decision_complete", { decision });
+        // Research Manager (evaluates debate and creates investment plan)
+        sendProgress("research_manager_start", { ticker, date });
+        const investmentPlan = await researchManager(marketReport, newsReport, fundamentalsReport, debateState, ticker, date);
+        sendProgress("research_manager_complete", { report: investmentPlan });
+
+        // Trader (makes specific trading decision based on investment plan)
+        sendProgress("trader_start", { ticker, date });
+        const traderDecision = await trader(investmentPlan, marketReport, newsReport, fundamentalsReport, ticker, date);
+        sendProgress("trader_complete", { report: traderDecision });
 
         const totalDuration = Date.now() - startTime;
         console.log(`✅ [${requestId}] All analysis completed successfully in ${totalDuration}ms`);
@@ -969,7 +1043,8 @@ app.get("/analyze", async (req: Request, res: Response) => {
         console.log(`   📈 Market analysis: ${marketReport.metadata.duration}ms`);
         console.log(`   📰 News analysis: ${newsReport.metadata.duration}ms`);
         console.log(`   📊 Fundamentals analysis: ${fundamentalsReport.metadata.duration}ms`);
-        console.log(`   🤖 Decision making: ${decision.metadata.duration}ms`);
+        console.log(`   🧠 Research manager: ${investmentPlan.metadata.duration}ms`);
+        console.log(`   💼 Trader: ${traderDecision.metadata.duration}ms`);
         console.log(`   🔄 Total: ${totalDuration}ms`);
 
         // Send completion signal

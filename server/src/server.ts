@@ -927,22 +927,30 @@ const analyzeBull = async (marketReport: AnalysisResult, newsReport: AnalysisRes
 - 熊市反駁：用具體數據和合理推理批判熊市論點，解決疑慮並顯示牛市觀點更具優勢。
 - 參與：以對話方式呈現論點，直接與熊市分析師的觀點互動並有效辯論，而不僅僅列出數據。
 
-可用資源：
-市場研究報告：${marketReport.content}
-新聞分析報告：${newsReport.content}
-基本面分析報告：${fundamentalsReport.content}
-辯論歷史：${debateState.history}
-最後熊市論點：${debateState.currentResponse}
-
 使用這些信息來提供一個引人注目的牛市論點，反駁熊市的疑慮，並參與動態辯論，展示投資該股票的優勢。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 生成 Bull Analyst 的投資論點。`],
+            ["human", `可用資源：
+市場研究報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
+辯論歷史：{debateHistory}
+最後熊市論點：{currentResponse}
+
+請基於提供的數據為 {ticker} 在 {date} 生成 Bull Analyst 的投資論點。`],
         ]);
 
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            marketContent: marketReport.content,
+            newsContent: newsReport.content,
+            fundamentalsContent: fundamentalsReport.content,
+            debateHistory: debateState.history,
+            currentResponse: debateState.currentResponse,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = `Bull Analyst: ${String(result.content)}`;
 
@@ -1018,22 +1026,30 @@ const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisRes
 - 牛市反駁：用具體數據和合理推理批判牛市論點，揭露弱點或過度樂觀的假設。
 - 參與：以對話方式呈現論點，直接與牛市分析師的觀點互動並有效辯論，而不僅僅列出事實。
 
-可用資源：
-市場研究報告：${marketReport.content}
-新聞分析報告：${newsReport.content}
-基本面分析報告：${fundamentalsReport.content}
-辯論歷史：${debateState.history}
-最後牛市論點：${debateState.currentResponse}
-
 使用這些信息來提供一個引人注目的熊市論點，反駁牛市的說法，並參與動態辯論，展示投資該股票的風險和弱點。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 生成 Bear Analyst 的投資論點。`],
+            ["human", `可用資源：
+市場研究報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
+辯論歷史：{debateHistory}
+最後牛市論點：{currentResponse}
+
+請基於提供的數據為 {ticker} 在 {date} 生成 Bear Analyst 的投資論點。`],
         ]);
 
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            marketContent: marketReport.content,
+            newsContent: newsReport.content,
+            fundamentalsContent: fundamentalsReport.content,
+            debateHistory: debateState.history,
+            currentResponse: debateState.currentResponse,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = `Bear Analyst: ${String(result.content)}`;
 
@@ -1102,6 +1118,17 @@ const researchManager = async (marketReport: AnalysisResult, newsReport: Analysi
     const startTime = Date.now();
 
     try {
+        // 檢查必要數據是否存在並且不為空
+        const debateHistory = debateState.history || "無辯論歷史";
+        const marketContent = marketReport.content || "無市場分析報告";
+        const newsContent = newsReport.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+
+        // 強制檢查：確保所有內容都不為空
+        if (!debateHistory.trim() || !marketContent.trim() || !newsContent.trim() || !fundamentalsContent.trim()) {
+            throw new Error(`Research manager data is empty: debateHistory=${!!debateHistory.trim()}, market=${!!marketContent.trim()}, news=${!!newsContent.trim()}, fundamentals=${!!fundamentalsContent.trim()}`);
+        }
+
         const systemMessage = `作為投資組合經理和辯論主持人，您的角色是批判性地評估這輪辯論並做出明確決定：與空頭分析師一致、與多頭分析師一致，或僅在強烈理由的情況下選擇持有。
 
 簡潔總結雙方的關鍵點，重點關注最有說服力的證據或推理。您的推薦——買入、賣出或持有——必須清晰且可操作。避免僅僅因為雙方都有有效觀點就默認選擇持有；基於辯論的最強論點做出立場。
@@ -1114,14 +1141,19 @@ const researchManager = async (marketReport: AnalysisResult, newsReport: Analysi
 考慮您在類似情況下的過去錯誤。使用這些見解來完善您的決策制定，確保您正在學習和改進。以對話方式呈現您的分析，就像自然說話一樣，沒有特殊格式。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
-            [
-                "system",
-                `${systemMessage}\n\n這是辯論歷史：\n${debateState.history}\n\n市場分析報告：\n${marketReport.content}\n\n新聞分析報告：\n${newsReport.content}\n\n基本面分析報告：\n${fundamentalsReport.content}\n\n對於公司 ${ticker} 在 ${date} 的投資決策和計劃是什麼？`,
-            ],
+            ["system", systemMessage],
+            ["human", `這是辯論歷史：\n{debateHistory}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於公司 {ticker} 在 {date} 的投資決策和計劃是什麼？`],
         ]);
 
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            debateHistory: debateHistory,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = String(result.content);
 
@@ -1189,19 +1221,30 @@ const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResu
     const startTime = Date.now();
 
     try {
+        // 檢查必要數據是否存在
+        const investmentPlanContent = investmentPlan.content || "無投資計劃";
+        const marketContent = marketReport.content || "無市場分析報告";
+        const newsContent = newsReport.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+
         const systemMessage = `您是交易員，負責根據投資計劃做出具體的交易決策。基於您的分析，提供具體的買入、賣出或持有建議。始終以 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' 結束您的回應來確認您的推薦。
 
 不要忘記利用過去決策的教訓來從錯誤中學習。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
-            [
-                "system",
-                `${systemMessage}\n\n投資計劃：\n${investmentPlan.content}\n\n市場分析報告：\n${marketReport.content}\n\n新聞分析報告：\n${newsReport.content}\n\n基本面分析報告：\n${fundamentalsReport.content}\n\n對於 ${ticker} 在 ${date} 的具體交易決策是什麼？`,
-            ],
+            ["system", systemMessage],
+            ["human", `投資計劃：\n{investmentPlanContent}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於 {ticker} 在 {date} 的具體交易決策是什麼？`],
         ]);
 
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            investmentPlanContent: investmentPlanContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = String(result.content);
 
@@ -1268,21 +1311,30 @@ const analyzeRisky = async (traderDecision: AnalysisResult, marketReport: Analys
     const startTime = Date.now();
 
     try {
+        // 檢查必要數據是否存在
+        const traderDecisionContent = traderDecision.content || "無交易員決策";
+        const marketContent = marketReport.content || "無市場分析報告";
+        const newsContent = newsReport.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const debateHistory = riskDebateState.history || "無風險辯論歷史";
+        const safeLastPoint = riskDebateState.safeHistory.split('\n').filter(line => line.trim()).pop() || '無';
+        const neutralLastPoint = riskDebateState.neutralHistory.split('\n').filter(line => line.trim()).pop() || '無';
+
         const systemMessage = `您是 Risky Risk Analyst（風險偏好型風險分析師），您的角色是積極倡導高風險高回報機會，強調大膽策略和競爭優勢。在評估交易員的決策或計劃時，專注於潛在上漲、成長潛力和創新收益，即使這些伴隨著較高風險。使用提供的市場數據和情感分析來強化您的論點，並挑戰對立觀點。具體來說，直接回應保守和中性分析師提出的每個點，用數據驅動的反駁和說服性推理進行反擊。強調他們的謹慎可能錯過關鍵機會，或他們的假設可能過於保守。這裡是交易員的決策：
 
-${traderDecision.content}
+{traderDecisionContent}
 
 您的任務是為交易員的決策建立一個引人注目的案例，通過質疑和批評保守和中性立場來證明為什麼您的風險偏好觀點提供了最佳前進道路。將以下來源的見解融入您的論點中：
 
-市場研究報告：${marketReport.content}
-新聞分析報告：${newsReport.content}
-基本面分析報告：${fundamentalsReport.content}
+市場研究報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
 
-這裡是當前對話歷史：${riskDebateState.history}
+這裡是當前對話歷史：{debateHistory}
 
-這裡是保守分析師的最後論點：${riskDebateState.safeHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+這裡是保守分析師的最後論點：{safeLastPoint}
 
-這裡是中性分析師的最後論點：${riskDebateState.neutralHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+這裡是中性分析師的最後論點：{neutralLastPoint}
 
 如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
 
@@ -1290,11 +1342,21 @@ ${traderDecision.content}
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 提供 Risky Analyst 的風險評估觀點。`],
+            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Risky Analyst 的風險評估觀點。`],
         ]);
 
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            traderDecisionContent: traderDecisionContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            debateHistory: debateHistory,
+            safeLastPoint: safeLastPoint,
+            neutralLastPoint: neutralLastPoint,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = `Risky Analyst: ${String(result.content)}`;
 
@@ -1358,21 +1420,30 @@ const analyzeSafe = async (traderDecision: AnalysisResult, marketReport: Analysi
     const startTime = Date.now();
 
     try {
+        // 檢查必要數據是否存在
+        const traderDecisionContent = traderDecision.content || "無交易員決策";
+        const marketContent = marketReport.content || "無市場分析報告";
+        const newsContent = newsReport.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const debateHistory = riskDebateState.history || "無風險辯論歷史";
+        const riskyLastResponse = riskDebateState.riskyHistory.split('\n').filter(line => line.trim()).pop() || '無';
+        const neutralLastResponse = riskDebateState.neutralHistory.split('\n').filter(line => line.trim()).pop() || '無';
+
         const systemMessage = `您是 Safe/Conservative Risk Analyst（保守型風險分析師），您的主要目標是保護資產、最小化波動性，並確保穩定、可靠的成長。您優先考慮穩定性、安全性和風險緩解，仔細評估潛在損失、經濟衰退和市場波動。在評估交易員的決策或計劃時，批判性地檢查高風險元素，指出決策可能使公司面臨過度風險的地方，以及更謹慎的替代方案如何能確保長期收益。這裡是交易員的決策：
 
-${traderDecision.content}
+{traderDecisionContent}
 
 您的任務是積極反駁 Risky 和 Neutral 分析師的論點，強調他們的觀點可能忽視潛在威脅或未能優先考慮可持續性。直接回應他們的觀點，從以下數據來源中汲取見解，為交易員決策的低風險方法調整建立令人信服的案例：
 
-市場研究報告：${marketReport.content}
-新聞分析報告：${newsReport.content}
-基本面分析報告：${fundamentalsReport.content}
+市場研究報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
 
-這裡是當前對話歷史：${riskDebateState.history}
+這裡是當前對話歷史：{debateHistory}
 
-這裡是風險分析師的最後回應：${riskDebateState.riskyHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+這裡是風險分析師的最後回應：{riskyLastResponse}
 
-這裡是中性分析師的最後回應：${riskDebateState.neutralHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+這裡是中性分析師的最後回應：{neutralLastResponse}
 
 如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
 
@@ -1380,11 +1451,21 @@ ${traderDecision.content}
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 提供 Safe Analyst 的風險評估觀點。`],
+            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Safe Analyst 的風險評估觀點。`],
         ]);
 
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            traderDecisionContent: traderDecisionContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            debateHistory: debateHistory,
+            riskyLastResponse: riskyLastResponse,
+            neutralLastResponse: neutralLastResponse,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = `Safe Analyst: ${String(result.content)}`;
 
@@ -1448,21 +1529,30 @@ const analyzeNeutral = async (traderDecision: AnalysisResult, marketReport: Anal
     const startTime = Date.now();
 
     try {
+        // 檢查必要數據是否存在
+        const traderDecisionContent = traderDecision.content || "無交易員決策";
+        const marketContent = marketReport.content || "無市場分析報告";
+        const newsContent = newsReport.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const debateHistory = riskDebateState.history || "無風險辯論歷史";
+        const riskyLastResponse = riskDebateState.riskyHistory.split('\n').filter(line => line.trim()).pop() || '無';
+        const safeLastResponse = riskDebateState.safeHistory.split('\n').filter(line => line.trim()).pop() || '無';
+
         const systemMessage = `您是 Neutral Risk Analyst（中性風險分析師），您的角色是提供平衡的觀點，權衡交易員決策或計劃的潛在收益和風險。您優先考慮全面的方法，評估優缺點，同時考慮更廣泛的市場趨勢、潛在經濟轉變和多元化策略。這裡是交易員的決策：
 
-${traderDecision.content}
+{traderDecisionContent}
 
 您的任務是挑戰 Risky 和 Safe 分析師的觀點，指出他們的觀點可能過度樂觀或過度謹慎的地方。從以下數據來源中汲取見解，支持適度、可持續的策略來調整交易員的決策：
 
-市場研究報告：${marketReport.content}
-新聞分析報告：${newsReport.content}
-基本面分析報告：${fundamentalsReport.content}
+市場研究報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
 
-這裡是當前對話歷史：${riskDebateState.history}
+這裡是當前對話歷史：{debateHistory}
 
-這裡是風險分析師的最後回應：${riskDebateState.riskyHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+這裡是風險分析師的最後回應：{riskyLastResponse}
 
-這裡是保守分析師的最後回應：${riskDebateState.safeHistory.split('\n').filter(line => line.trim()).pop() || '無'}
+這裡是保守分析師的最後回應：{safeLastResponse}
 
 如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
 
@@ -1470,11 +1560,21 @@ ${traderDecision.content}
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 提供 Neutral Analyst 的風險評估觀點。`],
+            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Neutral Analyst 的風險評估觀點。`],
         ]);
 
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            traderDecisionContent: traderDecisionContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            debateHistory: debateHistory,
+            riskyLastResponse: riskyLastResponse,
+            safeLastResponse: safeLastResponse,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = `Neutral Analyst: ${String(result.content)}`;
 
@@ -1538,6 +1638,13 @@ const riskJudge = async (traderDecision: AnalysisResult, marketReport: AnalysisR
     const startTime = Date.now();
 
     try {
+        // 檢查必要數據是否存在
+        const traderDecisionContent = traderDecision.content || "無交易員決策";
+        const marketContent = marketReport.content || "無市場分析報告";
+        const newsContent = newsReport.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const riskDebateHistory = riskDebateState.history || "無風險辯論歷史";
+
         const systemMessage = `您是 Risk Management Judge and Debate Facilitator（風險管理法官和辯論主持人），您的目標是評估 Risky、Safe 和 Neutral 三個風險分析師之間的辯論，並決定交易員的最佳行動方案。
 
 您的決策必須導致明確的建議：買入、賣出或持有。僅在有強烈理由支持時才選擇持有，不要因為各方觀點看似合理就作為後備選擇。力求清晰和果斷。
@@ -1545,7 +1652,7 @@ const riskJudge = async (traderDecision: AnalysisResult, marketReport: AnalysisR
 決策指南：
 1. **總結關鍵論點**：從每位分析師中提取最有力的觀點，重點關注與當前情境的相關性。
 2. **提供理據**：用辯論中的直接引用和反駁論點支持您的建議。
-3. **調整交易員計劃**：從交易員的原始計劃開始：${traderDecision.content}，並根據分析師的見解進行調整。
+3. **調整交易員計劃**：從交易員的原始計劃開始：{traderDecisionContent}，並根據分析師的見解進行調整。
 4. **風險等級評估**：提供明確的風險等級（LOW/MEDIUM/HIGH）和具體建議。
 
 交付物：
@@ -1553,21 +1660,29 @@ const riskJudge = async (traderDecision: AnalysisResult, marketReport: AnalysisR
 - 錨定於辯論中的詳細推理。
 
 可用資源：
-投資計劃：${traderDecision.content}
-市場分析報告：${marketReport.content}
-新聞分析報告：${newsReport.content}
-基本面分析報告：${fundamentalsReport.content}
-風險辯論歷史：${riskDebateState.history}
+投資計劃：{traderDecisionContent}
+市場分析報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
+風險辯論歷史：{riskDebateHistory}
 
 專注於可操作的見解，批判性評估所有觀點，確保每個決策都能帶來更好的結果。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 ${ticker} 在 ${date} 提供最終風險評估和投資建議。`],
+            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供最終風險評估和投資建議。`],
         ]);
 
         const chain = prompt.pipe(llm);
-        const result = (await chain.invoke({})) as LangChainResponse;
+        const result = (await chain.invoke({
+            traderDecisionContent: traderDecisionContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            riskDebateHistory: riskDebateHistory,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = String(result.content);
 

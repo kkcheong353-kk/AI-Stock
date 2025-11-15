@@ -106,6 +106,13 @@ interface LangChainResponse {
 // Load environment variables
 dotenv.config();
 
+// Create LLM factory function
+const createLLM = () => new ChatGoogleGenerativeAI({
+    model: "gemini-2.0-flash-lite",
+    temperature: 0.7,
+    apiKey: process.env.GOOGLE_GENAI_API_KEY,
+});
+
 // Global configuration - individual virtual modes for each function
 const VIRTUAL_MODE_MARKET = process.env.VIRTUAL_MODE_MARKET === "true" || false;
 const VIRTUAL_MODE_NEWS = process.env.VIRTUAL_MODE_NEWS === "true" || false;
@@ -291,19 +298,19 @@ const morganFormat = process.env.NODE_ENV === "production" ? "combined" : "dev";
 app.use(morgan(morganFormat, { stream: morganStream })); // Use Winston stream
 
 // Initialize LLM
-const llm = new ChatGoogleGenerativeAI({
-    model: "gemini-2.0-flash-lite",
-    temperature: 0.7,
-    apiKey: process.env.GOOGLE_GENAI_API_KEY,
-});
+// const llm = new ChatGoogleGenerativeAI({
+//     model: "gemini-2.0-flash-lite",
+//     temperature: 0.7,
+//     apiKey: process.env.GOOGLE_GENAI_API_KEY,
+// });
 
 console.log("=".repeat(50));
 console.log("🚀 Server starting...");
-console.log("🔧 LLM initialized with model:", "gemini-2.0-flash-lite");
+console.log("🔧 LLM will be initialized per request");
 console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}, Risky=${VIRTUAL_MODE_RISKY}, Safe=${VIRTUAL_MODE_SAFE}, Neutral=${VIRTUAL_MODE_NEUTRAL}, RiskJudge=${VIRTUAL_MODE_RISK_JUDGE}`);
 
 // Analysis functions
-const analyzeMarket = async (ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = getCachedAnalysis(ticker, date, "market");
     if (cachedResult) {
@@ -524,7 +531,7 @@ MACD 相關：
     }
 };
 
-const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = getCachedAnalysis(ticker, date, "news");
     if (cachedResult) {
@@ -695,7 +702,7 @@ const analyzeNews = async (ticker: string, date: string): Promise<AnalysisResult
     }
 };
 
-const analyzeFundamentals = async (ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = getCachedAnalysis(ticker, date, "fundamentals");
     if (cachedResult) {
@@ -886,7 +893,7 @@ const analyzeFundamentals = async (ticker: string, date: string): Promise<Analys
     }
 };
 
-const analyzeBull = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeBull = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const cachedResult = getCachedAnalysis(ticker, date, "bull", debateState.roundCount);
     if (cachedResult) {
@@ -985,7 +992,7 @@ const analyzeBull = async (marketReport: AnalysisResult, newsReport: AnalysisRes
     }
 };
 
-const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeBear = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const cachedResult = getCachedAnalysis(ticker, date, "bear", debateState.roundCount);
     if (cachedResult) {
@@ -1084,7 +1091,7 @@ const analyzeBear = async (marketReport: AnalysisResult, newsReport: AnalysisRes
     }
 };
 
-const researchManager = async (marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+const researchManager = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const cachedResult = getCachedAnalysis(ticker, date, "research_manager", debateState.roundCount);
     if (cachedResult) {
@@ -1188,7 +1195,7 @@ const researchManager = async (marketReport: AnalysisResult, newsReport: Analysi
     }
 };
 
-const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, ticker: string, date: string): Promise<AnalysisResult> => {
+const trader = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, investmentPlan: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = getCachedAnalysis(ticker, date, "trader");
     if (cachedResult) {
@@ -1279,7 +1286,7 @@ const trader = async (investmentPlan: AnalysisResult, marketReport: AnalysisResu
     }
 };
 
-const analyzeRisky = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeRisky = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const cachedResult = getCachedAnalysis(ticker, date, "risky", riskDebateState.roundCount);
     if (cachedResult) {
@@ -1388,7 +1395,7 @@ const analyzeRisky = async (traderDecision: AnalysisResult, marketReport: Analys
     }
 };
 
-const analyzeSafe = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeSafe = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const cachedResult = getCachedAnalysis(ticker, date, "safe", riskDebateState.roundCount);
     if (cachedResult) {
@@ -1497,7 +1504,7 @@ const analyzeSafe = async (traderDecision: AnalysisResult, marketReport: Analysi
     }
 };
 
-const analyzeNeutral = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeNeutral = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const cachedResult = getCachedAnalysis(ticker, date, "neutral", riskDebateState.roundCount);
     if (cachedResult) {
@@ -1606,7 +1613,7 @@ const analyzeNeutral = async (traderDecision: AnalysisResult, marketReport: Anal
     }
 };
 
-const riskJudge = async (traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState, ticker: string, date: string): Promise<AnalysisResult> => {
+const riskJudge = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = getCachedAnalysis(ticker, date, "risk_judge");
     if (cachedResult) {
@@ -1746,19 +1753,22 @@ app.get("/analyze", async (req: Request, res: Response) => {
     const startTime = Date.now();
 
     try {
-        console.log(`🔄 [${requestId}] Starting parallel analysis for ${ticker}`);
+        // Create independent LLM instance per request
+        const llm = createLLM();
+
+        console.log(`🔄 [${requestId}] Starting sequential analysis for ${ticker} with independent LLM instance`);
 
         // Start analyses sequentially to avoid data corruption
         sendProgress("market_start", { ticker, date });
-        const marketReport = await analyzeMarket(ticker, date);
+        const marketReport = await analyzeMarket(llm, ticker, date);
         sendProgress("market_complete", { report: marketReport });
 
         sendProgress("news_start", { ticker, date });
-        const newsReport = await analyzeNews(ticker, date);
+        const newsReport = await analyzeNews(llm, ticker, date);
         sendProgress("news_complete", { report: newsReport });
 
         sendProgress("fundamentals_start", { ticker });
-        const fundamentalsReport = await analyzeFundamentals(ticker, date);
+        const fundamentalsReport = await analyzeFundamentals(llm, ticker, date);
         sendProgress("fundamentals_complete", { report: fundamentalsReport });
 
         // Debate rounds (Bull vs Bear analysis)
@@ -1778,7 +1788,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
             // Bull analysis
             sendProgress("bull_start", { ticker, date, round });
-            const bullReport = await analyzeBull(marketReport, newsReport, fundamentalsReport, debateState, ticker, date);
+            const bullReport = await analyzeBull(llm, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
             sendProgress("bull_complete", { report: bullReport, round });
 
             // Update debate state with bull's response
@@ -1788,7 +1798,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
             // Bear analysis (responds to bull)
             sendProgress("bear_start", { ticker, date, round });
-            const bearReport = await analyzeBear(marketReport, newsReport, fundamentalsReport, debateState, ticker, date);
+            const bearReport = await analyzeBear(llm, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
             sendProgress("bear_complete", { report: bearReport, round });
 
             // Update debate state with bear's response
@@ -1800,12 +1810,12 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
         // Research Manager (evaluates debate and creates investment plan)
         sendProgress("research_manager_start", { ticker, date });
-        const investmentPlan = await researchManager(marketReport, newsReport, fundamentalsReport, debateState, ticker, date);
+        const investmentPlan = await researchManager(llm, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
         sendProgress("research_manager_complete", { report: investmentPlan });
 
         // Trader (makes specific trading decision based on investment plan)
         sendProgress("trader_start", { ticker, date });
-        const traderDecision = await trader(investmentPlan, marketReport, newsReport, fundamentalsReport, ticker, date);
+        const traderDecision = await trader(llm, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport);
         sendProgress("trader_complete", { report: traderDecision });
 
         // Risk Analysis Debate (Risky vs Safe vs Neutral analysis)
@@ -1827,7 +1837,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
             // Risky analysis
             sendProgress("risky_analyst_start", { ticker, date, round });
-            const riskyReport = await analyzeRisky(traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, ticker, date);
+            const riskyReport = await analyzeRisky(llm, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
             sendProgress("risky_analyst_complete", { report: riskyReport, round });
 
             // Update risk debate state with risky's response
@@ -1839,7 +1849,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
             // Safe analysis (responds to risky)
             sendProgress("safe_analyst_start", { ticker, date, round });
-            const safeReport = await analyzeSafe(traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, ticker, date);
+            const safeReport = await analyzeSafe(llm, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
             sendProgress("safe_analyst_complete", { report: safeReport, round });
 
             // Update risk debate state with safe's response
@@ -1850,7 +1860,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
             // Neutral analysis (responds to safe)
             sendProgress("neutral_analyst_start", { ticker, date, round });
-            const neutralReport = await analyzeNeutral(traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, ticker, date);
+            const neutralReport = await analyzeNeutral(llm, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
             sendProgress("neutral_analyst_complete", { report: neutralReport, round });
 
             // Update risk debate state with neutral's response
@@ -1864,7 +1874,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
         // Risk Judge (final risk assessment)
         sendProgress("risk_judge_start", { ticker, date });
-        const riskAssessment = await riskJudge(traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, ticker, date);
+        const riskAssessment = await riskJudge(llm, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
         sendProgress("risk_judge_complete", { report: riskAssessment });
 
         const totalDuration = Date.now() - startTime;

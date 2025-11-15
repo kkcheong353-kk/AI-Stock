@@ -1748,27 +1748,18 @@ app.get("/analyze", async (req: Request, res: Response) => {
     try {
         console.log(`🔄 [${requestId}] Starting parallel analysis for ${ticker}`);
 
-        // Start all analyses in parallel
-        const [marketReport, newsReport, fundamentalsReport] = await Promise.all([
-            (async () => {
-                sendProgress("market_start", { ticker, date });
-                const report = await analyzeMarket(ticker, date);
-                sendProgress("market_complete", { report });
-                return report;
-            })(),
-            (async () => {
-                sendProgress("news_start", { ticker, date });
-                const report = await analyzeNews(ticker, date);
-                sendProgress("news_complete", { report });
-                return report;
-            })(),
-            (async () => {
-                sendProgress("fundamentals_start", { ticker });
-                const report = await analyzeFundamentals(ticker, date);
-                sendProgress("fundamentals_complete", { report });
-                return report;
-            })(),
-        ]);
+        // Start analyses sequentially to avoid data corruption
+        sendProgress("market_start", { ticker, date });
+        const marketReport = await analyzeMarket(ticker, date);
+        sendProgress("market_complete", { report: marketReport });
+
+        sendProgress("news_start", { ticker, date });
+        const newsReport = await analyzeNews(ticker, date);
+        sendProgress("news_complete", { report: newsReport });
+
+        sendProgress("fundamentals_start", { ticker });
+        const fundamentalsReport = await analyzeFundamentals(ticker, date);
+        sendProgress("fundamentals_complete", { report: fundamentalsReport });
 
         // Debate rounds (Bull vs Bear analysis)
         let debateState: DebateState = {

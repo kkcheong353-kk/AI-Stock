@@ -1240,9 +1240,62 @@ const trader = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string,
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
 
-        const systemMessage = `您是交易員，負責根據投資計劃做出具體的交易決策。基於您的分析，提供具體的買入、賣出或持有建議。始終以 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' 結束您的回應來確認您的推薦。
+        // 添加數據完整性檢查
+        console.log(`📊 Trader input data validation:`);
+        console.log(`   Investment plan length: ${investmentPlanContent.length} chars`);
+        console.log(`   Market content length: ${marketContent.length} chars`);
+        console.log(`   News content length: ${newsContent.length} chars`);
+        console.log(`   Fundamentals content length: ${fundamentalsContent.length} chars`);
 
-不要忘記利用過去決策的教訓來從錯誤中學習。`;
+        // 檢查是否有足夠的數據進行分析
+        const totalContentLength = investmentPlanContent.length + marketContent.length + newsContent.length + fundamentalsContent.length;
+        if (totalContentLength < 200) {
+            console.warn(`⚠️ Warning: Total input content is very short (${totalContentLength} chars). Analysis may be limited.`);
+        }
+
+        const systemMessage = `您是專業交易員，負責根據投資計劃做出具體的交易決策。請提供極其詳細且全面的分析報告，必須包含以下所有部分，並確保總分析內容至少超過 800 字：
+
+## 1. 投資計劃總結
+詳細總結研究經理的投資建議和核心觀點，引用具體數據和推理邏輯。
+
+## 2. 市場條件評估
+深入分析當前市場趨勢、技術指標和價格動態，提供具體的圖表數據和趨勢分析。
+
+## 3. 新聞影響分析
+評估近期新聞對股票表現的潛在影響，分析正面和負面新聞的影響程度。
+
+## 4. 基本面評估
+檢查財務健康狀況、盈利能力和成長前景，提供具體的財務指標分析。
+
+## 5. 風險評估
+識別主要風險因素和潛在的下行風險，量化風險等級和影響程度。
+
+## 6. 機會分析
+評估潛在的上漲機會和催化劑，分析成長驅動力。
+
+## 7. 交易策略制定
+提供具體的交易建議：
+- **建議行動**：明確說明買入/賣出/持有的理由
+- **倉位大小**：建議具體的倉位百分比 (例如：20-30% 倉位)
+- **止損設置**：具體的止損價格或百分比 (例如：5-10% 止損)
+- **止盈設置**：具體的止盈目標
+- **時間框架**：短期/中期/長期投資建議
+- **入場時機**：建議的買入價格區間
+
+## 8. 替代方案
+如果主要建議不可行，提供至少兩個備用策略，每個包含具體執行細節。
+
+## 9. 預期回報與風險比率
+分析預期的風險回報比率，提供具體的量化估計。
+
+## 10. 監控指標
+列出需要持續監控的關鍵指標和觸發點。
+
+請確保分析內容詳細具體，包含數據驅動的推理。分析應至少包含 800 字的詳細內容，並使用清晰的結構化格式。
+
+最終必須以 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' 結束您的回應來確認您的推薦。
+
+不要忘記利用過去決策的教訓來從錯誤中學習，並確保建議基於數據驅動的分析。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -1821,9 +1874,9 @@ app.get("/analyze", async (req: Request, res: Response) => {
         const investmentPlan = await researchManager(deepThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
         sendProgress("research_manager_complete", { report: investmentPlan });
 
-        // Trader (makes specific trading decision based on investment plan) - use quick thinking for concrete decisions
+        // Trader (makes specific trading decision based on investment plan) - use deep thinking for detailed analysis
         sendProgress("trader_start", { ticker, date });
-        const traderDecision = await trader(quickThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport);
+        const traderDecision = await trader(deepThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport);
         sendProgress("trader_complete", { report: traderDecision });
 
         // Risk Analysis Debate (Risky vs Safe vs Neutral analysis)

@@ -106,10 +106,16 @@ interface LangChainResponse {
 // Load environment variables
 dotenv.config();
 
-// Create LLM factory function
-const createLLM = () => new ChatGoogleGenerativeAI({
+// Create LLM factory functions
+const createQuickThinkingLLM = () => new ChatGoogleGenerativeAI({
     model: "gemini-2.0-flash-lite",
-    temperature: 0.7,
+    temperature: 0.3, // Lower temperature for quick, focused analysis
+    apiKey: process.env.GOOGLE_GENAI_API_KEY,
+});
+
+const createDeepThinkingLLM = () => new ChatGoogleGenerativeAI({
+    model: "gemini-2.0-flash-lite", // Using same model for now, can be upgraded to more powerful model when available
+    temperature: 0.7, // Higher temperature for creative, complex reasoning
     apiKey: process.env.GOOGLE_GENAI_API_KEY,
 });
 
@@ -1753,22 +1759,24 @@ app.get("/analyze", async (req: Request, res: Response) => {
     const startTime = Date.now();
 
     try {
-        // Create independent LLM instance per request
-        const llm = createLLM();
+        // Create different LLM instances for different thinking modes
+        const quickThinkingLLM = createQuickThinkingLLM();
+        const deepThinkingLLM = createDeepThinkingLLM();
 
-        console.log(`🔄 [${requestId}] Starting sequential analysis for ${ticker} with independent LLM instance`);
+        console.log(`🤖 [${requestId}] Created quick and deep thinking LLM instances`);
 
         // Start analyses sequentially to avoid data corruption
+        // Use quick thinking LLM for data collection and basic analysis
         sendProgress("market_start", { ticker, date });
-        const marketReport = await analyzeMarket(llm, ticker, date);
+        const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date);
         sendProgress("market_complete", { report: marketReport });
 
         sendProgress("news_start", { ticker, date });
-        const newsReport = await analyzeNews(llm, ticker, date);
+        const newsReport = await analyzeNews(quickThinkingLLM, ticker, date);
         sendProgress("news_complete", { report: newsReport });
 
         sendProgress("fundamentals_start", { ticker });
-        const fundamentalsReport = await analyzeFundamentals(llm, ticker, date);
+        const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date);
         sendProgress("fundamentals_complete", { report: fundamentalsReport });
 
         // Debate rounds (Bull vs Bear analysis)
@@ -1786,9 +1794,9 @@ app.get("/analyze", async (req: Request, res: Response) => {
         for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
             console.log(`🔄 [${requestId}] Debate round ${round}/${MAX_DEBATE_ROUNDS}`);
 
-            // Bull analysis
+            // Bull analysis - use quick thinking for debate
             sendProgress("bull_start", { ticker, date, round });
-            const bullReport = await analyzeBull(llm, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
+            const bullReport = await analyzeBull(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
             sendProgress("bull_complete", { report: bullReport, round });
 
             // Update debate state with bull's response
@@ -1796,9 +1804,9 @@ app.get("/analyze", async (req: Request, res: Response) => {
             debateState.currentResponse = bullReport.content;
             debateState.roundCount = round;
 
-            // Bear analysis (responds to bull)
+            // Bear analysis (responds to bull) - use quick thinking for debate
             sendProgress("bear_start", { ticker, date, round });
-            const bearReport = await analyzeBear(llm, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
+            const bearReport = await analyzeBear(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
             sendProgress("bear_complete", { report: bearReport, round });
 
             // Update debate state with bear's response
@@ -1808,14 +1816,14 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
         console.log(`✅ [${requestId}] Debate completed with ${MAX_DEBATE_ROUNDS} rounds`);
 
-        // Research Manager (evaluates debate and creates investment plan)
+        // Research Manager (evaluates debate and creates investment plan) - use deep thinking for complex decision making
         sendProgress("research_manager_start", { ticker, date });
-        const investmentPlan = await researchManager(llm, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
+        const investmentPlan = await researchManager(deepThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
         sendProgress("research_manager_complete", { report: investmentPlan });
 
-        // Trader (makes specific trading decision based on investment plan)
+        // Trader (makes specific trading decision based on investment plan) - use quick thinking for concrete decisions
         sendProgress("trader_start", { ticker, date });
-        const traderDecision = await trader(llm, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport);
+        const traderDecision = await trader(quickThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport);
         sendProgress("trader_complete", { report: traderDecision });
 
         // Risk Analysis Debate (Risky vs Safe vs Neutral analysis)
@@ -1835,9 +1843,9 @@ app.get("/analyze", async (req: Request, res: Response) => {
         for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
             console.log(`🔄 [${requestId}] Risk debate round ${round}/${MAX_RISK_DEBATE_ROUNDS}`);
 
-            // Risky analysis
+            // Risky analysis - use quick thinking for risk assessment
             sendProgress("risky_analyst_start", { ticker, date, round });
-            const riskyReport = await analyzeRisky(llm, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
+            const riskyReport = await analyzeRisky(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
             sendProgress("risky_analyst_complete", { report: riskyReport, round });
 
             // Update risk debate state with risky's response
@@ -1847,9 +1855,9 @@ app.get("/analyze", async (req: Request, res: Response) => {
             riskDebateState.roundCount = round;
             riskDebateState.count++;
 
-            // Safe analysis (responds to risky)
+            // Safe analysis (responds to risky) - use quick thinking for risk assessment
             sendProgress("safe_analyst_start", { ticker, date, round });
-            const safeReport = await analyzeSafe(llm, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
+            const safeReport = await analyzeSafe(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
             sendProgress("safe_analyst_complete", { report: safeReport, round });
 
             // Update risk debate state with safe's response
@@ -1858,9 +1866,9 @@ app.get("/analyze", async (req: Request, res: Response) => {
             riskDebateState.latestSpeaker = "Safe";
             riskDebateState.count++;
 
-            // Neutral analysis (responds to safe)
+            // Neutral analysis (responds to safe) - use quick thinking for risk assessment
             sendProgress("neutral_analyst_start", { ticker, date, round });
-            const neutralReport = await analyzeNeutral(llm, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
+            const neutralReport = await analyzeNeutral(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
             sendProgress("neutral_analyst_complete", { report: neutralReport, round });
 
             // Update risk debate state with neutral's response
@@ -1872,9 +1880,9 @@ app.get("/analyze", async (req: Request, res: Response) => {
 
         console.log(`✅ [${requestId}] Risk debate completed with ${MAX_RISK_DEBATE_ROUNDS} rounds`);
 
-        // Risk Judge (final risk assessment)
+        // Risk Judge (final risk assessment) - use deep thinking for final complex evaluation
         sendProgress("risk_judge_start", { ticker, date });
-        const riskAssessment = await riskJudge(llm, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
+        const riskAssessment = await riskJudge(deepThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
         sendProgress("risk_judge_complete", { report: riskAssessment });
 
         const totalDuration = Date.now() - startTime;

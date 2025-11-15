@@ -110,12 +110,14 @@ dotenv.config();
 const createQuickThinkingLLM = () => new ChatGoogleGenerativeAI({
     model: "gemini-2.0-flash-lite",
     temperature: 0.3, // Lower temperature for quick, focused analysis
+    maxOutputTokens: 8192, // Maximum output tokens to prevent truncation
     apiKey: process.env.GOOGLE_GENAI_API_KEY,
 });
 
 const createDeepThinkingLLM = () => new ChatGoogleGenerativeAI({
     model: "gemini-2.0-flash-lite", // Using same model for now, can be upgraded to more powerful model when available
     temperature: 0.7, // Higher temperature for creative, complex reasoning
+    maxOutputTokens: 8192, // Maximum output tokens to prevent truncation
     apiKey: process.env.GOOGLE_GENAI_API_KEY,
 });
 
@@ -291,6 +293,21 @@ function extractFinishReason(result: LangChainResponse): string {
 // Helper function to safely extract avg logprobs from LangChain response
 function extractAvgLogprobs(result: LangChainResponse): string | number {
     return result.response_metadata?.avgLogprobs || "unknown";
+}
+
+// Helper function to clean JSON strings by removing excessive whitespace and formatting
+function cleanJsonString(jsonString: string): string {
+    try {
+        // First try to parse and re-stringify as compact JSON
+        const parsed = JSON.parse(jsonString);
+        return JSON.stringify(parsed);
+    } catch (error) {
+        // If parsing fails, clean up whitespace and newlines
+        return jsonString
+            .replace(/\s+/g, ' ')  // Replace multiple whitespace with single space
+            .replace(/\n+/g, ' ')  // Replace newlines with spaces
+            .trim();               // Remove leading/trailing whitespace
+    }
 }
 
 const app = express();
@@ -485,9 +502,13 @@ MACD 相關：
 基於成交量的指標：
 - vwma：VWMA：按成交量加權的移動平均。用法：通過整合價格行為與成交量數據確認趨勢。提示：注意成交量峰值可能導致結果偏差；與其他成交量分析結合使用。
 
-- 選擇提供多樣且互補信息的指標。避免冗餘（例如，不要同時選擇 rsi 和 stochrsi）。並簡要解釋為什麼它們適合給定的市場背景。寫一個非常詳細且細緻的趨勢報告。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
+- 選擇提供多樣且互補信息的指標。避免冗餘（例如，不要同時選擇 rsi 和 stochrsi）。並簡要解釋為什麼它們適合給定的市場背景。寫一個非常詳細且細緻的趨勢報告。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵趨勢、風險評估和交易建議。
 
-如果您有市場分析階段的交易建議，請以 MARKET ANALYSIS PROPOSAL: 買入/持有/賣出 作為前綴，以便區分於最終決策。`;
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -646,6 +667,13 @@ const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
             globalNews: typeof globalNews === 'string' ? globalNews : JSON.stringify(globalNews),
         };
 
+        // 立即清理新聞數據以減少 token 使用量
+        newsData.companyNews = cleanJsonString(newsData.companyNews);
+        newsData.globalNews = cleanJsonString(newsData.globalNews);
+
+        console.log(`🧹 Cleaned company news length: ${newsData.companyNews.length}`);
+        console.log(`🧹 Cleaned global news length: ${newsData.globalNews.length}`);
+
         if (saveToDataFile) {
             saveDataToFile(newsFilePath, newsData, newsFolderPath);
         }
@@ -658,9 +686,13 @@ const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
 全球新聞：
 {globalNews}
 
-您的角色是從新聞數據中提取關鍵見解，提供詳細的趨勢分析。重點關注可能影響交易決策的新聞事件、市場情緒和宏觀經濟指標。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
+您的角色是從新聞數據中提取關鍵見解，提供詳細的趨勢分析。重點關注可能影響交易決策的新聞事件、市場情緒和宏觀經濟指標。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵趨勢、風險評估和交易建議。
 
-如果您有新聞分析階段的交易建議，請以 NEWS ANALYSIS PROPOSAL: 買入/持有/賣出 作為前綴，以便區分於最終決策。`;
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
 //logger.info(systemMessage);
 
@@ -823,6 +855,18 @@ const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, 
             incomeStatement: typeof incomeStatement === 'string' ? incomeStatement : JSON.stringify(incomeStatement),
         };
 
+        // 立即清理基本面數據以減少 token 使用量
+        fundamentalsData.fundamentals = cleanJsonString(fundamentalsData.fundamentals);
+        fundamentalsData.balanceSheet = cleanJsonString(fundamentalsData.balanceSheet);
+        fundamentalsData.cashflow = cleanJsonString(fundamentalsData.cashflow);
+        fundamentalsData.incomeStatement = cleanJsonString(fundamentalsData.incomeStatement);
+
+        console.log(`🧹 Cleaned fundamentals data lengths:`);
+        console.log(`   Fundamentals: ${fundamentalsData.fundamentals.length}`);
+        console.log(`   Balance sheet: ${fundamentalsData.balanceSheet.length}`);
+        console.log(`   Cash flow: ${fundamentalsData.cashflow.length}`);
+        console.log(`   Income statement: ${fundamentalsData.incomeStatement.length}`);
+
         if (saveToDataFile) {
             saveDataToFile(fundamentalsFilePath, fundamentalsData, fundamentalsFolderPath);
         }
@@ -841,9 +885,13 @@ const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, 
 損益表：
 {incomeStatement}
 
-您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾附加一個 Markdown 表格來組織報告中的關鍵點，使其有組織且易於閱讀。
+您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵財務指標、風險評估和交易建議。
 
-如果您有基本面分析階段的交易建議，請以 FUNDAMENTALS ANALYSIS PROPOSAL: 買入/持有/賣出 作為前綴，以便區分於最終決策。`;
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -940,7 +988,13 @@ const analyzeBull = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
 - 熊市反駁：用具體數據和合理推理批判熊市論點，解決疑慮並顯示牛市觀點更具優勢。
 - 參與：以對話方式呈現論點，直接與熊市分析師的觀點互動並有效辯論，而不僅僅列出數據。
 
-使用這些信息來提供一個引人注目的牛市論點，反駁熊市的疑慮，並參與動態辯論，展示投資該股票的優勢。`;
+使用這些信息來提供一個引人注目的牛市論點，反駁熊市的疑慮，並參與動態辯論，展示投資該股票的優勢。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+BULL RECOMMENDATION: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -1039,7 +1093,13 @@ const analyzeBear = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
 - 牛市反駁：用具體數據和合理推理批判牛市論點，揭露弱點或過度樂觀的假設。
 - 參與：以對話方式呈現論點，直接與牛市分析師的觀點互動並有效辯論，而不僅僅列出事實。
 
-使用這些信息來提供一個引人注目的熊市論點，反駁牛市的說法，並參與動態辯論，展示投資該股票的風險和弱點。`;
+使用這些信息來提供一個引人注目的熊市論點，反駁牛市的說法，並參與動態辯論，展示投資該股票的風險和弱點。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+BEAR RECOMMENDATION: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -1151,7 +1211,13 @@ const researchManager = async (llm: ChatGoogleGenerativeAI, ticker: string, date
 您的推薦：一個由最有說服力的論點支持的明確立場。
 理由：解釋這些論點如何導致您的結論。
 戰略行動：實施推薦的具體步驟。
-考慮您在類似情況下的過去錯誤。使用這些見解來完善您的決策制定，確保您正在學習和改進。以對話方式呈現您的分析，就像自然說話一樣，沒有特殊格式。`;
+考慮您在類似情況下的過去錯誤。使用這些見解來完善您的決策制定，確保您正在學習和改進。以對話方式呈現您的分析，就像自然說話一樣，沒有特殊格式。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -1253,49 +1319,29 @@ const trader = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string,
             console.warn(`⚠️ Warning: Total input content is very short (${totalContentLength} chars). Analysis may be limited.`);
         }
 
-        const systemMessage = `您是專業交易員，負責根據投資計劃做出具體的交易決策。請提供極其詳細且全面的分析報告，必須包含以下所有部分，並確保總分析內容至少超過 800 字：
+        const systemMessage = `您是專業交易員，負責將投資計劃轉化為具體、可執行的交易決策。
 
-## 1. 投資計劃總結
-詳細總結研究經理的投資建議和核心觀點，引用具體數據和推理邏輯。
+**核心分析要求**：
+1. **投資計劃評估**：總結研究經理的建議，解釋關鍵投資理由和核心觀點
+2. **市場與基本面分析**：評估技術指標、財務健康狀況和成長前景，提供具體數據支持
+3. **風險與機會評估**：識別主要風險因素和潛在機會，量化風險等級和影響程度
+4. **交易策略制定**：
+   - **建議行動**：明確說明買入/賣出/持有的理由
+   - **倉位規模**：建議具體的倉位百分比 (例如：20-30% 倉位)
+   - **止損設置**：具體的止損價格或百分比 (例如：5-10% 止損)
+   - **止盈設置**：具體的止盈目標
+   - **時間框架**：短期/中期/長期投資建議
+5. **最終建議**：基於以上分析的明確結論
 
-## 2. 市場條件評估
-深入分析當前市場趨勢、技術指標和價格動態，提供具體的圖表數據和趨勢分析。
+**重要**：必須提供至少 800 字的詳細分析。不要只輸出結尾格式，分析內容必須豐富且具體，包含數據驅動的推理和具體數字。
 
-## 3. 新聞影響分析
-評估近期新聞對股票表現的潛在影響，分析正面和負面新聞的影響程度。
+使用數據驅動的推理，包含具體數字和邏輯鏈。確保建議基於數據驅動的分析。
 
-## 4. 基本面評估
-檢查財務健康狀況、盈利能力和成長前景，提供具體的財務指標分析。
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+FINAL TRADE PROPOSAL: **買入/持有/賣出**
 
-## 5. 風險評估
-識別主要風險因素和潛在的下行風險，量化風險等級和影響程度。
-
-## 6. 機會分析
-評估潛在的上漲機會和催化劑，分析成長驅動力。
-
-## 7. 交易策略制定
-提供具體的交易建議：
-- **建議行動**：明確說明買入/賣出/持有的理由
-- **倉位大小**：建議具體的倉位百分比 (例如：20-30% 倉位)
-- **止損設置**：具體的止損價格或百分比 (例如：5-10% 止損)
-- **止盈設置**：具體的止盈目標
-- **時間框架**：短期/中期/長期投資建議
-- **入場時機**：建議的買入價格區間
-
-## 8. 替代方案
-如果主要建議不可行，提供至少兩個備用策略，每個包含具體執行細節。
-
-## 9. 預期回報與風險比率
-分析預期的風險回報比率，提供具體的量化估計。
-
-## 10. 監控指標
-列出需要持續監控的關鍵指標和觸發點。
-
-請確保分析內容詳細具體，包含數據驅動的推理。分析應至少包含 800 字的詳細內容，並使用清晰的結構化格式。
-
-最終必須以 'FINAL TRANSACTION PROPOSAL: **BUY/HOLD/SELL**' 結束您的回應來確認您的推薦。
-
-不要忘記利用過去決策的教訓來從錯誤中學習，並確保建議基於數據驅動的分析。`;
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -1404,7 +1450,13 @@ const analyzeRisky = async (llm: ChatGoogleGenerativeAI, ticker: string, date: s
 
 如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
 
-積極參與，通過解決任何具體關注點、反駁他們邏輯中的弱點，並斷言風險承擔的好處來超越市場規範。保持專注於辯論和說服，而不僅僅是呈現數據。挑戰每個反駁點以強調為什麼高風險方法是最佳的。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。`;
+積極參與，通過解決任何具體關注點、反駁他們邏輯中的弱點，並斷言風險承擔的好處來超越市場規範。保持專注於辯論和說服，而不僅僅是呈現數據。挑戰每個反駁點以強調為什麼高風險方法是最佳的。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+RISKY RECOMMENDATION: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -1513,7 +1565,13 @@ const analyzeSafe = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
 
 如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
 
-通過質疑他們的樂觀主義並強調他們可能忽視的潛在缺點來參與。解決他們的每個反駁點，以展示為什麼保守立場最終是公司資產最安全的道路。專注於辯論和批評他們的論點，以證明低風險策略相對於他們方法的優勢。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。`;
+通過質疑他們的樂觀主義並強調他們可能忽視的潛在缺點來參與。解決他們的每個反駁點，以展示為什麼保守立場最終是公司資產最安全的道路。專注於辯論和批評他們的論點，以證明低風險策略相對於他們方法的優勢。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+SAFE RECOMMENDATION: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -1622,7 +1680,13 @@ const analyzeNeutral = async (llm: ChatGoogleGenerativeAI, ticker: string, date:
 
 如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
 
-通過批判性地分析雙方，解決風險和保守論點中的弱點來積極參與，以倡導更平衡的方法。挑戰他們的每個觀點，以說明為什麼適度風險策略可能提供兩全其美，既提供成長潛力又防範極端波動。專注於辯論而非僅僅呈現數據，旨在顯示平衡觀點可以帶來最可靠的結果。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。`;
+通過批判性地分析雙方，解決風險和保守論點中的弱點來積極參與，以倡導更平衡的方法。挑戰他們的每個觀點，以說明為什麼適度風險策略可能提供兩全其美，既提供成長潛力又防範極端波動。專注於辯論而非僅僅呈現數據，旨在顯示平衡觀點可以帶來最可靠的結果。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+NEUTRAL RECOMMENDATION: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -1719,11 +1783,18 @@ const riskJudge = async (llm: ChatGoogleGenerativeAI, ticker: string, date: stri
 1. **總結關鍵論點**：從每位分析師中提取最有力的觀點，重點關注與當前情境的相關性。
 2. **提供理據**：用辯論中的直接引用和反駁論點支持您的建議。
 3. **調整交易員計劃**：從交易員的原始計劃開始：{traderDecisionContent}，並根據分析師的見解進行調整。
-4. **風險等級評估**：提供明確的風險等級（LOW/MEDIUM/HIGH）和具體建議。
+4. **風險等級評估**：提供明確的風險等級（低/中/高）和具體建議。
 
 交付物：
 - 明確且可操作的建議：買入、賣出或持有。
 - 錨定於辯論中的詳細推理。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+FINAL RISK JUDGEMENT: **買入/持有/賣出**
+RISK LEVEL: **低/中/高**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。
 
 可用資源：
 投資計劃：{traderDecisionContent}

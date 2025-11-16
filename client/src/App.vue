@@ -8,6 +8,14 @@ import Fieldset from 'primevue/fieldset'
 import ProgressSpinner from 'primevue/progressspinner'
 import ProgressBar from 'primevue/progressbar'
 import VueMarkdown from 'vue-markdown-render'
+import html2pdf from 'html2pdf.js'
+import { marked } from 'marked'
+
+// 配置 marked 選項
+marked.setOptions({
+  breaks: true,
+  gfm: true
+})
 
 const ticker = ref(import.meta.env.PROD ? '' : 'NVDA')
 const date = ref<Date | null>(new Date())
@@ -130,12 +138,15 @@ const analyze = () => {
     alert('請輸入股票代碼和日期')
     return
   }
+  const dateForAnalysis = new Date(date.value)
+  dateForAnalysis.setHours(0, 0, 0, 0)
+  console.log("[analyze] date", date, dateForAnalysis.toISOString().split('T')[0]);
 
   resetAnalysis()
   loading.value = true
   currentRequestId.value = Date.now().toString(36) + Math.random().toString(36).slice(2)
 
-  const eventSource = new EventSource(`http://localhost:3000/analyze?ticker=${ticker.value}&date=${date.value.toISOString().split('T')[0]}&requestId=${currentRequestId.value}`)
+  const eventSource = new EventSource(`http://localhost:3000/analyze?ticker=${ticker.value}&date=${dateForAnalysis.toISOString().split('T')[0]}&requestId=${currentRequestId.value}`)
 
   eventSource.onmessage = (event) => {
     try {
@@ -282,6 +293,272 @@ const formatDuration = (ms: number) => {
 const formatNumber = (num: number) => {
   return num.toLocaleString('zh-TW')
 }
+
+const exportToPDF = async () => {
+  if (!analysis.marketReport && !analysis.newsReport && !analysis.fundamentalsReport && 
+      !analysis.bullReports.length && !analysis.bearReports.length && !analysis.investmentPlan && 
+      !analysis.traderDecision && !analysis.riskyReports.length && !analysis.safeReports.length && 
+      !analysis.neutralReports.length && !analysis.riskAssessment) {
+    alert('沒有可導出的報告')
+    return
+  }
+
+  if (!date.value) {
+    alert('請選擇日期')
+    return
+  }
+
+  // 輔助函數：將內容分成段落並添加分頁保護
+  const createPaginatedContent = (content: string, className: string = '') => {
+    const html = marked.parse(content) as string
+    // 將 HTML 按段落分割
+    const paragraphs = html.split(/(<\/?p>|<\/?h[1-6]>|<\/?ul>|<\/?ol>|<\/?blockquote>|<\/?pre>)/)
+    let result = ''
+    let currentBlock = ''
+    
+    for (let i = 0; i < paragraphs.length; i++) {
+      const paragraph = paragraphs[i]
+      if (!paragraph) continue
+      currentBlock += paragraph
+      
+      // 如果遇到段落結束標記，創建一個分頁保護的區塊
+      if (paragraph.match(/<\/p>|<\/h[1-6]>|<\/ul>|<\/ol>|<\/blockquote>|<\/pre>/) || 
+          i === paragraphs.length - 1) {
+        if (currentBlock.trim()) {
+          result += `<div style="page-break-inside: avoid; margin-bottom: 0.5rem; ${className}">${currentBlock}</div>`
+          currentBlock = ''
+        }
+      }
+    }
+    
+    return result
+  }
+
+  // 構建目錄
+  let toc = '<div style="margin: 30px 0; page-break-after: avoid;"><h2 style="color: #2563eb; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;">目錄</h2><ul style="list-style-type: none; padding: 0;">'
+  if (analysis.marketReport) toc += '<li style="margin: 5px 0;"><a href="#market-analysis" style="color: #2563eb; text-decoration: none;">市場分析</a></li>'
+  if (analysis.newsReport) toc += '<li style="margin: 5px 0;"><a href="#news-analysis" style="color: #2563eb; text-decoration: none;">新聞分析</a></li>'
+  if (analysis.fundamentalsReport) toc += '<li style="margin: 5px 0;"><a href="#fundamentals-analysis" style="color: #2563eb; text-decoration: none;">基本面分析</a></li>'
+  if (analysis.bullReports.length > 0) toc += '<li style="margin: 5px 0;"><a href="#bull-debate" style="color: #2563eb; text-decoration: none;">Bull 分析師辯論</a></li>'
+  if (analysis.bearReports.length > 0) toc += '<li style="margin: 5px 0;"><a href="#bear-debate" style="color: #2563eb; text-decoration: none;">Bear 分析師辯論</a></li>'
+  if (analysis.investmentPlan) toc += '<li style="margin: 5px 0;"><a href="#investment-plan" style="color: #2563eb; text-decoration: none;">投資計劃</a></li>'
+  if (analysis.traderDecision) toc += '<li style="margin: 5px 0;"><a href="#trader-decision" style="color: #2563eb; text-decoration: none;">Trader 決策</a></li>'
+  if (analysis.riskyReports.length > 0) toc += '<li style="margin: 5px 0;"><a href="#risky-debate" style="color: #2563eb; text-decoration: none;">Risky 分析師辯論</a></li>'
+  if (analysis.safeReports.length > 0) toc += '<li style="margin: 5px 0;"><a href="#safe-debate" style="color: #2563eb; text-decoration: none;">Safe 分析師辯論</a></li>'
+  if (analysis.neutralReports.length > 0) toc += '<li style="margin: 5px 0;"><a href="#neutral-debate" style="color: #2563eb; text-decoration: none;">Neutral 分析師辯論</a></li>'
+  if (analysis.riskAssessment) toc += '<li style="margin: 5px 0;"><a href="#risk-assessment" style="color: #2563eb; text-decoration: none;">風險評估</a></li>'
+  toc += '</ul></div>'
+
+  const dateForPDF = new Date(date.value!)
+  dateForPDF.setHours(0, 0, 0, 0)
+  const dateString = dateForPDF.toISOString().split('T')[0]
+
+  const element = document.createElement('div')
+  element.innerHTML = `
+    <div style="font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; font-size: 14px;">
+      <h1 style="text-align: center; color: #2563eb; border-bottom: 2px solid #2563eb; padding-bottom: 10px; page-break-after: avoid;">
+        ${ticker.value} 股票分析報告 - ${dateForPDF.toLocaleDateString('zh-TW')}
+      </h1>
+      
+      ${toc}
+      
+      ${analysis.totalDuration && analysis.totalTokenUsage ? `
+      <div style="background: #f0f9ff; border: 1px solid #0ea5e9; border-radius: 8px; padding: 15px; margin: 20px 0; page-break-inside: avoid;">
+        <h2 style="color: #0ea5e9; margin-top: 0;">分析總結</h2>
+        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px;">
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: bold; color: #059669;">${formatDuration(analysis.totalDuration)}</div>
+            <div style="font-size: 12px; color: #6b7280;">總處理時間</div>
+          </div>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: bold; color: #2563eb;">${formatNumber(analysis.totalTokenUsage.inputTokens)}</div>
+            <div style="font-size: 12px; color: #6b7280;">輸入 Token</div>
+          </div>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: bold; color: #ea580c;">${formatNumber(analysis.totalTokenUsage.outputTokens)}</div>
+            <div style="font-size: 12px; color: #6b7280;">輸出 Token</div>
+          </div>
+          <div style="text-align: center;">
+            <div style="font-size: 24px; font-weight: bold; color: #7c3aed;">${formatNumber(analysis.totalTokenUsage.totalTokens)}</div>
+            <div style="font-size: 12px; color: #6b7280;">總 Token</div>
+          </div>
+        </div>
+      </div>
+      ` : ''}
+
+      ${analysis.marketReport ? `
+      <div id="market-analysis" style="margin: 30px 0;">
+        <h2 style="color: #2563eb; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">市場分析</h2>
+        <div style="background: #eff6ff; border-left: 4px solid #3b82f6; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+          處理時間: ${formatDuration(analysis.marketReport.metadata.duration)} | 
+          Token: ${formatNumber(analysis.marketReport.metadata.tokenUsage.totalTokens)} | 
+          平均對數概率: ${analysis.marketReport.metadata.avgLogprobs}
+        </div>
+        <div style="line-height: 1.6;">${createPaginatedContent(analysis.marketReport.content)}</div>
+      </div>
+      ` : ''}
+
+      ${analysis.newsReport ? `
+      <div id="news-analysis" style="margin: 30px 0;">
+        <h2 style="color: #059669; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">新聞分析</h2>
+        <div style="background: #f0fdf4; border-left: 4px solid #10b981; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+          處理時間: ${formatDuration(analysis.newsReport.metadata.duration)} | 
+          Token: ${formatNumber(analysis.newsReport.metadata.tokenUsage.totalTokens)} | 
+          平均對數概率: ${analysis.newsReport.metadata.avgLogprobs}
+        </div>
+        <div style="line-height: 1.6;">${createPaginatedContent(analysis.newsReport.content)}</div>
+      </div>
+      ` : ''}
+
+      ${analysis.fundamentalsReport ? `
+      <div id="fundamentals-analysis" style="margin: 30px 0;">
+        <h2 style="color: #7c3aed; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">基本面分析</h2>
+        <div style="background: #faf5ff; border-left: 4px solid #8b5cf6; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+          處理時間: ${formatDuration(analysis.fundamentalsReport.metadata.duration)} | 
+          Token: ${formatNumber(analysis.fundamentalsReport.metadata.tokenUsage.totalTokens)} | 
+          平均對數概率: ${analysis.fundamentalsReport.metadata.avgLogprobs}
+        </div>
+        <div style="line-height: 1.6;">${createPaginatedContent(analysis.fundamentalsReport.content)}</div>
+      </div>
+      ` : ''}
+
+      ${analysis.bullReports.length > 0 ? `
+      <div id="bull-debate" style="margin: 30px 0;">
+        <h2 style="color: #059669; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">Bull 分析師辯論</h2>
+        ${analysis.bullReports.map((report, index) => `
+        <div style="margin: 20px 0;">
+          <h3 style="color: #059669; font-size: 16px; page-break-after: avoid;">第 ${index + 1} 輪 Bull 分析</h3>
+          <div style="background: #f0fdf4; border-left: 4px solid #10b981; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+            處理時間: ${formatDuration(report.metadata.duration)} | 
+            Token: ${formatNumber(report.metadata.tokenUsage.totalTokens)} | 
+            平均對數概率: ${report.metadata.avgLogprobs}
+          </div>
+          <div style="line-height: 1.6;">${createPaginatedContent(report.content)}</div>
+        </div>
+        `).join('')}
+      </div>
+      ` : ''}
+
+      ${analysis.bearReports.length > 0 ? `
+      <div id="bear-debate" style="margin: 30px 0;">
+        <h2 style="color: #dc2626; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">Bear 分析師辯論</h2>
+        ${analysis.bearReports.map((report, index) => `
+        <div style="margin: 20px 0;">
+          <h3 style="color: #dc2626; font-size: 16px; page-break-after: avoid;">第 ${index + 1} 輪 Bear 分析</h3>
+          <div style="background: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+            處理時間: ${formatDuration(report.metadata.duration)} | 
+            Token: ${formatNumber(report.metadata.tokenUsage.totalTokens)} | 
+            平均對數概率: ${report.metadata.avgLogprobs}
+          </div>
+          <div style="line-height: 1.6;">${createPaginatedContent(report.content)}</div>
+        </div>
+        `).join('')}
+      </div>
+      ` : ''}
+
+      ${analysis.investmentPlan ? `
+      <div id="investment-plan" style="margin: 30px 0;">
+        <h2 style="color: #2563eb; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">投資計劃</h2>
+        <div style="background: #eff6ff; border-left: 4px solid #3b82f6; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+          處理時間: ${formatDuration(analysis.investmentPlan.metadata.duration)} | 
+          Token: ${formatNumber(analysis.investmentPlan.metadata.tokenUsage.totalTokens)} | 
+          平均對數概率: ${analysis.investmentPlan.metadata.avgLogprobs}
+        </div>
+        <div style="line-height: 1.6;">${createPaginatedContent(analysis.investmentPlan.content)}</div>
+      </div>
+      ` : ''}
+
+      ${analysis.traderDecision ? `
+      <div id="trader-decision" style="margin: 30px 0;">
+        <h2 style="color: #ea580c; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">Trader 決策</h2>
+        <div style="background: #fff7ed; border-left: 4px solid #f97316; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+          處理時間: ${formatDuration(analysis.traderDecision.metadata.duration)} | 
+          Token: ${formatNumber(analysis.traderDecision.metadata.tokenUsage.totalTokens)} | 
+          平均對數概率: ${analysis.traderDecision.metadata.avgLogprobs}
+        </div>
+        <div style="line-height: 1.6; font-weight: bold;">${createPaginatedContent(analysis.traderDecision.content)}</div>
+      </div>
+      ` : ''}
+
+      ${analysis.riskyReports.length > 0 ? `
+      <div id="risky-debate" style="margin: 30px 0;">
+        <h2 style="color: #d97706; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">Risky 分析師辯論</h2>
+        ${analysis.riskyReports.map((report, index) => `
+        <div style="margin: 20px 0;">
+          <h3 style="color: #d97706; font-size: 16px; page-break-after: avoid;">第 ${index + 1} 輪 Risky 分析</h3>
+          <div style="background: #fffbeb; border-left: 4px solid #f59e0b; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+            處理時間: ${formatDuration(report.metadata.duration)} | 
+            Token: ${formatNumber(report.metadata.tokenUsage.totalTokens)} | 
+            平均對數概率: ${report.metadata.avgLogprobs}
+          </div>
+          <div style="line-height: 1.6;">${createPaginatedContent(report.content)}</div>
+        </div>
+        `).join('')}
+      </div>
+      ` : ''}
+
+      ${analysis.safeReports.length > 0 ? `
+      <div id="safe-debate" style="margin: 30px 0;">
+        <h2 style="color: #059669; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">Safe 分析師辯論</h2>
+        ${analysis.safeReports.map((report, index) => `
+        <div style="margin: 20px 0;">
+          <h3 style="color: #059669; font-size: 16px; page-break-after: avoid;">第 ${index + 1} 輪 Safe 分析</h3>
+          <div style="background: #f0fdf4; border-left: 4px solid #10b981; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+            處理時間: ${formatDuration(report.metadata.duration)} | 
+            Token: ${formatNumber(report.metadata.tokenUsage.totalTokens)} | 
+            平均對數概率: ${report.metadata.avgLogprobs}
+          </div>
+          <div style="line-height: 1.6;">${createPaginatedContent(report.content)}</div>
+        </div>
+        `).join('')}
+      </div>
+      ` : ''}
+
+      ${analysis.neutralReports.length > 0 ? `
+      <div id="neutral-debate" style="margin: 30px 0;">
+        <h2 style="color: #6b7280; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">Neutral 分析師辯論</h2>
+        ${analysis.neutralReports.map((report, index) => `
+        <div style="margin: 20px 0;">
+          <h3 style="color: #6b7280; font-size: 16px; page-break-after: avoid;">第 ${index + 1} 輪 Neutral 分析</h3>
+          <div style="background: #f9fafb; border-left: 4px solid #9ca3af; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+            處理時間: ${formatDuration(report.metadata.duration)} | 
+            Token: ${formatNumber(report.metadata.tokenUsage.totalTokens)} | 
+            平均對數概率: ${report.metadata.avgLogprobs}
+          </div>
+          <div style="line-height: 1.6;">${createPaginatedContent(report.content)}</div>
+        </div>
+        `).join('')}
+      </div>
+      ` : ''}
+
+      ${analysis.riskAssessment ? `
+      <div id="risk-assessment" style="margin: 30px 0;">
+        <h2 style="color: #dc2626; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">風險評估</h2>
+        <div style="background: #fef2f2; border-left: 4px solid #ef4444; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+          處理時間: ${formatDuration(analysis.riskAssessment.metadata.duration)} | 
+          Token: ${formatNumber(analysis.riskAssessment.metadata.tokenUsage.totalTokens)} | 
+          平均對數概率: ${analysis.riskAssessment.metadata.avgLogprobs}
+        </div>
+        <div style="line-height: 1.6;">${createPaginatedContent(analysis.riskAssessment.content)}</div>
+      </div>
+      ` : ''}
+
+      <div style="margin-top: 50px; padding-top: 20px; border-top: 1px solid #e5e7eb; text-align: center; color: #6b7280; font-size: 12px;">
+        報告生成時間: ${new Date().toLocaleString('zh-TW')} | Trading Agent v1.0
+      </div>
+    </div>
+  `
+
+  const opt = {
+    margin: 1,
+    filename: `${ticker.value}_${dateString}_analysis_report.pdf`,
+    image: { type: 'jpeg' as const, quality: 0.98 },
+    html2canvas: { scale: 2, useCORS: true },
+    jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' as const }
+  }
+
+  html2pdf().set(opt).from(element).save()
+}
 </script>
 
 <template>
@@ -424,6 +701,17 @@ const formatNumber = (num: number) => {
           </div>
         </template>
       </Card>
+
+      <div class="flex justify-center mb-4" v-if="analysis.totalDuration && analysis.totalTokenUsage">
+        <Button
+          @click="exportToPDF"
+          class="px-6 py-2"
+          severity="success"
+        >
+          <i class="pi pi-file-pdf mr-2"></i>
+          導出 PDF
+        </Button>
+      </div>
       <Fieldset legend="市場分析" :toggleable="true" class="mb-4" v-if="analysis.marketReport">
         <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">

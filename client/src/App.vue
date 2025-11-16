@@ -10,6 +10,7 @@ import ProgressBar from 'primevue/progressbar'
 import VueMarkdown from 'vue-markdown-render'
 import html2pdf from 'html2pdf.js'
 import { marked } from 'marked'
+import dayjs from 'dayjs'
 
 // 配置 marked 選項
 marked.setOptions({
@@ -357,10 +358,10 @@ const exportToPDF = async () => {
   element.innerHTML = `
     <div style="font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; font-size: 14px;">
       <h1 style="text-align: center; color: #2563eb; border-bottom: 2px solid #2563eb; padding-bottom: 10px; page-break-after: avoid;">
-        ${ticker.value} 股票分析報告 - ${dateForPDF.toLocaleDateString('zh-TW')}
+        ${ticker.value} 股票分析報告 - ${dayjs(dateForPDF).format('YYYY/MM/DD')}
       </h1>
       
-      ${toc}
+      <!--${toc}-->
       
       ${analysis.totalDuration && analysis.totalTokenUsage ? `
       <div style="background: #f0f9ff; border: 1px solid #0ea5e9; border-radius: 8px; padding: 15px; margin: 20px 0; page-break-inside: avoid;">
@@ -387,6 +388,8 @@ const exportToPDF = async () => {
       ` : ''}
 
       ${analysis.marketReport ? `
+      <!--<a name="market-analysis">aaa</a>
+      <h7 style="opacity: 0; font-size: 1px; line-height: 1px; margin: 0; padding: 0;">市場分析</h7>-->
       <div id="market-analysis" style="margin: 30px 0;">
         <h2 style="color: #2563eb; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">市場分析</h2>
         <div style="background: #eff6ff; border-left: 4px solid #3b82f6; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
@@ -550,6 +553,7 @@ const exportToPDF = async () => {
   `
 
   const opt = {
+    enableLinks: true,
     margin: 1,
     filename: `${ticker.value}_${dateString}_analysis_report.pdf`,
     image: { type: 'jpeg' as const, quality: 0.98 },

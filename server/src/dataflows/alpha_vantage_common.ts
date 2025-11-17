@@ -3,6 +3,11 @@
 
 const API_BASE_URL = "https://www.alphavantage.co/query";
 
+// Configuration for data format (CSV or JSON)
+export const DATA_FORMAT_INDICATOR = process.env.DATA_FORMAT_INDICATOR || "csv";  // Default to CSV for indicators
+export const DATA_FORMAT_STOCK = process.env.DATA_FORMAT_STOCK || "csv";  // Default to CSV for stock data
+
+
 export function getApiKey(): string {
     const apiKey = process.env.ALPHA_VANTAGE_API_KEY;
     if (!apiKey) {
@@ -25,7 +30,39 @@ export class AlphaVantagePremiumEndpointError extends Error {
     }
 }
 
+//#region Api Cache
+// General in-memory cache to avoid duplicate API requests
+const apiCache = new Map<string, { data: string; timestamp: number }>();
+const CACHE_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
+
+function clearExpiredCache() {
+    const now = Date.now();
+    for (const [key, value] of apiCache.entries()) {
+        if (now - value.timestamp > CACHE_EXPIRY_MS) {
+            apiCache.delete(key);
+        }
+    }
+}
+
+// Periodic cleanup to prevent unbounded memory growth
+setInterval(clearExpiredCache, 10 * 60 * 1000);
+//#endregion
+
 export async function makeApiRequest(functionName: string, params: Record<string, string>): Promise<string> {
+    // Generate a general cache key based on functionName and params
+    const cacheKey = `${functionName}_${JSON.stringify(params)}`;
+
+    // Check cache and remove if expired
+    const cached = apiCache.get(cacheKey);
+    if (cached && (Date.now() - cached.timestamp) < CACHE_EXPIRY_MS) {
+        console.log(`🔄 Using cached data for ${functionName}`);
+        return cached.data;
+    } else if (cached) {
+        // Expired, remove it
+        apiCache.delete(cacheKey);
+    }
+
+    // Proceed to make the API request
     // Create a copy of params to avoid modifying the original
     const apiParams = { ...params };
     apiParams.function = functionName;
@@ -37,22 +74,19 @@ export async function makeApiRequest(functionName: string, params: Record<string
     });
 
     console.log(`📡 Making Alpha Vantage API request: ${functionName}`);
-    //console.log("url", url);
-
     const response = await fetch(url.toString());
-    //console.log("response", response);
     const responseText = await response.text();
-    //console.log("responseText", responseText);
 
     if (!response.ok) {
         throw new Error(`Alpha Vantage API error: ${response.status} ${response.statusText}`);
     }
 
-    // Check if response is JSON (error responses are typically JSON)
+    // Cache the response
+    apiCache.set(cacheKey, { data: responseText, timestamp: Date.now() });
+
+    // Check for JSON errors
     try {
         const responseJson = JSON.parse(responseText);
-        //console.log("responseJson", responseJson);
-        // Check for rate limit error
         if (responseJson.Information) {
             const infoMessage = responseJson.Information.toLowerCase();
             if (infoMessage.includes("rate limit") || infoMessage.includes("api key")) {
@@ -63,12 +97,10 @@ export async function makeApiRequest(functionName: string, params: Record<string
             }
         }
     } catch (e) {
-        // If it's not a JSON parsing error, re-throw it
         if (!(e instanceof SyntaxError)) {
             throw e;
         }
-        // Response is not JSON (likely CSV data), which is normal
-        // Continue with the response text
+        // Not JSON, that's fine
     }
 
     return responseText;
@@ -106,6 +138,13 @@ export function filterCsvByDateRange(csvData: string, startDate: string, endDate
                 console.warn(`Warning: Could not parse date: ${dateStr}`);
                 return false;
             }
+        });
+
+        // Sort filtered rows by date (ascending order: oldest to newest)
+        filteredRows.sort((a, b) => {
+            const dateA = new Date(a.split(",")[0].trim());
+            const dateB = new Date(b.split(",")[0].trim());
+            return dateA.getTime() - dateB.getTime();
         });
 
         // Reconstruct CSV

@@ -2,7 +2,7 @@
 // This provides a unified interface to route data requests to different vendors
 
 export interface VendorFunction {
-    (...args: any[]): Promise<string>;
+    (...args: any[]): Promise<any>;
 }
 
 // Mapping of methods to their vendor priority order (first in array = highest priority)
@@ -35,7 +35,7 @@ export function registerVendor(vendorName: string, methodName: string, implement
 }
 
 // Main routing function - simplified version using VENDOR_METHODS priority order
-export async function routeToVendor(methodName: string, ...args: any[]): Promise<string> {
+export async function routeToVendor(methodName: string, ...args: any[]): Promise<any> {
     const vendors = VENDOR_METHODS[methodName];
 
     if (!vendors) {

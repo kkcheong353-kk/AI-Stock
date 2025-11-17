@@ -17,7 +17,8 @@ async function testIndicator(indicator, symbol = "NVDA", date = "2025-11-03", lo
 
         console.log(`✅ SUCCESS (${duration}ms)`);
         console.log(`📄 Result preview (first 300 chars):`);
-        console.log(result.substring(0, 300) + (result.length > 300 ? "..." : ""));
+        const resultStr = typeof result === 'object' ? JSON.stringify(result, null, 2) : result;
+        console.log(resultStr.substring(0, 300) + (resultStr.length > 300 ? "..." : ""));
 
         return true;
     } catch (error) {
@@ -32,20 +33,20 @@ async function runTests() {
 
     const testCases = [
         // Working indicators
-        "close_50_sma",
-        "close_200_sma",
-        "close_10_ema",
-        "rsi",
+        // "close_50_sma",
+        // "close_200_sma",
+        // "close_10_ema",
+        // "rsi",
         "boll",
-        "boll_ub",
-        "boll_lb",
-        "atr",
-        "vwma",
+        // "boll_ub",
+        // "boll_lb",
+        // "atr",
+        // "vwma",
 
         // Problematic indicators
-        "macd",
-        "macds",
-        "macdh",
+        // "macd",
+        // "macds",
+        // "macdh",
     ];
 
     const results = [];

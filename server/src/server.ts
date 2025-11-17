@@ -419,8 +419,8 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             // 解析指標列表並並行獲取
             const indicatorList = "close_50_sma,close_200_sma,close_10_ema,macd,macds,macdh,rsi,boll,boll_ub,boll_lb,atr,vwma".split(",");
 
-            // 並行執行所有指標請求以提高效能
-            const indicatorPromises = indicatorList.map(async (indicator) => {
+            // 輔助函數：獲取單個指標
+            const fetchIndicator = async (indicator: string, ticker: string, date: string) => {
                 const trimmedIndicator = indicator.trim();
                 console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
                 try {
@@ -436,11 +436,27 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
                     console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
                     return `Error fetching ${trimmedIndicator}: ${error}`;
                 }
-            });
+            };
 
-            const indicatorResults = await Promise.all(indicatorPromises);
+            // 分離指標列表：普通指標並行，BBANDS 相關順序
+            const normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+            const bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
 
-            indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${result}`).join("\n\n---\n\n");
+            // 並行執行普通指標
+            const normalPromises = normalIndicators.map(indicator => fetchIndicator(indicator, ticker, date));
+
+            // 順序執行 BBANDS 相關指標（實際上只調用一次，但返回三個結果）
+            const bbandsResults = [];
+            for (const indicator of bbandsIndicators) {
+                const result = await fetchIndicator(indicator, ticker, date);
+                bbandsResults.push(result);
+            }
+
+            // 合併所有結果
+            const indicatorResults = await Promise.all(normalPromises);
+            indicatorResults.push(...bbandsResults);
+
+            indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${cleanJsonString(typeof result === 'string' ? result : JSON.stringify(result))}`).join("\n\n---\n\n");
 
             //const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
             console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
@@ -463,6 +479,13 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             stockData: typeof stockData === 'string' ? stockData : JSON.stringify(stockData),
             indicators: typeof indicators === 'string' ? indicators : indicators,
         };
+
+        // 立即清理市場數據以減少 token 使用量
+        marketData.stockData = cleanJsonString(marketData.stockData);
+        //marketData.indicators = cleanJsonString(marketData.indicators);
+
+        console.log(`🧹 Cleaned stock data length: ${marketData.stockData.length}`);
+        console.log(`🧹 Cleaned indicators length: ${marketData.indicators.length}`);
 
         if (saveToDataFile) {
             saveDataToFile(indicatorsFilePath, marketData, indicatorsFolderPath);

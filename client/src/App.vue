@@ -9,7 +9,9 @@ import ProgressSpinner from 'primevue/progressspinner'
 import ProgressBar from 'primevue/progressbar'
 import VueMarkdown from 'vue-markdown-render'
 import html2pdf from 'html2pdf.js'
+import html2canvas from 'html2canvas'
 import { marked } from 'marked'
+import VueApexCharts from 'vue3-apexcharts'
 import dayjs from 'dayjs'
 
 // 配置 marked 選項
@@ -22,6 +24,8 @@ const ticker = ref(import.meta.env.PROD ? '' : 'NVDA')
 const date = ref<Date | null>(new Date())
 const loading = ref(false)
 const currentRequestId = ref<string | null>(null)
+const chartRef = ref()
+const pdfExportLoading = ref(false)
 
 interface AnalysisMetadata {
   duration: number
@@ -37,6 +41,10 @@ interface AnalysisMetadata {
 interface AnalysisResult {
   content: string
   metadata: AnalysisMetadata
+  rawData?: {
+    stockData?: string
+    indicators?: string
+  }
 }
 
 interface AnalysisState {
@@ -161,6 +169,13 @@ const analyze = () => {
         case 'market_complete':
           progress.market = 'completed'
           analysis.marketReport = data.data.report
+          console.log('📊 [Market Report] Received market report with rawData:', !!data.data.report.rawData)
+          if (data.data.report.rawData?.stockData) {
+            console.log('📊 [Market Report] Stock data length:', data.data.report.rawData.stockData.length)
+            console.log('📊 [Market Report] Stock data preview:', data.data.report.rawData.stockData.slice(0, 100) + '...')
+          } else {
+            console.log('📊 [Market Report] No stock data available in rawData')
+          }
           break
         case 'news_start':
           progress.news = 'processing'
@@ -295,6 +310,128 @@ const formatNumber = (num: number) => {
   return num.toLocaleString('zh-TW')
 }
 
+// 解析 CSV 數據為圖表格式
+const parseStockDataForChart = (csvData: string) => {
+  try {
+    console.log('📊 [Chart] Starting to parse stock data for chart')
+    console.log('📊 [Chart] Raw CSV data length:', csvData.length)
+
+    const lines = csvData.trim().split('\n')
+    console.log('📊 [Chart] Total lines in CSV:', lines.length)
+
+    if (lines.length < 2) {
+      console.warn('⚠️ [Chart] Not enough data lines in CSV (need at least header + 1 data line)')
+      return []
+    }
+
+    const headers = lines[0]?.split(',')
+    console.log('📊 [Chart] CSV headers:', headers)
+
+    if (!headers || headers.length < 5) {
+      console.warn('⚠️ [Chart] Invalid headers or not enough columns (need at least 5: timestamp,open,high,low,close)')
+      return []
+    }
+
+    const data = lines.slice(1).map((line, index) => {
+      const values = line.split(',')
+      console.log(`📊 [Chart] Processing line ${index + 1}:`, values)
+
+      if (values.length < 5) {
+        console.warn(`⚠️ [Chart] Line ${index + 1} has insufficient columns:`, values.length)
+        return null
+      }
+
+      const timestamp = values[0]?.trim()
+      const open = values[1]?.trim()
+      const high = values[2]?.trim()
+      const low = values[3]?.trim()
+      const close = values[4]?.trim()
+
+      if (!timestamp || !open || !high || !low || !close) {
+        console.warn(`⚠️ [Chart] Line ${index + 1} has missing values:`, { timestamp, open, high, low, close })
+        return null
+      }
+
+      const parsedData = {
+        x: new Date(timestamp).getTime(),
+        y: [parseFloat(open), parseFloat(high), parseFloat(low), parseFloat(close)]
+      }
+
+      console.log(`📊 [Chart] Parsed data for line ${index + 1}:`, parsedData)
+      return parsedData
+    }).filter(item => item !== null)
+
+    console.log('📊 [Chart] Successfully parsed data points:', data.length)
+    console.log('📊 [Chart] First few data points:', data.slice(0, 3))
+
+    return data
+  } catch (error) {
+    console.error('❌ [Chart] Error parsing stock data for chart:', error)
+    return []
+  }
+}
+
+// 圖表選項
+const getChartOptions = (symbol: string) => ({
+  chart: {
+    type: 'candlestick',
+    height: 400,
+    toolbar: {
+      show: true,
+      tools: {
+        download: true,
+        selection: true,
+        zoom: true,
+        zoomin: true,
+        zoomout: true,
+        pan: true,
+        reset: true
+      }
+    }
+  },
+  title: {
+    text: `${symbol} 股票價格圖表`,
+    align: 'left',
+    style: {
+      fontSize: '16px',
+      fontWeight: 'bold',
+      color: '#2563eb'
+    }
+  },
+  xaxis: {
+    type: 'datetime',
+    labels: {
+      format: 'yyyy-MM-dd'
+    }
+  },
+  yaxis: {
+    tooltip: {
+      enabled: true
+    },
+    labels: {
+      formatter: (value: number) => value.toFixed(2)
+    }
+  },
+  tooltip: {
+    enabled: true,
+    theme: 'light',
+    x: {
+      format: 'yyyy-MM-dd HH:mm'
+    },
+    y: {
+      formatter: (value: number) => `$${value.toFixed(2)}`
+    }
+  },
+  plotOptions: {
+    candlestick: {
+      colors: {
+        upward: '#10b981', // 漲 - 綠色
+        downward: '#ef4444' // 跌 - 紅色
+      }
+    }
+  }
+})
+
 const exportToPDF = async () => {
   if (!analysis.marketReport && !analysis.newsReport && !analysis.fundamentalsReport && 
       !analysis.bullReports.length && !analysis.bearReports.length && !analysis.investmentPlan && 
@@ -308,6 +445,8 @@ const exportToPDF = async () => {
     alert('請選擇日期')
     return
   }
+
+  pdfExportLoading.value = true
 
   // 輔助函數：將內容分成段落並添加分頁保護
   const createPaginatedContent = (content: string, className: string = '') => {
@@ -335,9 +474,30 @@ const exportToPDF = async () => {
     return result
   }
 
-  // 構建目錄
-  let toc = '<div style="margin: 30px 0; page-break-after: avoid;"><h2 style="color: #2563eb; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px;">目錄</h2><ul style="list-style-type: none; padding: 0;">'
-  if (analysis.marketReport) toc += '<li style="margin: 5px 0;"><a href="#market-analysis" style="color: #2563eb; text-decoration: none;">市場分析</a></li>'
+  // 獲取圖表圖像（如果存在）
+  let chartImage = ''
+  if (chartRef.value && analysis.marketReport?.rawData?.stockData) {
+    try {
+      console.log('📊 [PDF] Exporting chart image...')
+      // 使用 html2canvas 截取圖表 DOM 元素
+      const chartElement = chartRef.value.$el.querySelector('.apexcharts-canvas')
+      if (chartElement) {
+        const canvas = await html2canvas(chartElement, {
+          scale: 2, // 提高分辨率
+          useCORS: true,
+          allowTaint: false,
+        })
+        chartImage = canvas.toDataURL('image/png')
+        console.log('📊 [PDF] Chart image exported successfully')
+      } else {
+        console.warn('📊 [PDF] Chart element not found')
+      }
+    } catch (error) {
+      console.error('❌ [PDF] Failed to export chart image:', error)
+    }
+  }
+
+  let toc = '<div style="margin: 20px 0; page-break-inside: avoid;"><h2 style="color: #2563eb; margin-bottom: 10px;">目錄</h2><ul style="list-style: none; padding: 0;">'
   if (analysis.newsReport) toc += '<li style="margin: 5px 0;"><a href="#news-analysis" style="color: #2563eb; text-decoration: none;">新聞分析</a></li>'
   if (analysis.fundamentalsReport) toc += '<li style="margin: 5px 0;"><a href="#fundamentals-analysis" style="color: #2563eb; text-decoration: none;">基本面分析</a></li>'
   if (analysis.bullReports.length > 0) toc += '<li style="margin: 5px 0;"><a href="#bull-debate" style="color: #2563eb; text-decoration: none;">Bull 分析師辯論</a></li>'
@@ -384,6 +544,13 @@ const exportToPDF = async () => {
             <div style="font-size: 12px; color: #6b7280;">總 Token</div>
           </div>
         </div>
+      </div>
+      ` : ''}
+
+      ${chartImage ? `
+      <div style="margin: 30px 0; page-break-inside: avoid;">
+        <h2 style="color: #2563eb; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">股票價格圖表</h2>
+        <img src="${chartImage}" style="width: 100%; max-width: 600px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px;" alt="股票價格圖表" />
       </div>
       ` : ''}
 
@@ -561,7 +728,14 @@ const exportToPDF = async () => {
     jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' as const }
   }
 
-  html2pdf().set(opt).from(element).save()
+  try {
+    await html2pdf().set(opt).from(element).save()
+  } catch (error) {
+    console.error('❌ [PDF] Failed to generate PDF:', error)
+    alert('PDF 導出失敗，請稍後再試')
+  } finally {
+    pdfExportLoading.value = false
+  }
 }
 </script>
 
@@ -709,12 +883,36 @@ const exportToPDF = async () => {
       <div class="flex justify-center mb-4" v-if="analysis.totalDuration && analysis.totalTokenUsage">
         <Button
           @click="exportToPDF"
+          :disabled="pdfExportLoading"
+          :loading="pdfExportLoading"
           class="px-6 py-2"
           severity="success"
         >
-          <i class="pi pi-file-pdf mr-2"></i>
-          導出 PDF
+          <template #default v-if="!pdfExportLoading">
+            <i class="pi pi-file-pdf mr-2"></i>
+            導出 PDF
+          </template>
+          <template #default v-else>
+            <ProgressSpinner
+              style="width: 20px; height: 20px"
+              strokeWidth="4"
+              class="mr-2"
+            />
+            導出中...
+          </template>
         </Button>
+      </div>
+      <!-- 股票價格圖表 -->
+      <div v-if="analysis?.marketReport?.rawData?.stockData" class="mb-6 p-4 bg-white rounded-lg border border-gray-200 shadow-sm">
+        <apexchart
+          ref="chartRef"
+          type="candlestick"
+          :options="getChartOptions('')"
+          :series="[{ data: parseStockDataForChart(analysis.marketReport.rawData.stockData), name: '價格' }]"
+          height="400"
+          @mounted="() => console.log('📊 [Chart] ApexChart component mounted')"
+          @updated="() => console.log('📊 [Chart] ApexChart component updated')"
+        />
       </div>
       <Fieldset legend="市場分析" :toggleable="true" class="mb-4" v-if="analysis.marketReport">
         <div class="mb-3 p-3 bg-blue-50 rounded-lg border-l-4 border-blue-400">
@@ -727,6 +925,8 @@ const exportToPDF = async () => {
             <div><strong>平均對數概率:</strong> {{ analysis.marketReport.metadata.avgLogprobs }}</div>
           </div>
         </div>
+
+
         <VueMarkdown :source="analysis.marketReport.content" class="prose prose-sm max-w-none" />
       </Fieldset>
 

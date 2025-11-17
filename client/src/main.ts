@@ -3,6 +3,7 @@ import { createPinia } from 'pinia'
 import PrimeVue from 'primevue/config'
 import Aura from '@primevue/themes/aura'
 import 'primeicons/primeicons.css'
+import VueApexCharts from 'vue3-apexcharts'
 
 import App from './App.vue'
 import router from './router'
@@ -21,5 +22,6 @@ app.use(PrimeVue, {
     }
   }
 })
+app.use(VueApexCharts)
 
 app.mount('#app')

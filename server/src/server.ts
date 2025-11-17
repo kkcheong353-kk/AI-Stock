@@ -456,7 +456,13 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             const indicatorResults = await Promise.all(normalPromises);
             indicatorResults.push(...bbandsResults);
 
-            indicators = indicatorResults.map((result, index) => `${indicatorList[index].trim()}:\n${cleanJsonString(typeof result === 'string' ? result : JSON.stringify(result))}`).join("\n\n---\n\n");
+            // 檢查 indicators 是否為 CSV 格式（基於環境變數）
+            const isCsvIndicatorData = process.env.DATA_FORMAT_INDICATOR === "csv";
+
+            indicators = indicatorResults.map((result, index) => {
+                const processedResult = typeof result === 'string' ? result : JSON.stringify(result);
+                return `${indicatorList[index].trim()}:\n${isCsvIndicatorData ? processedResult : cleanJsonString(processedResult)}`;
+            }).join("\n\n---\n\n");
 
             //const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
             console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
@@ -480,9 +486,20 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             indicators: typeof indicators === 'string' ? indicators : indicators,
         };
 
+        // 檢查 stockData 是否為 CSV 格式（基於環境變數）
+        const isCsvStockData = process.env.DATA_FORMAT_STOCK === "csv";
+
+        // 檢查 indicators 是否為 CSV 格式（基於環境變數）
+        //const isCsvIndicatorData = process.env.DATA_FORMAT_INDICATOR === "csv";
+
         // 立即清理市場數據以減少 token 使用量
-        marketData.stockData = cleanJsonString(marketData.stockData);
-        //marketData.indicators = cleanJsonString(marketData.indicators);
+        // 對於 CSV 數據，保持換行符以維持格式
+        if (!isCsvStockData) {
+            marketData.stockData = cleanJsonString(marketData.stockData);
+        }
+        // if (!isCsvIndicatorData) {
+        //     marketData.indicators = cleanJsonString(marketData.indicators);
+        // }
 
         console.log(`🧹 Cleaned stock data length: ${marketData.stockData.length}`);
         console.log(`🧹 Cleaned indicators length: ${marketData.indicators.length}`);

@@ -13,6 +13,8 @@ import html2canvas from 'html2canvas'
 import { marked } from 'marked'
 import VueApexCharts from 'vue3-apexcharts'
 import dayjs from 'dayjs'
+import DynamicJsonTable from './components/DynamicJsonTable.vue'
+import NewsDataTable from './components/NewsDataTable.vue'
 
 // 配置 marked 選項
 marked.setOptions({
@@ -44,6 +46,8 @@ interface AnalysisResult {
   rawData?: {
     stockData?: string
     indicators?: string
+    companyNews?: string
+    globalNews?: string
   }
 }
 
@@ -308,6 +312,16 @@ const formatDuration = (ms: number) => {
 
 const formatNumber = (num: number) => {
   return num.toLocaleString('zh-TW')
+}
+
+// 格式化 JSON 顯示
+const formatJson = (jsonString: string) => {
+  try {
+    const parsed = JSON.parse(jsonString)
+    return JSON.stringify(parsed, null, 2)
+  } catch (error) {
+    return jsonString // 如果解析失敗，返回原始字符串
+  }
 }
 
 // 解析 CSV 數據為圖表格式
@@ -942,6 +956,39 @@ const exportToPDF = async () => {
           </div>
         </div>
         <VueMarkdown :source="analysis.newsReport.content" class="prose prose-sm max-w-none" />
+        
+        <!-- Reference 資料 -->
+        <div v-if="analysis.newsReport.rawData" class="mt-4">
+          <!-- 公司新聞 -->
+          <Fieldset legend="公司新聞" :toggleable="true" class="mb-3" v-if="analysis.newsReport.rawData.companyNews">
+            <div class="bg-green-50 p-4 rounded-lg border border-green-200">
+              <div class="mb-2">
+                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                  <i class="pi pi-building mr-1"></i>
+                  公司相關新聞數據
+                </span>
+              </div>
+              <div class="bg-white rounded border overflow-hidden">
+                <NewsDataTable :news-json="analysis.newsReport.rawData.companyNews" />
+              </div>
+            </div>
+          </Fieldset>
+          
+          <!-- 全球新聞 -->
+          <Fieldset legend="全球新聞" :toggleable="true" class="mb-3" v-if="analysis.newsReport.rawData.globalNews">
+            <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+              <div class="mb-2">
+                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                  <i class="pi pi-globe mr-1"></i>
+                  全球市場新聞數據
+                </span>
+              </div>
+              <div class="bg-white rounded border overflow-hidden">
+                <NewsDataTable :news-json="analysis.newsReport.rawData.globalNews" />
+              </div>
+            </div>
+          </Fieldset>
+        </div>
       </Fieldset>
 
       <Fieldset legend="基本面分析" :toggleable="true" class="mb-4" v-if="analysis.fundamentalsReport">

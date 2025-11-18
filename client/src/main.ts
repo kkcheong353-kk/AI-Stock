@@ -5,6 +5,9 @@ import Aura from '@primevue/themes/aura'
 import 'primeicons/primeicons.css'
 import VueApexCharts from 'vue3-apexcharts'
 
+// 引入全局樣式（包含 Tailwind CSS）
+import './assets/global.css'
+
 import App from './App.vue'
 import router from './router'
 

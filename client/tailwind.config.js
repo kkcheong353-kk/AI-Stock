@@ -8,6 +8,7 @@ export default {
     extend: {},
   },
   plugins: [
-    require('@tailwindcss/typography'),
+    // 移除 @tailwindcss/typography，因為它與 Tailwind v4 不兼容
+    // require('@tailwindcss/typography'),
   ],
 }

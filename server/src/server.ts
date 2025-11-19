@@ -423,8 +423,6 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
 
             console.log(`📊 Fetching technical indicators for ${ticker}`);
             // 解析指標列表並並行獲取
-            const indicatorList = "close_50_sma,close_200_sma,close_10_ema,macd,macds,macdh,rsi,boll,boll_ub,boll_lb,atr,vwma".split(",");
-
             // 輔助函數：獲取單個指標
             const fetchIndicator = async (indicator: string, ticker: string, date: string) => {
                 const trimmedIndicator = indicator.trim();
@@ -447,6 +445,8 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             // 分離指標列表：普通指標並行，BBANDS 相關順序
             const normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
             const bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            // 動態生成指標列表，基於 normalIndicators 和 bbandsIndicators 的順序
+            const indicatorList = [...normalIndicators, ...bbandsIndicators];
             // const normalIndicators = ["close_50_sma"];
 
             // 並行執行普通指標

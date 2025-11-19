@@ -407,6 +407,124 @@ const parseStockDataForChart = (csvData: string) => {
   }
 }
 
+// 解析指標數據為圖表格式
+const parseIndicatorsForChart = (indicatorsString: string) => {
+  const indicators: { [key: string]: { x: number, y: number }[] } = {}
+  
+  // 按 --- 分割不同指標
+  const sections = indicatorsString.split('---').map(section => section.trim())
+  
+  sections.forEach(section => {
+    const lines = section.split('\n').filter(line => line.trim())
+    if (lines.length === 0) return
+    
+    const indicatorName = lines[0]?.replace(':', '').toLowerCase()
+    if (!indicatorName) return
+    
+    const data: { x: number, y: number }[] = []
+    
+    // 找到數據開始行
+    let dataStartIndex = -1
+    for (let i = 0; i < lines.length; i++) {
+      if (lines[i]?.includes(':')) {
+        const parts = lines[i]?.split(':')
+        if (parts && parts.length === 2 && parts[1] && !isNaN(parseFloat(parts[1].trim()))) {
+          dataStartIndex = i
+          break
+        }
+      }
+    }
+    
+    if (dataStartIndex !== -1) {
+      for (let i = dataStartIndex; i < lines.length; i++) {
+        const line = lines[i]?.trim()
+        if (line && line.includes(':')) {
+          const [date, value] = line.split(':').map(s => s.trim())
+          if (date && value && !isNaN(parseFloat(value))) {
+            data.push({
+              x: new Date(date).getTime(),
+              y: parseFloat(value)
+            })
+          }
+        }
+      }
+    }
+    
+    if (data.length > 0) {
+      indicators[indicatorName] = data
+    }
+  })
+  
+  return indicators
+}
+
+// 生成圖表 series
+const getChartSeries = () => {
+  const series: any[] = [
+    { 
+      data: parseStockDataForChart(analysis.marketReport?.rawData?.stockData || ''), 
+      name: '價格',
+      type: 'candlestick'
+    }
+  ]
+  
+  // 添加技術指標
+  if (analysis.marketReport?.rawData?.indicators) {
+    const indicators = parseIndicatorsForChart(analysis.marketReport.rawData.indicators)
+    
+    if (indicators.close_50_sma) {
+      series.push({
+        data: indicators.close_50_sma,
+        name: '50日SMA',
+        type: 'line'
+      })
+    }
+    
+    if (indicators.close_200_sma) {
+      series.push({
+        data: indicators.close_200_sma,
+        name: '200日SMA',
+        type: 'line'
+      })
+    }
+    
+    if (indicators.close_10_ema) {
+      series.push({
+        data: indicators.close_10_ema,
+        name: '10日EMA',
+        type: 'line'
+      })
+    }
+    
+    // 添加布林帶指標
+    if (indicators.boll) {
+      series.push({
+        data: indicators.boll,
+        name: '布林帶中線',
+        type: 'line'
+      })
+    }
+    
+    if (indicators.boll_ub) {
+      series.push({
+        data: indicators.boll_ub,
+        name: '布林帶上軌',
+        type: 'line'
+      })
+    }
+    
+    if (indicators.boll_lb) {
+      series.push({
+        data: indicators.boll_lb,
+        name: '布林帶下軌',
+        type: 'line'
+      })
+    }
+  }
+  
+  return series
+}
+
 // 圖表選項
 const getChartOptions = (symbol: string) => ({
   chart: {
@@ -988,8 +1106,8 @@ const exportToPDF = async () => {
         <apexchart
           ref="chartRef"
           type="candlestick"
-          :options="getChartOptions('')"
-          :series="[{ data: parseStockDataForChart(analysis.marketReport.rawData.stockData), name: '價格' }]"
+          :options="getChartOptions(ticker)"
+          :series="getChartSeries()"
           height="400"
           @mounted="() => console.log('📊 [Chart] ApexChart component mounted')"
           @updated="() => console.log('📊 [Chart] ApexChart component updated')"
@@ -1058,7 +1176,7 @@ const exportToPDF = async () => {
         </div>
       </Fieldset>
 
-      <Fieldset legend="基本面分析" :toggleable="true" class="mb-4" v-if="analysis.fundamentalsReport">
+      <Fieldset legend="基本面分析" :toggleable="true" class="mb-4 contents" v-if="analysis.fundamentalsReport">
         <div class="mb-3 p-3 bg-purple-50 rounded-lg border-l-4 border-purple-400">
           <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
             <div><strong>處理時間:</strong> {{ formatDuration(analysis.fundamentalsReport.metadata.duration) }}</div>
@@ -1074,7 +1192,7 @@ const exportToPDF = async () => {
         <!-- Reference 資料 -->
         <div v-if="analysis.fundamentalsReport.rawData" class="mt-4">
           <!-- 基本財務指標 -->
-          <Fieldset legend="基本財務指標" :toggleable="true" class="mb-3" v-if="analysis.fundamentalsReport.rawData.fundamentals">
+          <Fieldset legend="基本財務指標" :toggleable="true" class="mb-3 contents" v-if="analysis.fundamentalsReport.rawData.fundamentals">
             <div class="bg-purple-50 p-4 rounded-lg border border-purple-200">
               <div class="mb-2">
                 <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
@@ -1082,14 +1200,14 @@ const exportToPDF = async () => {
                   基本財務指標數據
                 </span>
               </div>
-              <div class="bg-white rounded border overflow-hidden">
+              <div class="bg-white rounded border overflow-auto">
                 <DynamicJsonTable :json-data="JSON.parse(analysis.fundamentalsReport.rawData.fundamentals)" />
               </div>
             </div>
           </Fieldset>
           
           <!-- 資產負債表 -->
-          <Fieldset legend="資產負債表" :toggleable="true" class="mb-3" v-if="analysis.fundamentalsReport.rawData.balanceSheet">
+          <Fieldset legend="資產負債表" :toggleable="true" class="mb-3 contents" v-if="analysis.fundamentalsReport.rawData.balanceSheet">
             <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
               <div class="mb-2">
                 <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
@@ -1097,14 +1215,14 @@ const exportToPDF = async () => {
                   資產負債表數據
                 </span>
               </div>
-              <div class="bg-white rounded border overflow-hidden">
+              <div class="bg-white rounded border overflow-auto">
                 <DynamicJsonTable :json-data="JSON.parse(analysis.fundamentalsReport.rawData.balanceSheet)" />
               </div>
             </div>
           </Fieldset>
           
           <!-- 現金流量表 -->
-          <Fieldset legend="現金流量表" :toggleable="true" class="mb-3" v-if="analysis.fundamentalsReport.rawData.cashflow">
+          <Fieldset legend="現金流量表" :toggleable="true" class="mb-3 contents" v-if="analysis.fundamentalsReport.rawData.cashflow" style="overflow: visible; width: 100%;">
             <div class="bg-green-50 p-4 rounded-lg border border-green-200">
               <div class="mb-2">
                 <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
@@ -1112,14 +1230,14 @@ const exportToPDF = async () => {
                   現金流量表數據
                 </span>
               </div>
-              <div class="bg-white rounded border overflow-hidden">
+              <div class="bg-white rounded border overflow-auto" style="width: 100%; max-width: none;">
                 <DynamicJsonTable :json-data="JSON.parse(analysis.fundamentalsReport.rawData.cashflow)" />
               </div>
             </div>
           </Fieldset>
           
           <!-- 損益表 -->
-          <Fieldset legend="損益表" :toggleable="true" class="mb-3" v-if="analysis.fundamentalsReport.rawData.incomeStatement">
+          <Fieldset legend="損益表" :toggleable="true" class="mb-3 contents" v-if="analysis.fundamentalsReport.rawData.incomeStatement">
             <div class="bg-orange-50 p-4 rounded-lg border border-orange-200">
               <div class="mb-2">
                 <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
@@ -1127,7 +1245,7 @@ const exportToPDF = async () => {
                   損益表數據
                 </span>
               </div>
-              <div class="bg-white rounded border overflow-hidden">
+              <div class="bg-white rounded border overflow-auto">
                 <DynamicJsonTable :json-data="JSON.parse(analysis.fundamentalsReport.rawData.incomeStatement)" />
               </div>
             </div>

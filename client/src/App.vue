@@ -460,23 +460,37 @@ const parseIndicatorsForChart = (indicatorsString: string) => {
 
 // 生成圖表 series
 const getChartSeries = () => {
-  const series: any[] = [
-    { 
-      data: parseStockDataForChart(analysis.marketReport?.rawData?.stockData || ''), 
-      name: '價格',
-      type: 'candlestick'
-    }
-  ]
+  const series: any[] = []
   
   // 添加技術指標
   if (analysis.marketReport?.rawData?.indicators) {
     const indicators = parseIndicatorsForChart(analysis.marketReport.rawData.indicators)
     
+    if (indicators.close_10_ema) {
+      series.push({
+        data: indicators.close_10_ema,
+        name: '10日EMA',
+        type: 'line',
+        color: '#6b7280',  // 灰色
+        strokeWidth: 1,
+        dashArray: [2, 2],  // 點線
+        lineCap: 'round',
+        opacity: 0.5,
+        showInLegend: true
+      })
+    }
+    
     if (indicators.close_50_sma) {
       series.push({
         data: indicators.close_50_sma,
         name: '50日SMA',
-        type: 'line'
+        type: 'line',
+        color: '#f97316',  // 橙色
+        strokeWidth: 1,
+        dashArray: 0,  // 實線
+        lineCap: 'round',
+        opacity: 0.5,
+        showInLegend: true
       })
     }
     
@@ -484,52 +498,99 @@ const getChartSeries = () => {
       series.push({
         data: indicators.close_200_sma,
         name: '200日SMA',
-        type: 'line'
+        type: 'line',
+        color: '#dc2626',  // 紅色
+        strokeWidth: 1,
+        dashArray: [5, 5],  // 虛線
+        lineCap: 'round',
+        opacity: 0.5,
+        showInLegend: true
       })
     }
     
-    if (indicators.close_10_ema) {
-      series.push({
-        data: indicators.close_10_ema,
-        name: '10日EMA',
-        type: 'line'
-      })
-    }
-    
-    // 添加布林帶指標
+    // 添加布林帶中線
     if (indicators.boll) {
       series.push({
         data: indicators.boll,
         name: '布林帶中線',
-        type: 'line'
+        type: 'line',
+        color: '#2196f3',
+        strokeWidth: 1,
+        dashArray: [10, 5, 2, 5],  // 自定義虛線模式
+        lineCap: 'round',
+        showInLegend: true
       })
     }
     
-    if (indicators.boll_ub) {
+    // 添加布林帶區域（如果有上軌和下軌）
+    if (indicators.boll_ub && indicators.boll_lb) {
+      // 創建布林帶區域數據
+      const bollBandData = indicators.boll_ub.map((point, index) => ({
+        x: point.x,
+        y: [indicators.boll_lb![index]?.y || point.y, point.y]
+      }))
+      
       series.push({
-        data: indicators.boll_ub,
-        name: '布林帶上軌',
-        type: 'line'
-      })
-    }
-    
-    if (indicators.boll_lb) {
-      series.push({
-        data: indicators.boll_lb,
-        name: '布林帶下軌',
-        type: 'line'
+        data: bollBandData,
+        name: '布林帶通道',
+        type: 'rangeArea',
+        fillColor: '#e3f2fd',
+        strokeWidth: 0,
+        opacity: 0.5  // 添加 opacity 屬性
       })
     }
   }
   
+  // 最後添加 candlestick
+  series.push({ 
+    data: parseStockDataForChart(analysis.marketReport?.rawData?.stockData || ''), 
+    name: '價格',
+    type: 'candlestick'
+  })
+  
   return series
 }
 
+// RSI 子圖系列
+const getRsiSeries = () => {
+  if (analysis.marketReport?.rawData?.indicators) {
+    const indicators = parseIndicatorsForChart(analysis.marketReport.rawData.indicators)
+    
+    if (indicators.rsi) {
+      return [{
+        data: indicators.rsi,
+        name: 'RSI',
+        type: 'line',
+        color: '#6366f1'  // 藍紫色
+      }]
+    }
+  }
+  return []
+}
+
+// ATR 子圖系列
+const getAtrSeries = () => {
+  if (analysis.marketReport?.rawData?.indicators) {
+    const indicators = parseIndicatorsForChart(analysis.marketReport.rawData.indicators)
+    
+    if (indicators.atr) {
+      return [{
+        data: indicators.atr,
+        name: 'ATR',
+        type: 'line',
+        color: '#f59e0b'  // 橙色
+      }]
+    }
+  }
+  return []
+}
+
 // 圖表選項
-const getChartOptions = (symbol: string) => ({
+const getChartOptions = (symbol: string, series: any[]) => ({
   chart: {
     type: 'candlestick',
     height: 400,
+    id: 'main-chart',
     toolbar: {
       show: true,
       tools: {
@@ -542,6 +603,22 @@ const getChartOptions = (symbol: string) => ({
         reset: true
       }
     }
+  },
+  colors: series.map(s => s.color || s.fillColor || '#008FFB'), // 從系列屬性動態映射顏色
+  stroke: {
+    width: series.map(s => s.strokeWidth ?? 1), // 從系列屬性動態映射 stroke 寬度
+    curve: 'straight',
+    dashArray: series.map(s => s.dashArray ?? 0),  // 虛線模式
+    lineCap: series.map(s => s.lineCap ?? 'butt')   // 線條端點樣式
+  },
+  legend: {
+    show: true,
+    position: 'top',
+    horizontalAlign: 'left',
+    customLegendItems: series.filter(s => s.showInLegend).map(s => s.name),
+    onItemHover: {
+        highlightDataSeries: true
+    },
   },
   title: {
     text: `${symbol} 股票價格圖表`,
@@ -563,7 +640,12 @@ const getChartOptions = (symbol: string) => ({
       enabled: true
     },
     labels: {
-      formatter: (value: number) => value.toFixed(2)
+      formatter: (value: number) => {
+        if (typeof value === 'number' && !isNaN(value)) {
+          return value.toFixed(2);
+        }
+        return '0.00'; // 默認值
+      }
     }
   },
   tooltip: {
@@ -573,7 +655,12 @@ const getChartOptions = (symbol: string) => ({
       format: 'yyyy-MM-dd HH:mm'
     },
     y: {
-      formatter: (value: number) => `$${value.toFixed(2)}`
+      formatter: (value: number) => {
+        if (typeof value === 'number' && !isNaN(value)) {
+          return `$${value.toFixed(2)}`;
+        }
+        return '$0.00'; // 默認值
+      }
     }
   },
   plotOptions: {
@@ -582,6 +669,162 @@ const getChartOptions = (symbol: string) => ({
         upward: '#10b981', // 漲 - 綠色
         downward: '#ef4444' // 跌 - 紅色
       }
+    }
+  },
+  fill: {
+    opacity: series.map(s => s.opacity ?? 1)  // 從系列的 opacity 屬性映射，未定義則使用 1（不透明）
+  }
+})
+
+// RSI 子圖選項
+const getRsiChartOptions = () => ({
+  chart: {
+    type: 'line',
+    height: 200,
+    id: 'rsi-chart',
+    toolbar: {
+      show: false
+    }
+  },
+  colors: ['#6366f1'],
+  stroke: {
+    width: 2,
+    curve: 'straight'
+  },
+  legend: {
+    show: false
+  },
+  title: {
+    text: 'RSI (相對強弱指標)',
+    align: 'left',
+    style: {
+      fontSize: '14px',
+      fontWeight: 'bold',
+      color: '#6366f1'
+    }
+  },
+  xaxis: {
+    type: 'datetime',
+    labels: {
+      show: false  // 隱藏 x 軸標籤，因為主圖已經顯示
+    }
+  },
+  yaxis: {
+    min: 0,
+    max: 100,
+    tickAmount: 4,
+    labels: {
+      formatter: (value: number) => {
+        if (typeof value === 'number' && !isNaN(value)) {
+          return value.toFixed(0);
+        }
+        return '0';
+      }
+    },
+    title: {
+      text: 'RSI',
+      style: {
+        color: '#6366f1'
+      }
+    }
+  },
+  annotations: {
+    yaxis: [
+      {
+        y: 70,
+        borderColor: '#ef4444',
+        label: {
+          borderColor: '#ef4444',
+          style: {
+            color: '#fff',
+            background: '#ef4444'
+          },
+          text: '超買 (70)'
+        }
+      },
+      {
+        y: 30,
+        borderColor: '#10b981',
+        label: {
+          borderColor: '#10b981',
+          style: {
+            color: '#fff',
+            background: '#10b981'
+          },
+          text: '超賣 (30)'
+        }
+      }
+    ]
+  },
+  tooltip: {
+    enabled: true,
+    theme: 'light',
+    x: {
+      format: 'yyyy-MM-dd'
+    },
+    y: {
+      formatter: (value: number) => `RSI: ${value.toFixed(2)}`
+    }
+  }
+})
+
+// ATR 子圖選項
+const getAtrChartOptions = () => ({
+  chart: {
+    type: 'line',
+    height: 200,
+    id: 'atr-chart',
+    toolbar: {
+      show: false
+    }
+  },
+  colors: ['#f59e0b'],
+  stroke: {
+    width: 2,
+    curve: 'straight'
+  },
+  legend: {
+    show: false
+  },
+  title: {
+    text: 'ATR (平均真實波幅)',
+    align: 'left',
+    style: {
+      fontSize: '14px',
+      fontWeight: 'bold',
+      color: '#f59e0b'
+    }
+  },
+  xaxis: {
+    type: 'datetime',
+    labels: {
+      show: false  // 隱藏 x 軸標籤，因為主圖已經顯示
+    }
+  },
+  yaxis: {
+    labels: {
+      formatter: (value: number) => {
+        if (typeof value === 'number' && !isNaN(value)) {
+          return value.toFixed(2);
+        }
+        return '0.00';
+      }
+    },
+    title: {
+      text: 'ATR',
+      style: {
+        color: '#f59e0b'
+      }
+    }
+  },
+  tooltip: {
+    enabled: true,
+    theme: 'light',
+    x: {
+      format: 'yyyy-MM-dd'
+    },
+    y: {
+      formatter: (value: number) => `ATR: $${value.toFixed(2)}`
     }
   }
 })
@@ -1106,11 +1349,31 @@ const exportToPDF = async () => {
         <apexchart
           ref="chartRef"
           type="candlestick"
-          :options="getChartOptions(ticker)"
+          :options="getChartOptions(ticker, getChartSeries())"
           :series="getChartSeries()"
           height="400"
           @mounted="() => console.log('📊 [Chart] ApexChart component mounted')"
           @updated="() => console.log('📊 [Chart] ApexChart component updated')"
+        />
+      </div>
+
+      <!-- RSI 子圖 -->
+      <div v-if="getRsiSeries().length > 0" class="mb-4 p-4 bg-white rounded-lg border border-gray-200 shadow-sm">
+        <apexchart
+          type="line"
+          :options="getRsiChartOptions()"
+          :series="getRsiSeries()"
+          height="200"
+        />
+      </div>
+
+      <!-- ATR 子圖 -->
+      <div v-if="getAtrSeries().length > 0" class="mb-6 p-4 bg-white rounded-lg border border-gray-200 shadow-sm">
+        <apexchart
+          type="line"
+          :options="getAtrChartOptions()"
+          :series="getAtrSeries()"
+          height="200"
         />
       </div>
       <Fieldset legend="市場分析" :toggleable="true" class="mb-4" v-if="analysis.marketReport">

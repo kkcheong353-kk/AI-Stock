@@ -432,7 +432,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
                         symbol: ticker,
                         indicator: trimmedIndicator,
                         curr_date: date,
-                        look_back_days: 30,
+                        look_back_days: 30*3,
                     });
                     console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
                     return result;

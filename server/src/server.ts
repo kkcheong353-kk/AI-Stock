@@ -310,6 +310,11 @@ function cleanJsonString(jsonString: string): string {
     }
 }
 
+// Helper function to normalize line endings by replacing \r\n with \n
+function normalizeLineEndings(text: string): string {
+    return text.replace(/\r\n/g, '\n');
+}
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -412,6 +417,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
                 start_date: startDateStr,
                 end_date: date,
             });
+            stockData = normalizeLineEndings(stockData);
             console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
             //console.log("stockData", stockData);
 
@@ -441,6 +447,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             // 分離指標列表：普通指標並行，BBANDS 相關順序
             const normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
             const bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            // const normalIndicators = ["close_50_sma"];
 
             // 並行執行普通指標
             const normalPromises = normalIndicators.map(indicator => fetchIndicator(indicator, ticker, date));
@@ -458,12 +465,14 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
 
             // 檢查 indicators 是否為 CSV 格式（基於環境變數）
             const isCsvIndicatorData = process.env.DATA_FORMAT_INDICATOR === "csv";
+            console.info("isCsvIndicatorData", isCsvIndicatorData, process.env.DATA_FORMAT_INDICATOR)
 
             indicators = indicatorResults.map((result, index) => {
                 const processedResult = typeof result === 'string' ? result : JSON.stringify(result);
                 return `${indicatorList[index].trim()}:\n${isCsvIndicatorData ? processedResult : cleanJsonString(processedResult)}`;
             }).join("\n\n---\n\n");
-
+            indicators = normalizeLineEndings(indicators);
+            
             //const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
             console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
             console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);

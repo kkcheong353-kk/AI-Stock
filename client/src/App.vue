@@ -48,6 +48,10 @@ interface AnalysisResult {
     indicators?: string
     companyNews?: string
     globalNews?: string
+    fundamentals?: string
+    balanceSheet?: string
+    cashflow?: string
+    incomeStatement?: string
   }
 }
 
@@ -324,6 +328,24 @@ const formatJson = (jsonString: string) => {
   }
 }
 
+// 修復 Markdown 粗體語法
+const normalizeMarkdown = (content: string) => {
+  return content
+    // 修復粗體語法：確保 **text** 後面有適當分隔
+    .replace(/\*\*([^*]+)\*\*/g, (match, text) => {
+      // 如果後面沒有空格且不是標點，添加空格
+      if (!match.endsWith(' ') && !/[.!?;:，。！？；：]/.test(match.slice(-1))) {
+        return `**${text}** `;
+      }
+      return match;
+    })
+    // 將單個換行符轉換為雙個換行符以創建段落
+    .replace(/(?<!\n)\n(?!\n)/g, '\n\n')
+    // 處理其他可能的格式問題
+    .replace(/<strong>(.*?)<\/strong>/gi, '**$1**')
+    .replace(/<b>(.*?)<\/b>/gi, '**$1**');
+}
+
 // 解析 CSV 數據為圖表格式
 const parseStockDataForChart = (csvData: string) => {
   try {
@@ -464,27 +486,64 @@ const exportToPDF = async () => {
 
   // 輔助函數：將內容分成段落並添加分頁保護
   const createPaginatedContent = (content: string, className: string = '') => {
-    const html = marked.parse(content) as string
-    // 將 HTML 按段落分割
-    const paragraphs = html.split(/(<\/?p>|<\/?h[1-6]>|<\/?ul>|<\/?ol>|<\/?blockquote>|<\/?pre>)/)
+    // 先應用 normalizeMarkdown 處理
+    const normalizedContent = normalizeMarkdown(content)
+    const html = marked.parse(normalizedContent) as string
+
+    // 使用 DOMParser 來正確解析 HTML
+    const parser = new DOMParser()
+    const doc = parser.parseFromString(`<div>${html}</div>`, 'text/html')
+    const container = doc.body.firstChild as HTMLElement
+
     let result = ''
-    let currentBlock = ''
-    
-    for (let i = 0; i < paragraphs.length; i++) {
-      const paragraph = paragraphs[i]
-      if (!paragraph) continue
-      currentBlock += paragraph
-      
-      // 如果遇到段落結束標記，創建一個分頁保護的區塊
-      if (paragraph.match(/<\/p>|<\/h[1-6]>|<\/ul>|<\/ol>|<\/blockquote>|<\/pre>/) || 
-          i === paragraphs.length - 1) {
-        if (currentBlock.trim()) {
-          result += `<div style="page-break-inside: avoid; margin-bottom: 0.5rem; ${className}">${currentBlock}</div>`
-          currentBlock = ''
+
+    // 遞歸函數來處理 DOM 節點
+    const processNode = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return node.textContent || ''
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const element = node as Element
+        const tagName = element.tagName.toLowerCase()
+
+        // 區塊級元素：需要分頁保護
+        const blockElements = ['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'blockquote', 'pre']
+
+        if (blockElements.includes(tagName)) {
+          // 處理整個區塊元素及其子內容
+          let innerHTML = ''
+          element.childNodes.forEach(child => {
+            innerHTML += processNode(child)
+          })
+
+          // 包裝在分頁保護的 div 中
+          const wrappedHTML = `<${tagName}${Array.from(element.attributes).map(attr => ` ${attr.name}="${attr.value}"`).join('')}>${innerHTML}</${tagName}>`
+          result += `<div style="page-break-inside: avoid; margin-bottom: 0.5rem; ${className}">${wrappedHTML}</div>`
+          return ''
+        } else {
+          // 非區塊元素：正常處理
+          let htmlString = `<${tagName}`
+          Array.from(element.attributes).forEach(attr => {
+            htmlString += ` ${attr.name}="${attr.value}"`
+          })
+          htmlString += '>'
+
+          element.childNodes.forEach(child => {
+            htmlString += processNode(child)
+          })
+
+          htmlString += `</${tagName}>`
+          return htmlString
         }
       }
+      return ''
     }
-    
+
+    // 處理所有子節點
+    container.childNodes.forEach(processNode)
+
+    console.log("html", html)
+    console.log("result", result)
+
     return result
   }
 
@@ -660,7 +719,7 @@ const exportToPDF = async () => {
           Token: ${formatNumber(analysis.traderDecision.metadata.tokenUsage.totalTokens)} | 
           平均對數概率: ${analysis.traderDecision.metadata.avgLogprobs}
         </div>
-        <div style="line-height: 1.6; font-weight: bold;">${createPaginatedContent(analysis.traderDecision.content)}</div>
+        <div style="line-height: 1.6;">${createPaginatedContent(analysis.traderDecision.content)}</div>
       </div>
       ` : ''}
 
@@ -809,6 +868,14 @@ const exportToPDF = async () => {
       </template>
     </Card>
 
+    <!-- <div style="border: 1px solid red; padding: 10px; margin: 10px;">
+      <h4>測試粗體渲染：</h4>
+      <VueMarkdown :source="'**測試粗體** 正常文字'" />
+      <VueMarkdown :source="'*   **列表中的粗體：** 測試文字'" />
+      <VueMarkdown :source="'基於對英偉達 (NVDA) 的全面分析，我建議買入該股票。 儘管存在估值過高和短期內波動的風險，但該公司強勁的基本面、在人工智慧領域的主導地位以及積極的市場情緒表明了巨大的上升潛力。\n\n我同意風險分析師的觀點，即英偉達的盈利能力和增長前景非常引人注目。 雖然估值很高，但遠期市盈率表明，分析師預計未來盈利將會增長。 我認為保守分析師和中性分析師過於謹慎。\n\n我建議買入，初始倉位為投資組合的 20%，止損設置在 175 美元，目標價為 230 美元，時間框架為 6-12 個月。\n\nFINAL RISK JUDGEMENT: **買入**\nRISK LEVEL: **中**\n'" />
+      <VueMarkdown :source="normalizeMarkdown('基於對英偉達 (NVDA) 的全面分析，我建議買入該股票。 儘管存在估值過高和短期內波動的風險，但該公司強勁的基本面、在人工智慧領域的主導地位以及積極的市場情緒表明了巨大的上升潛力。\n\n我同意風險分析師的觀點，即英偉達的盈利能力和增長前景非常引人注目。 雖然估值很高，但遠期市盈率表明，分析師預計未來盈利將會增長。 我認為保守分析師和中性分析師過於謹慎。\n\n我建議買入，初始倉位為投資組合的 20%，止損設置在 175 美元，目標價為 230 美元，時間框架為 6-12 個月。\n\nFINAL RISK JUDGEMENT: **買入**\nRISK LEVEL: **中**\n')" />
+    </div> -->
+
     <Card v-if="loading" class="mb-4">
       <template #title>分析進度</template>
       <template #content>
@@ -941,7 +1008,7 @@ const exportToPDF = async () => {
         </div>
 
 
-        <VueMarkdown :source="analysis.marketReport.content" class="prose prose-sm max-w-none" />
+        <VueMarkdown :source="normalizeMarkdown(analysis.marketReport.content)" class="prose prose-sm max-w-none" />
       </Fieldset>
 
       <Fieldset legend="新聞分析" :toggleable="true" class="mb-4" v-if="analysis.newsReport">
@@ -955,7 +1022,7 @@ const exportToPDF = async () => {
             <div><strong>平均對數概率:</strong> {{ analysis.newsReport.metadata.avgLogprobs }}</div>
           </div>
         </div>
-        <VueMarkdown :source="analysis.newsReport.content" class="prose prose-sm max-w-none" />
+        <VueMarkdown :source="normalizeMarkdown(analysis.newsReport.content)" class="prose prose-sm max-w-none" />
         
         <!-- Reference 資料 -->
         <div v-if="analysis.newsReport.rawData" class="mt-4">
@@ -1002,7 +1069,70 @@ const exportToPDF = async () => {
             <div><strong>平均對數概率:</strong> {{ analysis.fundamentalsReport.metadata.avgLogprobs }}</div>
           </div>
         </div>
-        <VueMarkdown :source="analysis.fundamentalsReport.content" class="prose prose-sm max-w-none" />
+        <VueMarkdown :source="normalizeMarkdown(analysis.fundamentalsReport.content)" class="prose prose-sm max-w-none" />
+        
+        <!-- Reference 資料 -->
+        <div v-if="analysis.fundamentalsReport.rawData" class="mt-4">
+          <!-- 基本財務指標 -->
+          <Fieldset legend="基本財務指標" :toggleable="true" class="mb-3" v-if="analysis.fundamentalsReport.rawData.fundamentals">
+            <div class="bg-purple-50 p-4 rounded-lg border border-purple-200">
+              <div class="mb-2">
+                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                  <i class="pi pi-chart-line mr-1"></i>
+                  基本財務指標數據
+                </span>
+              </div>
+              <div class="bg-white rounded border overflow-hidden">
+                <DynamicJsonTable :json-data="JSON.parse(analysis.fundamentalsReport.rawData.fundamentals)" />
+              </div>
+            </div>
+          </Fieldset>
+          
+          <!-- 資產負債表 -->
+          <Fieldset legend="資產負債表" :toggleable="true" class="mb-3" v-if="analysis.fundamentalsReport.rawData.balanceSheet">
+            <div class="bg-blue-50 p-4 rounded-lg border border-blue-200">
+              <div class="mb-2">
+                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                  <i class="pi pi-file mr-1"></i>
+                  資產負債表數據
+                </span>
+              </div>
+              <div class="bg-white rounded border overflow-hidden">
+                <DynamicJsonTable :json-data="JSON.parse(analysis.fundamentalsReport.rawData.balanceSheet)" />
+              </div>
+            </div>
+          </Fieldset>
+          
+          <!-- 現金流量表 -->
+          <Fieldset legend="現金流量表" :toggleable="true" class="mb-3" v-if="analysis.fundamentalsReport.rawData.cashflow">
+            <div class="bg-green-50 p-4 rounded-lg border border-green-200">
+              <div class="mb-2">
+                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
+                  <i class="pi pi-dollar mr-1"></i>
+                  現金流量表數據
+                </span>
+              </div>
+              <div class="bg-white rounded border overflow-hidden">
+                <DynamicJsonTable :json-data="JSON.parse(analysis.fundamentalsReport.rawData.cashflow)" />
+              </div>
+            </div>
+          </Fieldset>
+          
+          <!-- 損益表 -->
+          <Fieldset legend="損益表" :toggleable="true" class="mb-3" v-if="analysis.fundamentalsReport.rawData.incomeStatement">
+            <div class="bg-orange-50 p-4 rounded-lg border border-orange-200">
+              <div class="mb-2">
+                <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-orange-100 text-orange-800">
+                  <i class="pi pi-chart-bar mr-1"></i>
+                  損益表數據
+                </span>
+              </div>
+              <div class="bg-white rounded border overflow-hidden">
+                <DynamicJsonTable :json-data="JSON.parse(analysis.fundamentalsReport.rawData.incomeStatement)" />
+              </div>
+            </div>
+          </Fieldset>
+        </div>
       </Fieldset>
 
       <Fieldset legend="Bull 分析師辯論" :toggleable="true" class="mb-4" v-if="analysis.bullReports.length > 0">
@@ -1020,7 +1150,7 @@ const exportToPDF = async () => {
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
           </div>
-          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+          <VueMarkdown :source="normalizeMarkdown(report.content)" class="prose prose-sm max-w-none" />
         </div>
       </Fieldset>
 
@@ -1039,7 +1169,7 @@ const exportToPDF = async () => {
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
           </div>
-          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+          <VueMarkdown :source="normalizeMarkdown(report.content)" class="prose prose-sm max-w-none" />
         </div>
       </Fieldset>
 
@@ -1054,7 +1184,7 @@ const exportToPDF = async () => {
             <div><strong>平均對數概率:</strong> {{ analysis.investmentPlan.metadata.avgLogprobs }}</div>
           </div>
         </div>
-        <VueMarkdown :source="analysis.investmentPlan.content" class="prose prose-sm max-w-none" />
+        <VueMarkdown :source="normalizeMarkdown(analysis.investmentPlan.content)" class="prose prose-sm max-w-none" />
       </Fieldset>
 
       <Fieldset legend="Trader 決策" :toggleable="true" class="mb-4" v-if="analysis.traderDecision">
@@ -1068,7 +1198,7 @@ const exportToPDF = async () => {
             <div><strong>平均對數概率:</strong> {{ analysis.traderDecision.metadata.avgLogprobs }}</div>
           </div>
         </div>
-        <VueMarkdown :source="analysis.traderDecision.content" class="prose prose-sm max-w-none font-semibold" />
+        <VueMarkdown :source="normalizeMarkdown(analysis.traderDecision.content)" class="prose prose-sm max-w-none" />
       </Fieldset>
 
       <Fieldset legend="Risky 分析師辯論" :toggleable="true" class="mb-4" v-if="analysis.riskyReports.length > 0">
@@ -1086,7 +1216,7 @@ const exportToPDF = async () => {
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
           </div>
-          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+          <VueMarkdown :source="normalizeMarkdown(report.content)" class="prose prose-sm max-w-none" />
         </div>
       </Fieldset>
 
@@ -1105,7 +1235,7 @@ const exportToPDF = async () => {
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
           </div>
-          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+          <VueMarkdown :source="normalizeMarkdown(report.content)" class="prose prose-sm max-w-none" />
         </div>
       </Fieldset>
 
@@ -1124,7 +1254,7 @@ const exportToPDF = async () => {
               <div><strong>平均對數概率:</strong> {{ report.metadata.avgLogprobs }}</div>
             </div>
           </div>
-          <VueMarkdown :source="report.content" class="prose prose-sm max-w-none" />
+          <VueMarkdown :source="normalizeMarkdown(report.content)" class="prose prose-sm max-w-none" />
         </div>
       </Fieldset>
 
@@ -1139,7 +1269,7 @@ const exportToPDF = async () => {
             <div><strong>平均對數概率:</strong> {{ analysis.riskAssessment.metadata.avgLogprobs }}</div>
           </div>
         </div>
-        <VueMarkdown :source="analysis.riskAssessment.content" class="prose prose-sm max-w-none font-semibold" />
+        <VueMarkdown :source="normalizeMarkdown(analysis.riskAssessment.content)" class="prose prose-sm max-w-none" />
       </Fieldset>
 
       <Card v-if="analysis.error" class="border-red-200 bg-red-50">

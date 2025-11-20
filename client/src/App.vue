@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import Card from 'primevue/card'
 import InputText from 'primevue/inputtext'
 import DatePicker from 'primevue/datepicker'
@@ -24,6 +24,7 @@ marked.setOptions({
 
 const ticker = ref(import.meta.env.PROD ? '' : 'NVDA')
 const date = ref<Date | null>(new Date())
+const selectedMarket = ref('US')
 const loading = ref(false)
 const currentRequestId = ref<string | null>(null)
 const chartRef = ref()
@@ -121,6 +122,191 @@ const progress = reactive<ProgressState>({
   riskJudge: 'idle'
 })
 
+// Computed properties for chart optimization
+const chartSeries = computed(() => {
+  const series: any[] = []
+  
+  // 添加技術指標
+  if (analysis.marketReport?.rawData?.indicators) {
+    const indicators = parseIndicatorsForChart(analysis.marketReport.rawData.indicators)
+    
+    if (indicators.close_10_ema) {
+      series.push({
+        data: indicators.close_10_ema,
+        name: '10日EMA',
+        type: 'line',
+        color: '#6b7280',  // 灰色
+        strokeWidth: 1,
+        dashArray: [2, 2],  // 點線
+        lineCap: 'round',
+        opacity: 0.5,
+        showInLegend: true
+      })
+    }
+    
+    if (indicators.close_50_sma) {
+      series.push({
+        data: indicators.close_50_sma,
+        name: '50日SMA',
+        type: 'line',
+        color: '#f97316',  // 橙色
+        strokeWidth: 1,
+        dashArray: 0,  // 實線
+        lineCap: 'round',
+        opacity: 0.5,
+        showInLegend: true
+      })
+    }
+    
+    if (indicators.close_200_sma) {
+      series.push({
+        data: indicators.close_200_sma,
+        name: '200日SMA',
+        type: 'line',
+        color: '#dc2626',  // 紅色
+        strokeWidth: 1,
+        dashArray: [5, 5],  // 虛線
+        lineCap: 'round',
+        opacity: 0.5,
+        showInLegend: true
+      })
+    }
+    
+    // 添加布林帶中線
+    if (indicators.boll) {
+      series.push({
+        data: indicators.boll,
+        name: '布林帶中線',
+        type: 'line',
+        color: '#2196f3',
+        strokeWidth: 1,
+        dashArray: [10, 5, 2, 5],  // 自定義虛線模式
+        lineCap: 'round',
+        showInLegend: true
+      })
+    }
+    
+    // 添加布林帶區域（如果有上軌和下軌）
+    if (indicators.boll_ub && indicators.boll_lb) {
+      // 創建布林帶區域數據
+      const bollBandData = indicators.boll_ub.map((point, index) => ({
+        x: point.x,
+        y: [indicators.boll_lb![index]?.y || point.y, point.y]
+      }))
+      
+      series.push({
+        data: bollBandData,
+        name: '布林帶通道',
+        type: 'rangeArea',
+        fillColor: '#e3f2fd',
+        strokeWidth: 0,
+        opacity: 0.9  // 添加 opacity 屬性
+      })
+    }
+  }
+  
+  // 最後添加 candlestick
+  series.push({ 
+    data: parseStockDataForChart(analysis.marketReport?.rawData?.stockData || ''), 
+    name: '價格',
+    type: 'candlestick'
+  })
+  
+  return series
+})
+
+const chartOptions = computed(() => {
+  return {
+    chart: {
+      type: 'candlestick',
+      height: 400,
+      id: 'main-chart',
+      toolbar: {
+        show: true,
+        tools: {
+          download: true,
+          selection: true,
+          zoom: true,
+          zoomin: true,
+          zoomout: true,
+          pan: true,
+          reset: true
+        }
+      }
+    },
+    colors: chartSeries.value.map(s => s.color || s.fillColor || '#008FFB'), // 從系列屬性動態映射顏色
+    stroke: {
+      width: chartSeries.value.map(s => s.strokeWidth ?? 1), // 從系列屬性動態映射 stroke 寬度
+      curve: 'straight',
+      dashArray: chartSeries.value.map(s => s.dashArray ?? 0),  // 虛線模式
+      lineCap: chartSeries.value.map(s => s.lineCap ?? 'butt')   // 線條端點樣式
+    },
+    legend: {
+      show: true,
+      position: 'top',
+      horizontalAlign: 'left',
+      customLegendItems: chartSeries.value.filter(s => s.showInLegend).map(s => s.name),
+      onItemHover: {
+          highlightDataSeries: true
+      },
+    },
+    title: {
+      text: `${ticker.value} 股票價格圖表`,
+      align: 'left',
+      style: {
+        fontSize: '16px',
+        fontWeight: 'bold',
+        color: '#2563eb'
+      }
+    },
+    xaxis: {
+      type: 'datetime',
+      labels: {
+        format: 'yyyy-MM-dd'
+      }
+    },
+    yaxis: {
+      tooltip: {
+        enabled: true
+      },
+      labels: {
+        formatter: (value: number) => {
+          if (typeof value === 'number' && !isNaN(value)) {
+            return value.toFixed(2);
+          }
+          return '0.00'; // 默認值
+        }
+      }
+    },
+    tooltip: {
+      enabled: true,
+      theme: 'light',
+      x: {
+        format: 'yyyy-MM-dd HH:mm'
+      },
+      y: {
+        formatter: (value: number) => {
+          if (typeof value === 'number' && !isNaN(value)) {
+            return `$${value.toFixed(2)}`;
+          }
+          return '$0.00'; // 默認值
+        }
+      }
+    },
+    plotOptions: {
+      candlestick: {
+        colors: {
+          upward: '#10b981', // 漲 - 綠色
+          downward: '#ef4444' // 跌 - 紅色
+        }
+      }
+    },
+    fill: {
+      opacity: chartSeries.value.map(s => s.opacity ?? 1)  // 從系列的 opacity 屬性映射，未定義則使用 1（不透明）
+    }
+  }
+})
+
 const resetAnalysis = () => {
   analysis.marketReport = null
   analysis.newsReport = null
@@ -151,8 +337,8 @@ const resetAnalysis = () => {
 }
 
 const analyze = () => {
-  if (!ticker.value || !date.value) {
-    alert('請輸入股票代碼和日期')
+  if (!ticker.value || !date.value || !selectedMarket.value) {
+    alert('請輸入股票代碼、日期和選擇市場類型')
     return
   }
   const dateForAnalysis = new Date(date.value)
@@ -163,7 +349,7 @@ const analyze = () => {
   loading.value = true
   currentRequestId.value = Date.now().toString(36) + Math.random().toString(36).slice(2)
 
-  const eventSource = new EventSource(`http://localhost:3000/analyze?ticker=${ticker.value}&date=${dateForAnalysis.toISOString().split('T')[0]}&requestId=${currentRequestId.value}`)
+  const eventSource = new EventSource(`http://localhost:3000/analyze?ticker=${ticker.value}&date=${dateForAnalysis.toISOString().split('T')[0]}&marketType=${selectedMarket.value}&requestId=${currentRequestId.value}`)
 
   eventSource.onmessage = (event) => {
     try {
@@ -349,11 +535,7 @@ const normalizeMarkdown = (content: string) => {
 // 解析 CSV 數據為圖表格式
 const parseStockDataForChart = (csvData: string) => {
   try {
-    console.log('📊 [Chart] Starting to parse stock data for chart')
-    console.log('📊 [Chart] Raw CSV data length:', csvData.length)
-
     const lines = csvData.trim().split('\n')
-    console.log('📊 [Chart] Total lines in CSV:', lines.length)
 
     if (lines.length < 2) {
       console.warn('⚠️ [Chart] Not enough data lines in CSV (need at least header + 1 data line)')
@@ -361,7 +543,6 @@ const parseStockDataForChart = (csvData: string) => {
     }
 
     const headers = lines[0]?.split(',')
-    console.log('📊 [Chart] CSV headers:', headers)
 
     if (!headers || headers.length < 5) {
       console.warn('⚠️ [Chart] Invalid headers or not enough columns (need at least 5: timestamp,open,high,low,close)')
@@ -370,7 +551,6 @@ const parseStockDataForChart = (csvData: string) => {
 
     const data = lines.slice(1).map((line, index) => {
       const values = line.split(',')
-      console.log(`📊 [Chart] Processing line ${index + 1}:`, values)
 
       if (values.length < 5) {
         console.warn(`⚠️ [Chart] Line ${index + 1} has insufficient columns:`, values.length)
@@ -393,12 +573,8 @@ const parseStockDataForChart = (csvData: string) => {
         y: [parseFloat(open), parseFloat(high), parseFloat(low), parseFloat(close)]
       }
 
-      console.log(`📊 [Chart] Parsed data for line ${index + 1}:`, parsedData)
       return parsedData
     }).filter(item => item !== null)
-
-    console.log('📊 [Chart] Successfully parsed data points:', data.length)
-    console.log('📊 [Chart] First few data points:', data.slice(0, 3))
 
     return data
   } catch (error) {
@@ -458,99 +634,6 @@ const parseIndicatorsForChart = (indicatorsString: string) => {
   return indicators
 }
 
-// 生成圖表 series
-const getChartSeries = () => {
-  const series: any[] = []
-  
-  // 添加技術指標
-  if (analysis.marketReport?.rawData?.indicators) {
-    const indicators = parseIndicatorsForChart(analysis.marketReport.rawData.indicators)
-    
-    if (indicators.close_10_ema) {
-      series.push({
-        data: indicators.close_10_ema,
-        name: '10日EMA',
-        type: 'line',
-        color: '#6b7280',  // 灰色
-        strokeWidth: 1,
-        dashArray: [2, 2],  // 點線
-        lineCap: 'round',
-        opacity: 0.5,
-        showInLegend: true
-      })
-    }
-    
-    if (indicators.close_50_sma) {
-      series.push({
-        data: indicators.close_50_sma,
-        name: '50日SMA',
-        type: 'line',
-        color: '#f97316',  // 橙色
-        strokeWidth: 1,
-        dashArray: 0,  // 實線
-        lineCap: 'round',
-        opacity: 0.5,
-        showInLegend: true
-      })
-    }
-    
-    if (indicators.close_200_sma) {
-      series.push({
-        data: indicators.close_200_sma,
-        name: '200日SMA',
-        type: 'line',
-        color: '#dc2626',  // 紅色
-        strokeWidth: 1,
-        dashArray: [5, 5],  // 虛線
-        lineCap: 'round',
-        opacity: 0.5,
-        showInLegend: true
-      })
-    }
-    
-    // 添加布林帶中線
-    if (indicators.boll) {
-      series.push({
-        data: indicators.boll,
-        name: '布林帶中線',
-        type: 'line',
-        color: '#2196f3',
-        strokeWidth: 1,
-        dashArray: [10, 5, 2, 5],  // 自定義虛線模式
-        lineCap: 'round',
-        showInLegend: true
-      })
-    }
-    
-    // 添加布林帶區域（如果有上軌和下軌）
-    if (indicators.boll_ub && indicators.boll_lb) {
-      // 創建布林帶區域數據
-      const bollBandData = indicators.boll_ub.map((point, index) => ({
-        x: point.x,
-        y: [indicators.boll_lb![index]?.y || point.y, point.y]
-      }))
-      
-      series.push({
-        data: bollBandData,
-        name: '布林帶通道',
-        type: 'rangeArea',
-        fillColor: '#e3f2fd',
-        strokeWidth: 0,
-        opacity: 0.5  // 添加 opacity 屬性
-      })
-    }
-  }
-  
-  // 最後添加 candlestick
-  series.push({ 
-    data: parseStockDataForChart(analysis.marketReport?.rawData?.stockData || ''), 
-    name: '價格',
-    type: 'candlestick'
-  })
-  
-  return series
-}
-
 // RSI 子圖系列
 const getRsiSeries = () => {
   if (analysis.marketReport?.rawData?.indicators) {
@@ -584,97 +667,6 @@ const getAtrSeries = () => {
   }
   return []
 }
-
-// 圖表選項
-const getChartOptions = (symbol: string, series: any[]) => ({
-  chart: {
-    type: 'candlestick',
-    height: 400,
-    id: 'main-chart',
-    toolbar: {
-      show: true,
-      tools: {
-        download: true,
-        selection: true,
-        zoom: true,
-        zoomin: true,
-        zoomout: true,
-        pan: true,
-        reset: true
-      }
-    }
-  },
-  colors: series.map(s => s.color || s.fillColor || '#008FFB'), // 從系列屬性動態映射顏色
-  stroke: {
-    width: series.map(s => s.strokeWidth ?? 1), // 從系列屬性動態映射 stroke 寬度
-    curve: 'straight',
-    dashArray: series.map(s => s.dashArray ?? 0),  // 虛線模式
-    lineCap: series.map(s => s.lineCap ?? 'butt')   // 線條端點樣式
-  },
-  legend: {
-    show: true,
-    position: 'top',
-    horizontalAlign: 'left',
-    customLegendItems: series.filter(s => s.showInLegend).map(s => s.name),
-    onItemHover: {
-        highlightDataSeries: true
-    },
-  },
-  title: {
-    text: `${symbol} 股票價格圖表`,
-    align: 'left',
-    style: {
-      fontSize: '16px',
-      fontWeight: 'bold',
-      color: '#2563eb'
-    }
-  },
-  xaxis: {
-    type: 'datetime',
-    labels: {
-      format: 'yyyy-MM-dd'
-    }
-  },
-  yaxis: {
-    tooltip: {
-      enabled: true
-    },
-    labels: {
-      formatter: (value: number) => {
-        if (typeof value === 'number' && !isNaN(value)) {
-          return value.toFixed(2);
-        }
-        return '0.00'; // 默認值
-      }
-    }
-  },
-  tooltip: {
-    enabled: true,
-    theme: 'light',
-    x: {
-      format: 'yyyy-MM-dd HH:mm'
-    },
-    y: {
-      formatter: (value: number) => {
-        if (typeof value === 'number' && !isNaN(value)) {
-          return `$${value.toFixed(2)}`;
-        }
-        return '$0.00'; // 默認值
-      }
-    }
-  },
-  plotOptions: {
-    candlestick: {
-      colors: {
-        upward: '#10b981', // 漲 - 綠色
-        downward: '#ef4444' // 跌 - 紅色
-      }
-    }
-  },
-  fill: {
-    opacity: series.map(s => s.opacity ?? 1)  // 從系列的 opacity 屬性映射，未定義則使用 1（不透明）
-  }
-})
 
 // RSI 子圖選項
 const getRsiChartOptions = () => ({
@@ -1181,13 +1173,13 @@ const exportToPDF = async () => {
       </template>
 
       <template #content>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
           <div class="flex flex-col">
             <label for="ticker" class="mb-2 font-medium">股票代碼</label>
             <InputText
               id="ticker"
               v-model="ticker"
-              placeholder="例如: NVDA"
+              placeholder="例如: NVDA, 00001, BTC"
               class="w-full"
             />
           </div>
@@ -1202,6 +1194,22 @@ const exportToPDF = async () => {
               class="w-full"
               :showIcon="true"
             />
+          </div>
+
+          <div class="flex flex-col">
+            <label for="market" class="mb-2 font-medium">市場類型</label>
+            <select
+              id="market"
+              v-model="selectedMarket"
+              class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="">請選擇市場</option>
+              <option value="US">美股 (NYSE/NASDAQ)</option>
+              <option value="HK">港股 (HKEX)</option>
+              <option value="CN">A股 (SSE/SZSE)</option>
+              <option value="COMMODITY">大宗商品 (COMEX/ICE)</option>
+              <option value="CRYPTO">加密貨幣 (Crypto Exchanges)</option>
+            </select>
           </div>
         </div>
 
@@ -1345,12 +1353,12 @@ const exportToPDF = async () => {
         </Button>
       </div>
       <!-- 股票價格圖表 -->
-      <div v-if="analysis?.marketReport?.rawData?.stockData" class="mb-6 p-4 bg-white rounded-lg border border-gray-200 shadow-sm">
+      <div v-if="analysis?.marketReport?.rawData?.stockData && chartSeries.length > 0" class="mb-6 p-4 bg-white rounded-lg border border-gray-200 shadow-sm">
         <apexchart
           ref="chartRef"
           type="candlestick"
-          :options="getChartOptions(ticker, getChartSeries())"
-          :series="getChartSeries()"
+          :options="chartOptions"
+          :series="chartSeries"
           height="400"
           @mounted="() => console.log('📊 [Chart] ApexChart component mounted')"
           @updated="() => console.log('📊 [Chart] ApexChart component updated')"

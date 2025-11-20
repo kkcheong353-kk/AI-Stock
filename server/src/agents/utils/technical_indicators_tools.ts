@@ -3,13 +3,13 @@ import { routeToVendor } from "../../dataflows/interface";
 
 export const getIndicatorsTool = tool(
     async (args: unknown) => {
-        const { symbol, indicator, curr_date, look_back_days } = args as { symbol: string; indicator: string; curr_date: string; look_back_days?: number };
+        const { symbol, indicator, curr_date, look_back_days, marketConfig } = args as { symbol: string; indicator: string; curr_date: string; look_back_days?: number; marketConfig: any };
         const lookBack = look_back_days || 30;
-        console.log(`📊 Tool called: getIndicators for ${symbol}, indicator: ${indicator}, date: ${curr_date}, look_back: ${lookBack}`);
+        console.log(`📊 Tool called: getIndicators for ${symbol}, indicator: ${indicator}, date: ${curr_date}, look_back: ${lookBack} (market: ${marketConfig?.type})`);
 
         try {
             // Route to appropriate vendor implementation
-            const result = await routeToVendor("get_indicators", symbol, indicator, curr_date, lookBack);
+            const result = await routeToVendor("get_indicators", symbol, indicator, curr_date, lookBack, marketConfig);
             return result;
         } catch (error) {
             console.error(`❌ getIndicators tool failed:`, error);
@@ -40,8 +40,12 @@ export const getIndicatorsTool = tool(
                     description: "how many days to look back",
                     default: 30,
                 },
+                marketConfig: {
+                    type: "object",
+                    description: "Market configuration object containing market type and settings",
+                },
             },
-            required: ["symbol", "indicator", "curr_date"],
+            required: ["symbol", "indicator", "curr_date", "marketConfig"],
         },
     }
 );

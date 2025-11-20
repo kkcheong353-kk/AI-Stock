@@ -103,6 +103,62 @@ interface LangChainResponse {
     tool_calls?: any[];
 }
 
+// Market type definitions
+enum MarketType {
+    US = 'US',
+    HK = 'HK',
+    CN = 'CN',
+    COMMODITY = 'COMMODITY',
+    CRYPTO = 'CRYPTO'
+}
+
+interface MarketConfig {
+    type: MarketType;
+    suffix: string;
+    exchange: string;
+    currency: string;
+    category: 'stock' | 'commodity' | 'crypto';
+}
+
+// Market configurations
+const MARKET_CONFIGS: Record<MarketType, MarketConfig> = {
+    [MarketType.US]: {
+        type: MarketType.US,
+        suffix: '',
+        exchange: 'NYSE/NASDAQ',
+        currency: 'USD',
+        category: 'stock'
+    },
+    [MarketType.HK]: {
+        type: MarketType.HK,
+        suffix: '.HK',
+        exchange: 'HKEX',
+        currency: 'HKD',
+        category: 'stock'
+    },
+    [MarketType.CN]: {
+        type: MarketType.CN,
+        suffix: '.SZ/.SH',
+        exchange: 'SSE/SZSE',
+        currency: 'CNY',
+        category: 'stock'
+    },
+    [MarketType.COMMODITY]: {
+        type: MarketType.COMMODITY,
+        suffix: '',
+        exchange: 'COMEX/ICE',
+        currency: 'USD',
+        category: 'commodity'
+    },
+    [MarketType.CRYPTO]: {
+        type: MarketType.CRYPTO,
+        suffix: '',
+        exchange: 'Crypto Exchanges',
+        currency: 'USD',
+        category: 'crypto'
+    }
+};
+
 // Load environment variables
 dotenv.config();
 
@@ -338,7 +394,7 @@ console.log("🔧 LLM will be initialized per request");
 console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}, Risky=${VIRTUAL_MODE_RISKY}, Safe=${VIRTUAL_MODE_SAFE}, Neutral=${VIRTUAL_MODE_NEUTRAL}, RiskJudge=${VIRTUAL_MODE_RISK_JUDGE}`);
 
 // Analysis functions
-const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = getCachedAnalysis(ticker, date, "market");
     if (cachedResult) {
@@ -373,7 +429,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
         };
     }
 
-    console.log(`📈 Starting market analysis for ${ticker} on ${date}`);
+    console.log(`📈 Starting market analysis for ${ticker} (${marketConfig.type}) on ${date}`);
     const startTime = Date.now();
 
     try {
@@ -416,6 +472,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
                 symbol: ticker,
                 start_date: startDateStr,
                 end_date: date,
+                marketConfig: marketConfig
             });
             stockData = normalizeLineEndings(stockData);
             console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
@@ -443,8 +500,27 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             };
 
             // 分離指標列表：普通指標並行，BBANDS 相關順序
-            const normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
-            const bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            // 根據市場類別調整指標列表
+            let normalIndicators: string[];
+            let bbandsIndicators: string[];
+
+            if (marketConfig.category === 'stock') {
+                // 股票市場指標
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            } else if (marketConfig.category === 'commodity') {
+                // 商品市場指標 - 可能更關注波動性和趨勢
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr"];
+                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            } else if (marketConfig.category === 'crypto') {
+                // 加密貨幣市場指標 - 可能更關注波動性和成交量
+                normalIndicators = ["close_50_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            } else {
+                // 默認使用股票指標
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            }
             // 動態生成指標列表，基於 normalIndicators 和 bbandsIndicators 的順序
             const indicatorList = [...normalIndicators, ...bbandsIndicators];
             // const normalIndicators = ["close_50_sma"];
@@ -519,9 +595,9 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
 
         const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。
 
-專注於技術指標和市場趨勢分析，提供詳細的市場洞察。以下是 ${ticker} 的股票數據和技術指標數據：
+專注於技術指標和市場趨勢分析，提供詳細的市場洞察。以下是 ${ticker} 的${marketConfig.category === 'stock' ? '股票' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}數據和技術指標數據：
 
-股票數據：
+${marketConfig.category === 'stock' ? '股票' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}數據：
 {stockData}
 
 技術指標數據：
@@ -607,7 +683,7 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = getCachedAnalysis(ticker, date, "news");
     if (cachedResult) {
@@ -685,6 +761,7 @@ const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
                 query: ticker,
                 start_date: startDateStr,
                 end_date: date,
+                marketConfig: marketConfig
             });
             console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
             //logger.info(companyNews)
@@ -789,7 +866,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string): Promise<AnalysisResult> => {
+const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = getCachedAnalysis(ticker, date, "fundamentals");
     if (cachedResult) {
@@ -866,6 +943,7 @@ const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, 
             console.log(`📊 Fetching fundamentals for ${ticker}`);
             fundamentals = await getFundamentalsTool.invoke({
                 ticker: ticker,
+                marketConfig: marketConfig
             });
             console.log(`📊 Fundamentals result (first 50 chars): ${String(fundamentals).slice(0, 50)}...`);
 
@@ -920,18 +998,18 @@ const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, 
             saveDataToFile(fundamentalsFilePath, fundamentalsData, fundamentalsFolderPath);
         }
 
-        const systemMessage = `您是一位研究員，負責分析一家公司的基本面信息。請寫一份關於公司基本面信息的綜合報告，例如財務文件、公司概況、基本公司財務和公司財務歷史，以獲得公司基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 在 ${date} 的基本面數據：
+        const systemMessage = `您是一位研究員，負責分析${marketConfig.category === 'stock' ? '一家公司的基本面信息' : marketConfig.category === 'commodity' ? '一種商品的基本面信息' : '一種加密貨幣的基本面信息'}。請寫一份關於${marketConfig.category === 'stock' ? '公司' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}基本面信息的綜合報告，例如財務文件、${marketConfig.category === 'stock' ? '公司概況' : marketConfig.category === 'commodity' ? '供應需求動態' : '區塊鏈技術和採用情況'}、基本${marketConfig.category === 'stock' ? '公司' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}財務和${marketConfig.category === 'stock' ? '公司' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}財務歷史，以獲得${marketConfig.category === 'stock' ? '公司' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 在 ${date} 的基本面數據：
 
 基本面數據：
 {fundamentals}
 
-資產負債表：
+${marketConfig.category === 'stock' ? '資產負債表：' : marketConfig.category === 'commodity' ? '供應數據：' : '網路統計：'}
 {balanceSheet}
 
-現金流量表：
+${marketConfig.category === 'stock' ? '現金流量表：' : marketConfig.category === 'commodity' ? '需求數據：' : '交易數據：'}
 {cashflow}
 
-損益表：
+${marketConfig.category === 'stock' ? '損益表：' : marketConfig.category === 'commodity' ? '價格歷史：' : '市值數據：'}
 {incomeStatement}
 
 您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵財務指標、風險評估和交易建議。
@@ -1901,13 +1979,27 @@ RISK LEVEL: **低/中/高**
 };
 
 app.get("/analyze", async (req: Request, res: Response) => {
-    const { ticker, date, requestId } = req.query as { ticker?: string; date?: string; requestId?: string };
-    console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date}`);
+    const { ticker, date, marketType, requestId } = req.query as { 
+        ticker?: string; 
+        date?: string; 
+        marketType?: string; 
+        requestId?: string 
+    };
+    console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date} (market: ${marketType})`);
 
-    if (!ticker || !date) {
-        console.warn(`⚠️ [${requestId}] Missing required parameters: ticker=${ticker}, date=${date}`);
-        return res.status(400).json({ error: "Ticker and date are required" });
+    if (!ticker || !date || !marketType) {
+        console.warn(`⚠️ [${requestId}] Missing required parameters: ticker=${ticker}, date=${date}, marketType=${marketType}`);
+        return res.status(400).json({ error: "Ticker, date, and marketType are required" });
     }
+
+    // 驗證市場類型
+    if (!Object.values(MarketType).includes(marketType as MarketType)) {
+        console.warn(`⚠️ [${requestId}] Invalid market type: ${marketType}`);
+        return res.status(400).json({ error: "Invalid market type" });
+    }
+
+    // 獲取市場配置
+    const marketConfig = MARKET_CONFIGS[marketType as MarketType];
 
     // Set headers for Server-Sent Events
     res.writeHead(200, {
@@ -1941,15 +2033,15 @@ app.get("/analyze", async (req: Request, res: Response) => {
         // Start analyses sequentially to avoid data corruption
         // Use quick thinking LLM for data collection and basic analysis
         sendProgress("market_start", { ticker, date });
-        const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date);
+        const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date, marketConfig);
         sendProgress("market_complete", { report: marketReport });
 
         sendProgress("news_start", { ticker, date });
-        const newsReport = await analyzeNews(quickThinkingLLM, ticker, date);
+        const newsReport = await analyzeNews(quickThinkingLLM, ticker, date, marketConfig);
         sendProgress("news_complete", { report: newsReport });
 
         sendProgress("fundamentals_start", { ticker });
-        const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date);
+        const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date, marketConfig);
         sendProgress("fundamentals_complete", { report: fundamentalsReport });
 
         // Debate rounds (Bull vs Bear analysis)

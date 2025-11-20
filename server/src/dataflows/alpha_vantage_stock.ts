@@ -9,6 +9,7 @@ import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_STOCK } from "./alpha
  * @param symbol - The stock symbol (e.g., "NVDA")
  * @param startDate - The start date in YYYY-MM-DD format
  * @param endDate - The end date in YYYY-MM-DD format
+ * @param marketConfig - Market configuration object
  * @returns Promise resolving to an object with stock data
  *
  * Sample JSON response from Alpha Vantage API for TIME_SERIES_DAILY:
@@ -43,7 +44,9 @@ import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_STOCK } from "./alpha
  * 2025-11-14,150.00,155.00,148.00,152.00,1000000
  * 2025-11-13,149.00,153.00,147.00,151.00,950000
  */
-export async function getStock(symbol: string, startDate: string, endDate: string): Promise<any> {
+export async function getStock(symbol: string, startDate: string, endDate: string, marketConfig?: any): Promise<any> {
+    console.log(`📊 Fetching stock data for ${symbol}`);
+
     // Parse dates to determine the range
     const today = new Date();
 

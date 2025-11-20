@@ -6,12 +6,12 @@ import "../../dataflows/yfinance";
 
 export const getStockDataTool = tool(
     async (args: unknown) => {
-        const { symbol, start_date, end_date } = args as { symbol: string; start_date: string; end_date: string };
-        console.log(`📊 Tool called: getStockData for ${symbol} from ${start_date} to ${end_date}`);
+        const { symbol, start_date, end_date, marketConfig } = args as { symbol: string; start_date: string; end_date: string; marketConfig: any };
+        console.log(`📊 Tool called: getStockData for ${symbol} from ${start_date} to ${end_date} (market: ${marketConfig?.type})`);
 
         try {
             // Use the routing system similar to Python's route_to_vendor
-            const result = await routeToVendor("get_stock_data", symbol, start_date, end_date);
+            const result = await routeToVendor("get_stock_data", symbol, start_date, end_date, marketConfig);
             return result;
         } catch (error) {
             console.error(`❌ Failed to get stock data for ${symbol}:`, error);
@@ -38,8 +38,12 @@ export const getStockDataTool = tool(
                     type: "string",
                     description: "End date in yyyy-mm-dd format",
                 },
+                marketConfig: {
+                    type: "object",
+                    description: "Market configuration object containing market type and settings",
+                },
             },
-            required: ["symbol", "start_date", "end_date"],
+            required: ["symbol", "start_date", "end_date", "marketConfig"],
         },
     }
 );

@@ -3,7 +3,9 @@ import { makeApiRequest, AlphaVantageRateLimitError } from './alpha_vantage_comm
 /**
  * Retrieve comprehensive fundamental data for a given ticker symbol using Alpha Vantage.
  */
-export async function getFundamentals(ticker: string, currDate?: string): Promise<string> {
+export async function getFundamentals(ticker: string, marketConfig?: any): Promise<string> {
+    console.log(`📊 Fetching fundamentals for ${ticker}`);
+
     const params: Record<string, string> = {
         symbol: ticker,
     };

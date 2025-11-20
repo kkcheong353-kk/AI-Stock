@@ -6,12 +6,12 @@ import "../../dataflows/yfinance";
 
 export const getFundamentalsTool = tool(
     async (args: unknown) => {
-        const { ticker } = args as { ticker: string };
-        console.log(`📊 Tool called: getFundamentals for ${ticker}`);
+        const { ticker, marketConfig } = args as { ticker: string; marketConfig: any };
+        console.log(`📊 Tool called: getFundamentals for ${ticker} (market: ${marketConfig?.type})`);
 
         try {
             // Use the routing system similar to Python's route_to_vendor
-            const result = await routeToVendor("get_fundamentals", ticker);
+            const result = await routeToVendor("get_fundamentals", ticker, marketConfig);
             return result;
         } catch (error) {
             console.error(`❌ Failed to get fundamentals for ${ticker}:`, error);
@@ -30,8 +30,12 @@ export const getFundamentalsTool = tool(
                     type: "string",
                     description: "ticker symbol of the company",
                 },
+                marketConfig: {
+                    type: "object",
+                    description: "Market configuration object containing market type and settings",
+                },
             },
-            required: ["ticker"],
+            required: ["ticker", "marketConfig"],
         },
     }
 );

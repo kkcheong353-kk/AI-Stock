@@ -80,11 +80,14 @@ export function getIndicator(
     indicator: string,
     currDate: string,
     lookBackDays: number,
+    marketConfig?: any,
     interval: string = "daily",
     timePeriod: number = 14,
     seriesType: string = "close"
 ): Promise<any> {
     return new Promise(async (resolve, reject) => {
+        console.log(`📊 Fetching indicator ${indicator} for ${symbol}`);
+
         const supportedIndicators: Record<string, [string, string | null]> = {
             close_50_sma: ["50 SMA", "close"],
             close_200_sma: ["200 SMA", "close"],
@@ -143,7 +146,7 @@ export function getIndicator(
             // Get indicator data for the period
             if (indicator === "close_50_sma") {
                 data = await makeApiRequest("SMA", {
-                    symbol,
+                    symbol: symbol,
                     interval,
                     time_period: "50",
                     series_type: actualSeriesType,
@@ -151,7 +154,7 @@ export function getIndicator(
                 });
             } else if (indicator === "close_200_sma") {
                 data = await makeApiRequest("SMA", {
-                    symbol,
+                    symbol: symbol,
                     interval,
                     time_period: "200",
                     series_type: actualSeriesType,
@@ -159,7 +162,7 @@ export function getIndicator(
                 });
             } else if (indicator === "close_10_ema") {
                 data = await makeApiRequest("EMA", {
-                    symbol,
+                    symbol: symbol,
                     interval,
                     time_period: "10",
                     series_type: actualSeriesType,
@@ -168,14 +171,14 @@ export function getIndicator(
             } else if (["macd", "macds", "macdh"].includes(indicator)) {
                 // 所有 MACD 相關指標都使用同一個 API 調用
                 data = await makeApiRequest("MACD", {
-                    symbol,
+                    symbol: symbol,
                     interval,
                     series_type: actualSeriesType,
                     datatype: DATA_FORMAT_INDICATOR,
                 });
             } else if (indicator === "rsi") {
                 data = await makeApiRequest("RSI", {
-                    symbol,
+                    symbol: symbol,
                     interval,
                     time_period: timePeriod.toString(),
                     series_type: actualSeriesType,
@@ -183,7 +186,7 @@ export function getIndicator(
                 });
             } else if (["boll", "boll_ub", "boll_lb"].includes(indicator)) {
                 data = await makeApiRequest("BBANDS", {
-                    symbol,
+                    symbol: symbol,
                     interval,
                     time_period: "20",
                     series_type: actualSeriesType,
@@ -191,7 +194,7 @@ export function getIndicator(
                 });
             } else if (indicator === "atr") {
                 data = await makeApiRequest("ATR", {
-                    symbol,
+                    symbol: symbol,
                     interval,
                     time_period: timePeriod.toString(),
                     datatype: DATA_FORMAT_INDICATOR,
@@ -206,7 +209,7 @@ export function getIndicator(
                 } else {
                     resolve({
                         indicator: "VWMA",
-                        symbol,
+                        symbol: symbol,
                         data: [],
                         description
                     });

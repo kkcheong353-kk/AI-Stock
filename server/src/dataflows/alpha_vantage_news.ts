@@ -4,7 +4,9 @@ import { makeApiRequest, AlphaVantageRateLimitError, formatDatetimeForApi } from
  * Returns live and historical market news & sentiment data from premier news outlets worldwide.
  * Covers stocks, cryptocurrencies, forex, and topics like fiscal policy, mergers & acquisitions, IPOs.
  */
-export async function getNews(ticker: string, startDate: string, endDate: string): Promise<string> {
+export async function getNews(ticker: string, startDate: string, endDate: string, marketConfig?: any): Promise<string> {
+    console.log(`📰 Fetching news for ${ticker}`);
+
     const params: Record<string, string> = {
         tickers: ticker,
         time_from: formatDatetimeForApi(startDate),

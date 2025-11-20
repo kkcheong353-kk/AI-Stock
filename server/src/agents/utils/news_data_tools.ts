@@ -6,12 +6,12 @@ import "../../dataflows/yfinance";
 
 export const getNewsTool = tool(
     async (args: unknown) => {
-        const { query, start_date, end_date } = args as { query: string; start_date: string; end_date: string };
-        console.log(`📰 Tool called: getNews for query "${query}" from ${start_date} to ${end_date}`);
+        const { query, start_date, end_date, marketConfig } = args as { query: string; start_date: string; end_date: string; marketConfig: any };
+        console.log(`📰 Tool called: getNews for query "${query}" from ${start_date} to ${end_date} (market: ${marketConfig?.type})`);
 
         try {
             // Use the routing system similar to Python's route_to_vendor
-            const result = await routeToVendor("get_news", query, start_date, end_date);
+            const result = await routeToVendor("get_news", query, start_date, end_date, marketConfig);
             return result;
         } catch (error) {
             console.error(`❌ Failed to get news for query "${query}":`, error);
@@ -38,8 +38,12 @@ export const getNewsTool = tool(
                     type: "string",
                     description: "End date in yyyy-mm-dd format",
                 },
+                marketConfig: {
+                    type: "object",
+                    description: "Market configuration object containing market type and settings",
+                },
             },
-            required: ["query", "start_date", "end_date"],
+            required: ["query", "start_date", "end_date", "marketConfig"],
         },
     }
 );

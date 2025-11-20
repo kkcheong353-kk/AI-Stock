@@ -2054,6 +2054,10 @@ app.get("/analyze", async (req: Request, res: Response) => {
             roundCount: 0,
         };
 
+        // Arrays to store all reports for token calculation
+        const bullReports: any[] = [];
+        const bearReports: any[] = [];
+
         console.log(`🎭 [${requestId}] Starting debate with ${MAX_DEBATE_ROUNDS} rounds`);
 
         for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
@@ -2062,6 +2066,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
             // Bull analysis - use quick thinking for debate
             sendProgress("bull_start", { ticker, date, round });
             const bullReport = await analyzeBull(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
+            bullReports.push(bullReport);
             sendProgress("bull_complete", { report: bullReport, round });
 
             // Update debate state with bull's response
@@ -2072,6 +2077,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
             // Bear analysis (responds to bull) - use quick thinking for debate
             sendProgress("bear_start", { ticker, date, round });
             const bearReport = await analyzeBear(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
+            bearReports.push(bearReport);
             sendProgress("bear_complete", { report: bearReport, round });
 
             // Update debate state with bear's response
@@ -2103,6 +2109,11 @@ app.get("/analyze", async (req: Request, res: Response) => {
             roundCount: 0,
         };
 
+        // Arrays to store all risk analysis reports for token calculation
+        const riskyReports: any[] = [];
+        const safeReports: any[] = [];
+        const neutralReports: any[] = [];
+
         console.log(`⚠️ [${requestId}] Starting risk analysis debate with ${MAX_RISK_DEBATE_ROUNDS} rounds`);
 
         for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
@@ -2111,6 +2122,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
             // Risky analysis - use quick thinking for risk assessment
             sendProgress("risky_analyst_start", { ticker, date, round });
             const riskyReport = await analyzeRisky(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
+            riskyReports.push(riskyReport);
             sendProgress("risky_analyst_complete", { report: riskyReport, round });
 
             // Update risk debate state with risky's response
@@ -2123,6 +2135,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
             // Safe analysis (responds to risky) - use quick thinking for risk assessment
             sendProgress("safe_analyst_start", { ticker, date, round });
             const safeReport = await analyzeSafe(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
+            safeReports.push(safeReport);
             sendProgress("safe_analyst_complete", { report: safeReport, round });
 
             // Update risk debate state with safe's response
@@ -2134,6 +2147,7 @@ app.get("/analyze", async (req: Request, res: Response) => {
             // Neutral analysis (responds to safe) - use quick thinking for risk assessment
             sendProgress("neutral_analyst_start", { ticker, date, round });
             const neutralReport = await analyzeNeutral(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
+            neutralReports.push(neutralReport);
             sendProgress("neutral_analyst_complete", { report: neutralReport, round });
 
             // Update risk debate state with neutral's response
@@ -2168,19 +2182,40 @@ app.get("/analyze", async (req: Request, res: Response) => {
                         fundamentalsReport.metadata.tokenUsage.inputTokens +
                         investmentPlan.metadata.tokenUsage.inputTokens +
                         traderDecision.metadata.tokenUsage.inputTokens +
-                        riskAssessment.metadata.tokenUsage.inputTokens,
+                        riskAssessment.metadata.tokenUsage.inputTokens +
+                        // 添加 Bull 和 Bear 報告的 token
+                        bullReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0) +
+                        bearReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0) +
+                        // 添加風險分析師報告的 token
+                        riskyReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0) +
+                        safeReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0) +
+                        neutralReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0),
             outputTokens: marketReport.metadata.tokenUsage.outputTokens +
                          newsReport.metadata.tokenUsage.outputTokens +
                          fundamentalsReport.metadata.tokenUsage.outputTokens +
                          investmentPlan.metadata.tokenUsage.outputTokens +
                          traderDecision.metadata.tokenUsage.outputTokens +
-                         riskAssessment.metadata.tokenUsage.outputTokens,
+                         riskAssessment.metadata.tokenUsage.outputTokens +
+                         // 添加 Bull 和 Bear 報告的 token
+                         bullReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0) +
+                         bearReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0) +
+                         // 添加風險分析師報告的 token
+                         riskyReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0) +
+                         safeReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0) +
+                         neutralReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0),
             totalTokens: marketReport.metadata.tokenUsage.totalTokens +
                         newsReport.metadata.tokenUsage.totalTokens +
                         fundamentalsReport.metadata.tokenUsage.totalTokens +
                         investmentPlan.metadata.tokenUsage.totalTokens +
                         traderDecision.metadata.tokenUsage.totalTokens +
-                        riskAssessment.metadata.tokenUsage.totalTokens,
+                        riskAssessment.metadata.tokenUsage.totalTokens +
+                        // 添加 Bull 和 Bear 報告的 token
+                        bullReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0) +
+                        bearReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0) +
+                        // 添加風險分析師報告的 token
+                        riskyReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0) +
+                        safeReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0) +
+                        neutralReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0),
         };
 
         console.log(`📊 [${requestId}] Token usage summary:`);

@@ -606,7 +606,15 @@ console.log(
 );
 
 // Analysis functions
-const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId: string, tokenTracker: TokenTracker, analysisType: string = "market"): Promise<AnalysisResult> => {
+const analyzeMarket = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    marketConfig: MarketConfig,
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "market"
+): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
@@ -914,7 +922,15 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId: string, tokenTracker: TokenTracker, analysisType: string = "news"): Promise<AnalysisResult> => {
+const analyzeNews = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    marketConfig: MarketConfig,
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "news"
+): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
@@ -1112,7 +1128,15 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId: string, tokenTracker: TokenTracker, analysisType: string = "fundamentals"): Promise<AnalysisResult> => {
+const analyzeFundamentals = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    marketConfig: MarketConfig,
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "fundamentals"
+): Promise<AnalysisResult> => {
     // 檢查快取
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
@@ -2515,6 +2539,267 @@ class TokenTracker {
     }
 }
 
+// Context for the analysis workflow
+// Context for the analysis workflow
+interface AnalysisContext {
+    ticker: string;
+    date: string;
+    marketConfig: MarketConfig;
+    requestId: string;
+    tokenTracker: TokenTracker;
+    llm: {
+        quick: ChatGoogleGenerativeAI;
+        deep: ChatGoogleGenerativeAI;
+    };
+    reports: {
+        market?: AnalysisResult;
+        news?: AnalysisResult;
+        fundamentals?: AnalysisResult;
+        trader?: AnalysisResult;
+        riskJudge?: AnalysisResult;
+        investmentPlan?: AnalysisResult;
+    };
+    debateState: DebateState;
+    riskDebateState: RiskDebateState;
+}
+
+type StepHandler = (context: AnalysisContext, stepParams?: any) => Promise<void>;
+
+// Helper to generate workflow steps
+function generateWorkflow(marketType: string) {
+    const steps = [];
+
+    // Step 1: Market Analysis
+    steps.push({
+        id: "market",
+        label: "Market Analysis",
+        description: "Analyzing market data and trends",
+        analysisType: "market",
+    });
+
+    // Step 2: News Analysis
+    steps.push({
+        id: "news",
+        label: "News Analysis",
+        description: "Analyzing latest news and sentiment",
+        analysisType: "news",
+    });
+
+    // Step 3: Fundamentals Analysis
+    steps.push({
+        id: "fundamentals",
+        label: "Fundamentals",
+        description: "Analyzing financial statements",
+        analysisType: "fundamentals",
+    });
+
+    // Step 4: Bull/Bear Debate (multiple rounds)
+    for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
+        steps.push({
+            id: `bull_round_${round}`,
+            label: `Bull Analysis Round ${round}`,
+            description: `Generating bullish arguments (Round ${round})`,
+            analysisType: "bull",
+            params: { round },
+        });
+        steps.push({
+            id: `bear_round_${round}`,
+            label: `Bear Analysis Round ${round}`,
+            description: `Generating bearish arguments (Round ${round})`,
+            analysisType: "bear",
+            params: { round },
+        });
+    }
+
+    // Step 5: Research Manager
+    steps.push({
+        id: "research_manager",
+        label: "Research Manager",
+        description: "Synthesizing research",
+        analysisType: "research_manager",
+    });
+
+    // Step 6: Trader Decision
+    steps.push({
+        id: "trader",
+        label: "Trader Decision",
+        description: "Making trading decisions",
+        analysisType: "trader",
+    });
+
+    // Step 7: Risk Analysis Debate (multiple rounds)
+    for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
+        steps.push({
+            id: `risky_round_${round}`,
+            label: `Risky Analyst Round ${round}`,
+            description: `High risk perspective (Round ${round})`,
+            analysisType: "risky",
+            params: { round },
+        });
+        steps.push({
+            id: `safe_round_${round}`,
+            label: `Safe Analyst Round ${round}`,
+            description: `Low risk perspective (Round ${round})`,
+            analysisType: "safe",
+            params: { round },
+        });
+        steps.push({
+            id: `neutral_round_${round}`,
+            label: `Neutral Analyst Round ${round}`,
+            description: `Balanced perspective (Round ${round})`,
+            analysisType: "neutral",
+            params: { round },
+        });
+    }
+
+    // Step 8: Risk Judge Final Decision
+    steps.push({
+        id: "risk_judge",
+        label: "Risk Judge",
+        description: "Final risk assessment",
+        analysisType: "risk_judge",
+    });
+
+    return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined }));
+}
+
+// Registry of step handlers
+const stepHandlers: Record<string, StepHandler> = {
+    market: async (ctx) => {
+        ctx.reports.market = await analyzeMarket(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+    },
+    news: async (ctx) => {
+        ctx.reports.news = await analyzeNews(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+    },
+    fundamentals: async (ctx) => {
+        ctx.reports.fundamentals = await analyzeFundamentals(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+    },
+    bull: async (ctx, step) => {
+        if (step.params?.round) {
+            ctx.debateState.roundCount = step.params.round;
+        } else {
+            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+            ctx.debateState.roundCount++;
+        }
+        const report = await analyzeBull(ctx.llm.quick, ctx.ticker, ctx.date, ctx.reports.market!, ctx.reports.news!, ctx.reports.fundamentals!, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bull: ${report.content}`;
+        ctx.debateState.bullHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
+        ctx.debateState.currentResponse = report.content;
+    },
+    bear: async (ctx, step) => {
+        if (step.params?.round) {
+            ctx.debateState.roundCount = step.params.round;
+        } else {
+            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+            ctx.debateState.roundCount++;
+        }
+        const report = await analyzeBear(ctx.llm.quick, ctx.ticker, ctx.date, ctx.reports.market!, ctx.reports.news!, ctx.reports.fundamentals!, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bear: ${report.content}`;
+        ctx.debateState.bearHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
+        ctx.debateState.currentResponse = report.content;
+    },
+    research_manager: async (ctx) => {
+        const report = await researchManager(ctx.llm.deep, ctx.ticker, ctx.date, ctx.reports.market!, ctx.reports.news!, ctx.reports.fundamentals!, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        ctx.reports.investmentPlan = report;
+    },
+    trader: async (ctx) => {
+        ctx.reports.trader = await trader(
+            ctx.llm.deep,
+            ctx.ticker,
+            ctx.date,
+            ctx.reports.investmentPlan!,
+            ctx.reports.market!,
+            ctx.reports.news!,
+            ctx.reports.fundamentals!,
+            ctx.requestId,
+            ctx.tokenTracker
+        );
+    },
+    risky: async (ctx, step) => {
+        if (step.params?.round) {
+            ctx.riskDebateState.roundCount = step.params.round;
+        } else {
+            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+            ctx.riskDebateState.roundCount++;
+        }
+        const report = await analyzeRisky(
+            ctx.llm.quick,
+            ctx.ticker,
+            ctx.date,
+            ctx.reports.trader!,
+            ctx.reports.market!,
+            ctx.reports.news!,
+            ctx.reports.fundamentals!,
+            ctx.riskDebateState,
+            ctx.requestId,
+            ctx.tokenTracker
+        );
+        ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Risky: ${report.content}`;
+        ctx.riskDebateState.riskyHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
+        ctx.riskDebateState.latestSpeaker = "Risky";
+    },
+    safe: async (ctx, step) => {
+        if (step.params?.round) {
+            ctx.riskDebateState.roundCount = step.params.round;
+        } else {
+            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+            ctx.riskDebateState.roundCount++;
+        }
+        const report = await analyzeSafe(
+            ctx.llm.quick,
+            ctx.ticker,
+            ctx.date,
+            ctx.reports.trader!,
+            ctx.reports.market!,
+            ctx.reports.news!,
+            ctx.reports.fundamentals!,
+            ctx.riskDebateState,
+            ctx.requestId,
+            ctx.tokenTracker
+        );
+        ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Safe: ${report.content}`;
+        ctx.riskDebateState.safeHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
+        ctx.riskDebateState.latestSpeaker = "Safe";
+    },
+    neutral: async (ctx, step) => {
+        if (step.params?.round) {
+            ctx.riskDebateState.roundCount = step.params.round;
+        } else {
+            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+            ctx.riskDebateState.roundCount++;
+        }
+        const report = await analyzeNeutral(
+            ctx.llm.quick,
+            ctx.ticker,
+            ctx.date,
+            ctx.reports.trader!,
+            ctx.reports.market!,
+            ctx.reports.news!,
+            ctx.reports.fundamentals!,
+            ctx.riskDebateState,
+            ctx.requestId,
+            ctx.tokenTracker
+        );
+        ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Neutral: ${report.content}`;
+        ctx.riskDebateState.neutralHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
+        ctx.riskDebateState.latestSpeaker = "Neutral";
+    },
+    risk_judge: async (ctx) => {
+        ctx.reports.riskJudge = await riskJudge(
+            ctx.llm.deep,
+            ctx.ticker,
+            ctx.date,
+            ctx.reports.trader!,
+            ctx.reports.market!,
+            ctx.reports.news!,
+            ctx.reports.fundamentals!,
+            ctx.riskDebateState,
+            ctx.requestId,
+            ctx.tokenTracker
+        );
+    },
+};
+
 // Background analysis processing function
 async function processAnalysis(requestId: string, ticker: string, date: string, marketType: string): Promise<void> {
     const startTime = Date.now();
@@ -2537,78 +2822,65 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         const quickThinkingLLM = createQuickThinkingLLM();
         const deepThinkingLLM = createDeepThinkingLLM();
 
-        // Step 1-3: Basic analyses (狀態更新已在各函數內部處理)
-        const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date, marketConfig, requestId, tokenTracker, "market");
-        const newsReport = await analyzeNews(quickThinkingLLM, ticker, date, marketConfig, requestId, tokenTracker, "news");
-        const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date, marketConfig, requestId, tokenTracker, "fundamentals");
-
-        // Step 4: Bull/Bear Debate
-        let debateState: DebateState = {
-            history: "",
-            bullHistory: "",
-            bearHistory: "",
-            currentResponse: "",
-            count: 0,
-            roundCount: 0,
+        // Initialize Context
+        const context: AnalysisContext = {
+            ticker,
+            date,
+            marketConfig,
+            requestId,
+            tokenTracker,
+            llm: {
+                quick: quickThinkingLLM,
+                deep: deepThinkingLLM,
+            },
+            reports: {},
+            debateState: {
+                history: "",
+                bullHistory: "",
+                bearHistory: "",
+                currentResponse: "",
+                count: 0,
+                roundCount: 0,
+            },
+            riskDebateState: {
+                history: "",
+                riskyHistory: "",
+                safeHistory: "",
+                neutralHistory: "",
+                currentResponse: "",
+                latestSpeaker: "",
+                count: 0,
+                roundCount: 0,
+            },
         };
 
-        for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
-            debateState.roundCount = round;
-            
-            // Bull and Bear analyses (狀態更新已在各函數內部處理)
-            const bullReport = await analyzeBull(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId, tokenTracker, "bull");
-            
-            // Update debate state
-            debateState.history += `\nRound ${round} - Bull: ${bullReport.content}`;
-            debateState.bullHistory += `\nRound ${round}: ${bullReport.content}`;
-            debateState.currentResponse = bullReport.content;
+        // Generate workflow
+        const workflow = generateWorkflow(marketType);
 
-            const bearReport = await analyzeBear(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId, tokenTracker, "bear");
-            
-            // Update debate state
-            debateState.history += `\nRound ${round} - Bear: ${bearReport.content}`;
-            debateState.bearHistory += `\nRound ${round}: ${bearReport.content}`;
-            debateState.currentResponse = bearReport.content;
+        // Execute Workflow
+        for (const step of workflow) {
+            console.log(`▶️ Executing step: ${step.label} (${step.analysisType})`);
+
+            // Update step status to processing
+            await updateRequestStatus(requestId, {
+                stepId: step.id,
+                stepStatus: "processing",
+                currentStep: step.description,
+                tokenUsage: tokenTracker.get(),
+            });
+
+            const handler = stepHandlers[step.analysisType];
+            if (handler) {
+                await handler(context, step);
+            } else {
+                console.warn(`⚠️ No handler found for step type: ${step.analysisType}`);
+            }
+
+            // Update step status to completed
+            // Note: Individual analysis functions also call updateRequestStatus,
+            // but this ensures the step is marked as completed in the workflow tracking if we add that later.
+            // For now, we just update the main status.
         }
-
-        // Step 5-6: Research Manager and Trader (狀態更新已在各函數內部處理)
-        const investmentPlan = await researchManager(deepThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId, tokenTracker, "research_manager");
-        const traderDecision = await trader(deepThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport, requestId, tokenTracker, "trader");
-
-        // Step 7: Risk Analysis Debate
-        let riskDebateState: RiskDebateState = {
-            history: "",
-            riskyHistory: "",
-            safeHistory: "",
-            neutralHistory: "",
-            currentResponse: "",
-            latestSpeaker: "",
-            count: 0,
-            roundCount: 0,
-        };
-
-        for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
-            riskDebateState.roundCount = round;
-
-            // Risk analyses (狀態更新已在各函數內部處理)
-            const riskyReport = await analyzeRisky(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId, tokenTracker, "risky");
-            riskDebateState.history += `\nRound ${round} - Risky: ${riskyReport.content}`;
-            riskDebateState.riskyHistory += `\nRound ${round}: ${riskyReport.content}`;
-            riskDebateState.latestSpeaker = "Risky";
-
-            const safeReport = await analyzeSafe(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId, tokenTracker, "safe");
-            riskDebateState.history += `\nRound ${round} - Safe: ${safeReport.content}`;
-            riskDebateState.safeHistory += `\nRound ${round}: ${safeReport.content}`;
-            riskDebateState.latestSpeaker = "Safe";
-
-            const neutralReport = await analyzeNeutral(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId, tokenTracker, "neutral");
-            riskDebateState.history += `\nRound ${round} - Neutral: ${neutralReport.content}`;
-            riskDebateState.neutralHistory += `\nRound ${round}: ${neutralReport.content}`;
-            riskDebateState.latestSpeaker = "Neutral";
-        }
-
-        // Step 8: Risk Judge (狀態更新已在函數內部處理)
-        const riskJudgeReport = await riskJudge(deepThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId, tokenTracker, "risk_judge");
 
         // Complete
         const duration = Date.now() - startTime;
@@ -2628,99 +2900,6 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             tokenUsage: tokenTracker.get(),
         });
     }
-}
-
-// Helper to generate workflow steps
-function generateWorkflow(marketType: string) {
-    const steps = [];
-
-    // Step 1: Market Analysis
-    steps.push({
-        id: "market",
-        label: "Market Analysis",
-        description: "Analyzing market data and trends",
-        analysisType: "market"
-    });
-
-    // Step 2: News Analysis
-    steps.push({
-        id: "news",
-        label: "News Analysis",
-        description: "Analyzing latest news and sentiment",
-        analysisType: "news"
-    });
-
-    // Step 3: Fundamentals Analysis
-    steps.push({
-        id: "fundamentals",
-        label: "Fundamentals",
-        description: "Analyzing financial statements",
-        analysisType: "fundamentals"
-    });
-
-    // Step 4: Bull/Bear Debate (multiple rounds)
-    for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
-        steps.push({
-            id: `bull_round_${round}`,
-            label: `Bull Analysis Round ${round}`,
-            description: `Generating bullish arguments (Round ${round})`,
-            analysisType: "bull"
-        });
-        steps.push({
-            id: `bear_round_${round}`,
-            label: `Bear Analysis Round ${round}`,
-            description: `Generating bearish arguments (Round ${round})`,
-            analysisType: "bear"
-        });
-    }
-
-    // Step 5: Research Manager
-    steps.push({
-        id: "research_manager",
-        label: "Research Manager",
-        description: "Synthesizing research",
-        analysisType: "research_manager"
-    });
-
-    // Step 6: Trader Decision
-    steps.push({
-        id: "trader",
-        label: "Trader Decision",
-        description: "Making trading decisions",
-        analysisType: "trader"
-    });
-
-    // Step 7: Risk Analysis Debate (multiple rounds)
-    for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
-        steps.push({
-            id: `risky_round_${round}`,
-            label: `Risky Analyst Round ${round}`,
-            description: `High risk perspective (Round ${round})`,
-            analysisType: "risky"
-        });
-        steps.push({
-            id: `safe_round_${round}`,
-            label: `Safe Analyst Round ${round}`,
-            description: `Low risk perspective (Round ${round})`,
-            analysisType: "safe"
-        });
-        steps.push({
-            id: `neutral_round_${round}`,
-            label: `Neutral Analyst Round ${round}`,
-            description: `Balanced perspective (Round ${round})`,
-            analysisType: "neutral"
-        });
-    }
-
-    // Step 8: Risk Judge Final Decision
-    steps.push({
-        id: "risk_judge",
-        label: "Risk Judge",
-        description: "Final risk assessment",
-        analysisType: "risk_judge"
-    });
-
-    return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined }));
 }
 
 // New async endpoints

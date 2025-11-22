@@ -606,13 +606,21 @@ console.log(
 );
 
 // Analysis functions
-const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId?: string): Promise<AnalysisResult> => {
+const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId: string, tokenTracker: TokenTracker, analysisType: string = "market"): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, "market", undefined, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
-        console.log(`📂 Returning cached market analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
         return cachedResult;
     }
+
+    // 更新狀態為處理中
+    await updateRequestStatus(requestId, {
+        stepId: analysisType,
+        stepStatus: "processing",
+        currentStep: "Analyzing market data",
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_MARKET) {
         console.log(`📈 Starting market analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -888,7 +896,16 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, "market", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+
+        tokenTracker.add(analysisResult.metadata.tokenUsage);
+        await updateRequestStatus(requestId, {
+            stepId: analysisType,
+            stepStatus: "completed",
+            currentStep: "Market analysis completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -897,13 +914,20 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId?: string): Promise<AnalysisResult> => {
+const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId: string, tokenTracker: TokenTracker, analysisType: string = "news"): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, "news", undefined, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
-        console.log(`📂 Returning cached news analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: analysisType,
+        stepStatus: "processing",
+        currentStep: "Analyzing news data",
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_NEWS) {
         console.log(`📰 Starting news analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1071,7 +1095,15 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, "news", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+
+        await updateRequestStatus(requestId, {
+            stepId: analysisType,
+            stepStatus: "completed",
+            currentStep: "News analysis completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -1080,13 +1112,20 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId?: string): Promise<AnalysisResult> => {
+const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId: string, tokenTracker: TokenTracker, analysisType: string = "fundamentals"): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, "fundamentals", undefined, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
-        console.log(`📂 Returning cached fundamentals analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: analysisType,
+        stepStatus: "processing",
+        currentStep: "Analyzing fundamentals",
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_FUNDAMENTALS) {
         console.log(`📊 Starting fundamentals analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1287,7 +1326,15 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, "fundamentals", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+
+        await updateRequestStatus(requestId, {
+            stepId: analysisType,
+            stepStatus: "completed",
+            currentStep: "Fundamentals analysis completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -1304,15 +1351,24 @@ const analyzeBull = async (
     newsReport: AnalysisResult,
     fundamentalsReport: AnalysisResult,
     debateState: DebateState,
-    requestId?: string
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "bull"
 ): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, "bull", debateState.roundCount, marketType);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
     if (cachedResult) {
-        console.log(`📂 Returning cached bull analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: `${analysisType}_round_${debateState.roundCount}`,
+        stepStatus: "processing",
+        currentStep: `Bull analysis round ${debateState.roundCount}`,
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_BULL) {
         console.log(`🤖 Starting bull analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1405,7 +1461,15 @@ BULL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketType, "bull", analysisResult, debateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
+
+        await updateRequestStatus(requestId, {
+            stepId: `${analysisType}_round_${debateState.roundCount}`,
+            stepStatus: "completed",
+            currentStep: `Bull analysis round ${debateState.roundCount} completed`,
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -1422,15 +1486,24 @@ const analyzeBear = async (
     newsReport: AnalysisResult,
     fundamentalsReport: AnalysisResult,
     debateState: DebateState,
-    requestId?: string
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "bear"
 ): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, "bear", debateState.roundCount, marketType);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
     if (cachedResult) {
-        console.log(`📂 Returning cached bear analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: `${analysisType}_round_${debateState.roundCount}`,
+        stepStatus: "processing",
+        currentStep: `Bear analysis round ${debateState.roundCount}`,
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_BEAR) {
         console.log(`🤖 Starting bear analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1523,7 +1596,15 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketType, "bear", analysisResult, debateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
+
+        await updateRequestStatus(requestId, {
+            stepId: `${analysisType}_round_${debateState.roundCount}`,
+            stepStatus: "completed",
+            currentStep: `Bear analysis round ${debateState.roundCount} completed`,
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -1540,15 +1621,24 @@ const researchManager = async (
     newsReport: AnalysisResult,
     fundamentalsReport: AnalysisResult,
     debateState: DebateState,
-    requestId?: string
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "research_manager"
 ): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, "research_manager", debateState.roundCount, marketType);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
     if (cachedResult) {
-        console.log(`📂 Returning cached research manager for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: `${analysisType}_round_${debateState.roundCount}`,
+        stepStatus: "processing",
+        currentStep: "Research manager evaluation",
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_RESEARCH_MANAGER) {
         console.log(`🤖 Starting research manager for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1648,7 +1738,15 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketType, "research_manager", analysisResult, debateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
+
+        await updateRequestStatus(requestId, {
+            stepId: `${analysisType}_round_${debateState.roundCount}`,
+            stepStatus: "completed",
+            currentStep: "Research manager completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -1665,15 +1763,24 @@ const trader = async (
     marketReport: AnalysisResult,
     newsReport: AnalysisResult,
     fundamentalsReport: AnalysisResult,
-    requestId?: string
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "trader"
 ): Promise<AnalysisResult> => {
     // 檢查快取
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, "trader", undefined, marketType);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketType);
     if (cachedResult) {
-        console.log(`📂 Returning cached trader decision for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} decision for ${ticker} on ${date}`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: analysisType,
+        stepStatus: "processing",
+        currentStep: "Trader decision making",
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_TRADER) {
         console.log(`🤖 Starting trader for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1784,7 +1891,15 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketType, "trader", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult);
+
+        await updateRequestStatus(requestId, {
+            stepId: analysisType,
+            stepStatus: "completed",
+            currentStep: "Trader decision completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -1802,14 +1917,23 @@ const analyzeRisky = async (
     newsReport: AnalysisResult,
     fundamentalsReport: AnalysisResult,
     riskDebateState: RiskDebateState,
-    requestId?: string
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "risky"
 ): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, "risky", riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
-        console.log(`📂 Returning cached risky analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
+        stepStatus: "processing",
+        currentStep: `Risky analysis round ${riskDebateState.roundCount}`,
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_RISKY) {
         console.log(`⚠️ Starting risky analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1917,7 +2041,15 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", "risky", analysisResult, riskDebateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
+
+        await updateRequestStatus(requestId, {
+            stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
+            stepStatus: "completed",
+            currentStep: `Risky analysis round ${riskDebateState.roundCount} completed`,
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -1935,14 +2067,23 @@ const analyzeSafe = async (
     newsReport: AnalysisResult,
     fundamentalsReport: AnalysisResult,
     riskDebateState: RiskDebateState,
-    requestId?: string
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "safe"
 ): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, "safe", riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
-        console.log(`📂 Returning cached safe analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
+        stepStatus: "processing",
+        currentStep: `Safe analysis round ${riskDebateState.roundCount}`,
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_SAFE) {
         console.log(`🛡️ Starting safe analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -2050,7 +2191,15 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", "safe", analysisResult, riskDebateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
+
+        await updateRequestStatus(requestId, {
+            stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
+            stepStatus: "completed",
+            currentStep: `Safe analysis round ${riskDebateState.roundCount} completed`,
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -2068,14 +2217,23 @@ const analyzeNeutral = async (
     newsReport: AnalysisResult,
     fundamentalsReport: AnalysisResult,
     riskDebateState: RiskDebateState,
-    requestId?: string
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "neutral"
 ): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, "neutral", riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
-        console.log(`📂 Returning cached neutral analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
+        stepStatus: "processing",
+        currentStep: `Neutral analysis round ${riskDebateState.roundCount}`,
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_NEUTRAL) {
         console.log(`⚖️ Starting neutral analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -2183,7 +2341,15 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", "neutral", analysisResult, riskDebateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
+
+        await updateRequestStatus(requestId, {
+            stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
+            stepStatus: "completed",
+            currentStep: `Neutral analysis round ${riskDebateState.roundCount} completed`,
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -2201,14 +2367,23 @@ const riskJudge = async (
     newsReport: AnalysisResult,
     fundamentalsReport: AnalysisResult,
     riskDebateState: RiskDebateState,
-    requestId?: string
+    requestId: string,
+    tokenTracker: TokenTracker,
+    analysisType: string = "risk_judge"
 ): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, "risk_judge", undefined, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
-        console.log(`📂 Returning cached risk judge for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
         return cachedResult;
     }
+
+    await updateRequestStatus(requestId, {
+        stepId: analysisType,
+        stepStatus: "processing",
+        currentStep: "Final risk assessment",
+        tokenUsage: tokenTracker.get(),
+    });
 
     if (VIRTUAL_MODE_RISK_JUDGE) {
         console.log(`⚖️ Starting risk judge for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -2308,7 +2483,15 @@ RISK LEVEL: **低/中/高**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", "risk_judge", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult);
+
+        await updateRequestStatus(requestId, {
+            stepId: analysisType,
+            stepStatus: "completed",
+            currentStep: "Risk judge completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { report: analysisResult },
+        });
 
         return analysisResult;
     } catch (error) {
@@ -2354,69 +2537,12 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         const quickThinkingLLM = createQuickThinkingLLM();
         const deepThinkingLLM = createDeepThinkingLLM();
 
-        // Step 1: Market Analysis
-        await updateRequestStatus(requestId, {
-            stepId: "market",
-            stepStatus: "processing",
-            currentStep: "Analyzing market data",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "market_start" },
-        });
-        const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date, marketConfig, requestId);
-
-        tokenTracker.add(marketReport.metadata.tokenUsage);
-        await updateRequestStatus(requestId, {
-            stepId: "market",
-            stepStatus: "completed",
-            currentStep: "Market analysis completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "market_complete", report: marketReport },
-        });
-
-        // Step 2: News Analysis
-        await updateRequestStatus(requestId, {
-            stepId: "news",
-            stepStatus: "processing",
-            currentStep: "Analyzing news data",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "news_start" },
-        });
-        const newsReport = await analyzeNews(quickThinkingLLM, ticker, date, marketConfig, requestId);
-
-        tokenTracker.add(newsReport.metadata.tokenUsage);
-        await updateRequestStatus(requestId, {
-            stepId: "news",
-            stepStatus: "completed",
-            currentStep: "News analysis completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "news_complete", report: newsReport },
-        });
-
-        // Step 3: Fundamentals Analysis
-        await updateRequestStatus(requestId, {
-            stepId: "fundamentals",
-            stepStatus: "processing",
-            currentStep: "Analyzing fundamentals",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "fundamentals_start" },
-        });
-        const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date, marketConfig, requestId);
-
-        tokenTracker.add(fundamentalsReport.metadata.tokenUsage);
-        await updateRequestStatus(requestId, {
-            stepId: "fundamentals",
-            stepStatus: "completed",
-            currentStep: "Fundamentals analysis completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "fundamentals_complete", report: fundamentalsReport },
-        });
+        // Step 1-3: Basic analyses (狀態更新已在各函數內部處理)
+        const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date, marketConfig, requestId, tokenTracker, "market");
+        const newsReport = await analyzeNews(quickThinkingLLM, ticker, date, marketConfig, requestId, tokenTracker, "news");
+        const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date, marketConfig, requestId, tokenTracker, "fundamentals");
 
         // Step 4: Bull/Bear Debate
-        await updateRequestStatus(requestId, {
-            currentStep: "Bull/Bear debate",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "debate_start" },
-        });
         let debateState: DebateState = {
             history: "",
             bullHistory: "",
@@ -2427,104 +2553,29 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         };
 
         for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
-            // Bull analysis
-            await updateRequestStatus(requestId, {
-                stepId: "bull",
-                stepStatus: "processing",
-                currentStep: `Bull analysis round ${round}`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "bull_start" },
-            });
-            const bullReport = await analyzeBull(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
-
-            tokenTracker.add(bullReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, {
-                stepId: "bull",
-                stepStatus: "completed",
-                currentStep: `Bull analysis round ${round} completed`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "bull_complete", report: bullReport },
-            });
-
+            debateState.roundCount = round;
+            
+            // Bull and Bear analyses (狀態更新已在各函數內部處理)
+            const bullReport = await analyzeBull(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId, tokenTracker, "bull");
+            
             // Update debate state
             debateState.history += `\nRound ${round} - Bull: ${bullReport.content}`;
             debateState.bullHistory += `\nRound ${round}: ${bullReport.content}`;
             debateState.currentResponse = bullReport.content;
-            debateState.roundCount = round;
 
-            // Bear analysis
-            await updateRequestStatus(requestId, {
-                stepId: "bear",
-                stepStatus: "processing",
-                currentStep: `Bear analysis round ${round}`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "bear_start" },
-            });
-            const bearReport = await analyzeBear(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
-
-            tokenTracker.add(bearReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, {
-                stepId: "bear",
-                stepStatus: "completed",
-                currentStep: `Bear analysis round ${round} completed`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "bear_complete", report: bearReport },
-            });
-
+            const bearReport = await analyzeBear(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId, tokenTracker, "bear");
+            
             // Update debate state
             debateState.history += `\nRound ${round} - Bear: ${bearReport.content}`;
             debateState.bearHistory += `\nRound ${round}: ${bearReport.content}`;
             debateState.currentResponse = bearReport.content;
         }
 
-        // Step 5: Research Manager
-        await updateRequestStatus(requestId, {
-            stepId: "research_manager",
-            stepStatus: "processing",
-            currentStep: "Research manager evaluation",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "research_manager_start" },
-        });
-        const investmentPlan = await researchManager(deepThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
-
-        tokenTracker.add(investmentPlan.metadata.tokenUsage);
-        await updateRequestStatus(requestId, {
-            stepId: "research_manager",
-            stepStatus: "completed",
-            currentStep: "Research manager completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "research_manager_complete", report: investmentPlan },
-        });
-
-        // Step 6: Trader Decision
-        await updateRequestStatus(requestId, {
-            stepId: "trader",
-            stepStatus: "processing",
-            currentStep: "Trader decision making",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "trader_start" },
-        });
-        const traderDecision = await trader(deepThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport, requestId);
-
-        tokenTracker.add(traderDecision.metadata.tokenUsage);
-        await updateRequestStatus(requestId, {
-            stepId: "trader",
-            stepStatus: "completed",
-            currentStep: "Trader decision completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "trader_complete", report: traderDecision },
-        });
+        // Step 5-6: Research Manager and Trader (狀態更新已在各函數內部處理)
+        const investmentPlan = await researchManager(deepThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId, tokenTracker, "research_manager");
+        const traderDecision = await trader(deepThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport, requestId, tokenTracker, "trader");
 
         // Step 7: Risk Analysis Debate
-        await updateRequestStatus(requestId, {
-            currentStep: "Risk analysis debate",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "risk_debate_start" },
-        });
         let riskDebateState: RiskDebateState = {
             history: "",
             riskyHistory: "",
@@ -2539,107 +2590,32 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
             riskDebateState.roundCount = round;
 
-            // Risky analysis
-            await updateRequestStatus(requestId, {
-                stepId: "risky",
-                stepStatus: "processing",
-                currentStep: `Risky analysis round ${round}`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "risky_analyst_start" },
-            });
-            const riskyReport = await analyzeRisky(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
-
-            tokenTracker.add(riskyReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, {
-                stepId: "risky",
-                stepStatus: "completed",
-                currentStep: `Risky analysis round ${round} completed`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "risky_analyst_complete", report: riskyReport },
-            });
-
+            // Risk analyses (狀態更新已在各函數內部處理)
+            const riskyReport = await analyzeRisky(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId, tokenTracker, "risky");
             riskDebateState.history += `\nRound ${round} - Risky: ${riskyReport.content}`;
             riskDebateState.riskyHistory += `\nRound ${round}: ${riskyReport.content}`;
             riskDebateState.latestSpeaker = "Risky";
 
-            // Safe analysis
-            await updateRequestStatus(requestId, {
-                stepId: "safe",
-                stepStatus: "processing",
-                currentStep: `Safe analysis round ${round}`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "safe_analyst_start" },
-            });
-            const safeReport = await analyzeSafe(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
-
-            tokenTracker.add(safeReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, {
-                stepId: "safe",
-                stepStatus: "completed",
-                currentStep: `Safe analysis round ${round} completed`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "safe_analyst_complete", report: safeReport },
-            });
-
+            const safeReport = await analyzeSafe(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId, tokenTracker, "safe");
             riskDebateState.history += `\nRound ${round} - Safe: ${safeReport.content}`;
             riskDebateState.safeHistory += `\nRound ${round}: ${safeReport.content}`;
             riskDebateState.latestSpeaker = "Safe";
 
-            // Neutral analysis
-            await updateRequestStatus(requestId, {
-                stepId: "neutral",
-                stepStatus: "processing",
-                currentStep: `Neutral analysis round ${round}`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "neutral_analyst_start" },
-            });
-            const neutralReport = await analyzeNeutral(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
-
-            tokenTracker.add(neutralReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, {
-                stepId: "neutral",
-                stepStatus: "completed",
-                currentStep: `Neutral analysis round ${round} completed`,
-                round,
-                tokenUsage: tokenTracker.get(),
-                payload: { step: "neutral_analyst_complete", report: neutralReport },
-            });
-
+            const neutralReport = await analyzeNeutral(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId, tokenTracker, "neutral");
             riskDebateState.history += `\nRound ${round} - Neutral: ${neutralReport.content}`;
             riskDebateState.neutralHistory += `\nRound ${round}: ${neutralReport.content}`;
             riskDebateState.latestSpeaker = "Neutral";
         }
 
-        // Step 8: Risk Judge Final Decision
-        await updateRequestStatus(requestId, {
-            stepId: "risk_judge",
-            stepStatus: "processing",
-            currentStep: "Final risk assessment",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "risk_judge_start" },
-        });
-        const riskJudgeReport = await riskJudge(deepThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
-
-        tokenTracker.add(riskJudgeReport.metadata.tokenUsage);
-        await updateRequestStatus(requestId, {
-            stepId: "risk_judge",
-            stepStatus: "completed",
-            currentStep: "Risk judge completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { step: "risk_judge_complete", report: riskJudgeReport },
-        });
+        // Step 8: Risk Judge (狀態更新已在函數內部處理)
+        const riskJudgeReport = await riskJudge(deepThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId, tokenTracker, "risk_judge");
 
         // Complete
         const duration = Date.now() - startTime;
         await updateRequestStatus(requestId, {
             currentStep: "Analysis completed",
             tokenUsage: tokenTracker.get(),
-            payload: { step: "complete", duration, ticker, date },
+            payload: { duration, ticker, date },
         });
 
         console.log(`✅ [${requestId}] Analysis completed successfully in ${duration}ms`);
@@ -2656,19 +2632,94 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
 
 // Helper to generate workflow steps
 function generateWorkflow(marketType: string) {
-    const steps = [
-        { id: "market", label: "Market Analysis", description: "Analyzing market data and trends" },
-        { id: "news", label: "News Analysis", description: "Analyzing latest news and sentiment" },
-        { id: "fundamentals", label: "Fundamentals", description: "Analyzing financial statements" },
-        { id: "bull", label: "Bull Analysis", description: "Generating bullish arguments" },
-        { id: "bear", label: "Bear Analysis", description: "Generating bearish arguments" },
-        { id: "research_manager", label: "Research Manager", description: "Synthesizing research" },
-        { id: "trader", label: "Trader Decision", description: "Making trading decisions" },
-        { id: "risky", label: "Risky Analyst", description: "High risk perspective" },
-        { id: "safe", label: "Safe Analyst", description: "Low risk perspective" },
-        { id: "neutral", label: "Neutral Analyst", description: "Balanced perspective" },
-        { id: "risk_judge", label: "Risk Judge", description: "Final risk assessment" },
-    ];
+    const steps = [];
+
+    // Step 1: Market Analysis
+    steps.push({
+        id: "market",
+        label: "Market Analysis",
+        description: "Analyzing market data and trends",
+        analysisType: "market"
+    });
+
+    // Step 2: News Analysis
+    steps.push({
+        id: "news",
+        label: "News Analysis",
+        description: "Analyzing latest news and sentiment",
+        analysisType: "news"
+    });
+
+    // Step 3: Fundamentals Analysis
+    steps.push({
+        id: "fundamentals",
+        label: "Fundamentals",
+        description: "Analyzing financial statements",
+        analysisType: "fundamentals"
+    });
+
+    // Step 4: Bull/Bear Debate (multiple rounds)
+    for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
+        steps.push({
+            id: `bull_round_${round}`,
+            label: `Bull Analysis Round ${round}`,
+            description: `Generating bullish arguments (Round ${round})`,
+            analysisType: "bull"
+        });
+        steps.push({
+            id: `bear_round_${round}`,
+            label: `Bear Analysis Round ${round}`,
+            description: `Generating bearish arguments (Round ${round})`,
+            analysisType: "bear"
+        });
+    }
+
+    // Step 5: Research Manager
+    steps.push({
+        id: "research_manager",
+        label: "Research Manager",
+        description: "Synthesizing research",
+        analysisType: "research_manager"
+    });
+
+    // Step 6: Trader Decision
+    steps.push({
+        id: "trader",
+        label: "Trader Decision",
+        description: "Making trading decisions",
+        analysisType: "trader"
+    });
+
+    // Step 7: Risk Analysis Debate (multiple rounds)
+    for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
+        steps.push({
+            id: `risky_round_${round}`,
+            label: `Risky Analyst Round ${round}`,
+            description: `High risk perspective (Round ${round})`,
+            analysisType: "risky"
+        });
+        steps.push({
+            id: `safe_round_${round}`,
+            label: `Safe Analyst Round ${round}`,
+            description: `Low risk perspective (Round ${round})`,
+            analysisType: "safe"
+        });
+        steps.push({
+            id: `neutral_round_${round}`,
+            label: `Neutral Analyst Round ${round}`,
+            description: `Balanced perspective (Round ${round})`,
+            analysisType: "neutral"
+        });
+    }
+
+    // Step 8: Risk Judge Final Decision
+    steps.push({
+        id: "risk_judge",
+        label: "Risk Judge",
+        description: "Final risk assessment",
+        analysisType: "risk_judge"
+    });
+
     return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined }));
 }
 

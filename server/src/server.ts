@@ -1,4 +1,4 @@
-import express, { Request, Response } from "express";
+﻿import express, { Request, Response } from "express";
 import cors from "cors";
 import morgan from "morgan";
 import * as path from "path";
@@ -173,7 +173,7 @@ const RequestSchema = new mongoose.Schema(
         marketType: { type: String, required: true }, // Added for search
         status: { type: String, required: true, default: "pending" },
         progress: { type: Number, default: 0 },
-        currentStep: { type: String, default: "" },
+        stepDescription: { type: String, default: "" },
         workflow: [
             {
                 id: String,
@@ -256,7 +256,7 @@ async function updateRequestStatus(
     options: {
         stepId?: string; // workflow step ID to update
         stepStatus?: string; // new status for the step (idle/processing/completed/failed)
-        currentStep?: string; // human-readable description
+        stepDescription?: string; // human-readable description
         round?: number; // debate round number (for bull/bear/risk debates)
         error?: string;
         tokenUsage?: TokenUsage;
@@ -308,7 +308,7 @@ async function updateRequestStatus(
         const updateData: any = {
             status: overallStatus,
             progress,
-            currentStep: options.currentStep || request?.currentStep || "",
+            stepDescription: options.stepDescription || request?.stepDescription || "",
             error: options.error || "",
             workflow,
             updatedAt: new Date(),
@@ -328,7 +328,7 @@ async function updateRequestStatus(
             requestId,
             status: overallStatus,
             progress,
-            currentStep: updateData.currentStep,
+            stepDescription: updateData.stepDescription,
             round: options.round, // Include debate round number if provided
             error: updateData.error,
             tokenUsage: options.tokenUsage,
@@ -626,7 +626,7 @@ const analyzeMarket = async (
     await updateRequestStatus(requestId, {
         stepId: analysisType,
         stepStatus: "processing",
-        currentStep: "Analyzing market data",
+        stepDescription: "Analyzing market data",
         tokenUsage: tokenTracker.get(),
     });
 
@@ -910,7 +910,7 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: analysisType,
             stepStatus: "completed",
-            currentStep: "Market analysis completed",
+            stepDescription: "Market analysis completed",
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -941,7 +941,7 @@ const analyzeNews = async (
     await updateRequestStatus(requestId, {
         stepId: analysisType,
         stepStatus: "processing",
-        currentStep: "Analyzing news data",
+        stepDescription: "Analyzing news data",
         tokenUsage: tokenTracker.get(),
     });
 
@@ -1116,7 +1116,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: analysisType,
             stepStatus: "completed",
-            currentStep: "News analysis completed",
+            stepDescription: "News analysis completed",
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -1147,7 +1147,7 @@ const analyzeFundamentals = async (
     await updateRequestStatus(requestId, {
         stepId: analysisType,
         stepStatus: "processing",
-        currentStep: "Analyzing fundamentals",
+        stepDescription: "Analyzing fundamentals",
         tokenUsage: tokenTracker.get(),
     });
 
@@ -1355,7 +1355,7 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: analysisType,
             stepStatus: "completed",
-            currentStep: "Fundamentals analysis completed",
+            stepDescription: "Fundamentals analysis completed",
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -1390,7 +1390,7 @@ const analyzeBull = async (
     await updateRequestStatus(requestId, {
         stepId: `${analysisType}_round_${debateState.roundCount}`,
         stepStatus: "processing",
-        currentStep: `Bull analysis round ${debateState.roundCount}`,
+        stepDescription: `Bull analysis round ${debateState.roundCount}`,
         tokenUsage: tokenTracker.get(),
     });
 
@@ -1490,7 +1490,7 @@ BULL RECOMMENDATION: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: `${analysisType}_round_${debateState.roundCount}`,
             stepStatus: "completed",
-            currentStep: `Bull analysis round ${debateState.roundCount} completed`,
+            stepDescription: `Bull analysis round ${debateState.roundCount} completed`,
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -1525,7 +1525,7 @@ const analyzeBear = async (
     await updateRequestStatus(requestId, {
         stepId: `${analysisType}_round_${debateState.roundCount}`,
         stepStatus: "processing",
-        currentStep: `Bear analysis round ${debateState.roundCount}`,
+        stepDescription: `Bear analysis round ${debateState.roundCount}`,
         tokenUsage: tokenTracker.get(),
     });
 
@@ -1625,7 +1625,7 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: `${analysisType}_round_${debateState.roundCount}`,
             stepStatus: "completed",
-            currentStep: `Bear analysis round ${debateState.roundCount} completed`,
+            stepDescription: `Bear analysis round ${debateState.roundCount} completed`,
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -1660,7 +1660,7 @@ const researchManager = async (
     await updateRequestStatus(requestId, {
         stepId: `${analysisType}_round_${debateState.roundCount}`,
         stepStatus: "processing",
-        currentStep: "Research manager evaluation",
+        stepDescription: "Research manager evaluation",
         tokenUsage: tokenTracker.get(),
     });
 
@@ -1767,7 +1767,7 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: `${analysisType}_round_${debateState.roundCount}`,
             stepStatus: "completed",
-            currentStep: "Research manager completed",
+            stepDescription: "Research manager completed",
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -1802,7 +1802,7 @@ const trader = async (
     await updateRequestStatus(requestId, {
         stepId: analysisType,
         stepStatus: "processing",
-        currentStep: "Trader decision making",
+        stepDescription: "Trader decision making",
         tokenUsage: tokenTracker.get(),
     });
 
@@ -1920,7 +1920,7 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: analysisType,
             stepStatus: "completed",
-            currentStep: "Trader decision completed",
+            stepDescription: "Trader decision completed",
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -1955,7 +1955,7 @@ const analyzeRisky = async (
     await updateRequestStatus(requestId, {
         stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
         stepStatus: "processing",
-        currentStep: `Risky analysis round ${riskDebateState.roundCount}`,
+        stepDescription: `Risky analysis round ${riskDebateState.roundCount}`,
         tokenUsage: tokenTracker.get(),
     });
 
@@ -2070,7 +2070,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
             stepStatus: "completed",
-            currentStep: `Risky analysis round ${riskDebateState.roundCount} completed`,
+            stepDescription: `Risky analysis round ${riskDebateState.roundCount} completed`,
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -2105,7 +2105,7 @@ const analyzeSafe = async (
     await updateRequestStatus(requestId, {
         stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
         stepStatus: "processing",
-        currentStep: `Safe analysis round ${riskDebateState.roundCount}`,
+        stepDescription: `Safe analysis round ${riskDebateState.roundCount}`,
         tokenUsage: tokenTracker.get(),
     });
 
@@ -2220,7 +2220,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
             stepStatus: "completed",
-            currentStep: `Safe analysis round ${riskDebateState.roundCount} completed`,
+            stepDescription: `Safe analysis round ${riskDebateState.roundCount} completed`,
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -2255,7 +2255,7 @@ const analyzeNeutral = async (
     await updateRequestStatus(requestId, {
         stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
         stepStatus: "processing",
-        currentStep: `Neutral analysis round ${riskDebateState.roundCount}`,
+        stepDescription: `Neutral analysis round ${riskDebateState.roundCount}`,
         tokenUsage: tokenTracker.get(),
     });
 
@@ -2370,7 +2370,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
         await updateRequestStatus(requestId, {
             stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
             stepStatus: "completed",
-            currentStep: `Neutral analysis round ${riskDebateState.roundCount} completed`,
+            stepDescription: `Neutral analysis round ${riskDebateState.roundCount} completed`,
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -2405,7 +2405,7 @@ const riskJudge = async (
     await updateRequestStatus(requestId, {
         stepId: analysisType,
         stepStatus: "processing",
-        currentStep: "Final risk assessment",
+        stepDescription: "Final risk assessment",
         tokenUsage: tokenTracker.get(),
     });
 
@@ -2512,7 +2512,7 @@ RISK LEVEL: **低/中/高**
         await updateRequestStatus(requestId, {
             stepId: analysisType,
             stepStatus: "completed",
-            currentStep: "Risk judge completed",
+            stepDescription: "Risk judge completed",
             tokenUsage: tokenTracker.get(),
             payload: { report: analysisResult },
         });
@@ -2810,7 +2810,7 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
 
         // Update status to processing
         await updateRequestStatus(requestId, {
-            currentStep: "Initializing analysis",
+            stepDescription: "Initializing analysis",
             tokenUsage: tokenTracker.get(),
             payload: { ticker, date, marketType },
         });
@@ -2865,7 +2865,7 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             await updateRequestStatus(requestId, {
                 stepId: step.id,
                 stepStatus: "processing",
-                currentStep: step.description,
+                stepDescription: step.description,
                 tokenUsage: tokenTracker.get(),
             });
 
@@ -2885,7 +2885,7 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         // Complete
         const duration = Date.now() - startTime;
         await updateRequestStatus(requestId, {
-            currentStep: "Analysis completed",
+            stepDescription: "Analysis completed",
             tokenUsage: tokenTracker.get(),
             payload: { duration, ticker, date },
         });
@@ -2895,7 +2895,7 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         const duration = Date.now() - startTime;
         console.error(`❌ [${requestId}] Analysis failed after ${duration}ms:`, error);
         await updateRequestStatus(requestId, {
-            currentStep: "Analysis failed",
+            stepDescription: "Analysis failed",
             error: (error as Error).message,
             tokenUsage: tokenTracker.get(),
         });
@@ -2936,7 +2936,7 @@ app.post("/analyze", async (req: Request, res: Response) => {
             marketType,
             status: "pending",
             progress: 0,
-            currentStep: "Request queued",
+            stepDescription: "Request queued",
             workflow,
         });
 
@@ -3007,7 +3007,7 @@ app.get("/status/:requestId", async (req: Request, res: Response) => {
             requestId: request.requestId,
             status: request.status,
             progress: request.progress,
-            currentStep: request.currentStep,
+            stepDescription: request.stepDescription,
             workflow: request.workflow, // Return workflow in status check
             createdAt: request.createdAt,
             updatedAt: request.updatedAt,

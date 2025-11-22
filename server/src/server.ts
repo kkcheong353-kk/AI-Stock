@@ -104,34 +104,6 @@ interface LangChainResponse {
     tool_calls?: any[];
 }
 
-interface IRequest extends mongoose.Document {
-    requestId: string;
-    ticker: string;
-    date: string;
-    marketType: string;
-    status: string;
-    progress: number;
-    currentStep: string;
-    workflow: any[];
-    tokenUsage?: TokenUsage;
-    error?: string;
-    createdAt: Date;
-    updatedAt: Date;
-}
-
-interface IReport extends mongoose.Document {
-    requestId: string;
-    ticker: string;
-    date: string;
-    marketType: string;
-    analysisType: string;
-    content: string;
-    metadata: AnalysisMetadata;
-    rawData: any;
-    round?: number;
-    createdAt: Date;
-}
-
 // Market type definitions
 enum MarketType {
     US = "US",
@@ -243,9 +215,8 @@ const ReportSchema = new mongoose.Schema({
 });
 
 // Create models
-// Create models
-const Request = mongoose.model<IRequest>("Request", RequestSchema);
-const Report = mongoose.model<IReport>("Report", ReportSchema);
+const Request = mongoose.model("Request", RequestSchema);
+const Report = mongoose.model("Report", ReportSchema);
 
 // Dual storage functions
 async function saveReportDual(requestId: string | undefined, ticker: string, date: string, marketType: string, analysisType: string, result: AnalysisResult, round?: number): Promise<void> {

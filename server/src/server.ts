@@ -180,6 +180,7 @@ const RequestSchema = new mongoose.Schema(
                 label: String,
                 status: String,
                 description: String,
+                updatedAt: Date, // Timestamp of when step was last updated
             },
         ],
         error: { type: String },
@@ -189,30 +190,32 @@ const RequestSchema = new mongoose.Schema(
             totalTokens: { type: Number, default: 0 },
         },
     },
-    { timestamps: true }
+    { timestamps: true } // Automatically adds createdAt and updatedAt fields
 );
 
-const ReportSchema = new mongoose.Schema({
-    requestId: { type: String, required: true },
-    ticker: { type: String, required: true },
-    date: { type: String, required: true },
-    marketType: { type: String, required: true },
-    analysisType: { type: String, required: true },
-    content: { type: String, required: true },
-    metadata: {
-        duration: { type: Number, required: true },
-        tokenUsage: {
-            inputTokens: { type: Number, required: true },
-            outputTokens: { type: Number, required: true },
-            totalTokens: { type: Number, required: true },
+const ReportSchema = new mongoose.Schema(
+    {
+        requestId: { type: String, required: true },
+        ticker: { type: String, required: true },
+        date: { type: String, required: true },
+        marketType: { type: String, required: true },
+        analysisType: { type: String, required: true },
+        content: { type: String, required: true },
+        metadata: {
+            duration: { type: Number, required: true },
+            tokenUsage: {
+                inputTokens: { type: Number, required: true },
+                outputTokens: { type: Number, required: true },
+                totalTokens: { type: Number, required: true },
+            },
+            finishReason: { type: String, required: true },
+            avgLogprobs: { type: mongoose.Schema.Types.Mixed, required: true },
         },
-        finishReason: { type: String, required: true },
-        avgLogprobs: { type: mongoose.Schema.Types.Mixed, required: true },
+        rawData: { type: mongoose.Schema.Types.Mixed, default: {} },
+        round: { type: Number, default: null },
     },
-    rawData: { type: mongoose.Schema.Types.Mixed, default: {} },
-    round: { type: Number, default: null },
-    createdAt: { type: Date, default: Date.now },
-});
+    { timestamps: true } // Automatically adds createdAt and updatedAt fields
+);
 
 // Create models
 const Request = mongoose.model("Request", RequestSchema);
@@ -250,39 +253,86 @@ async function saveReportDual(requestId: string | undefined, ticker: string, dat
 
 async function updateRequestStatus(
     requestId: string,
-    status: string,
-    progress: number = 0,
-    currentStep: string = "",
-    error: string = "",
-    tokenUsage?: { inputTokens: number; outputTokens: number; totalTokens: number },
-    payload?: any // Optional payload for SSE events
+    options: {
+        stepId?: string; // workflow step ID to update
+        stepStatus?: string; // new status for the step (idle/processing/completed/failed)
+        currentStep?: string; // human-readable description
+        round?: number; // debate round number (for bull/bear/risk debates)
+        error?: string;
+        tokenUsage?: TokenUsage;
+        payload?: any;
+    }
 ): Promise<void> {
     try {
+        // Fetch current request to get workflow
+        const request = await Request.findOne({ requestId });
+        if (!request) {
+            console.warn(`⚠️ Request ${requestId} not found, creating new one`);
+        }
+
+        let workflow = request?.workflow || [];
+        let overallStatus = request?.status || "processing";
+        let progress = request?.progress || 0;
+
+        // Update specific workflow step if stepId provided
+        if (options.stepId && workflow.length > 0) {
+            const stepIndex = workflow.findIndex((s: any) => s.id === options.stepId);
+            if (stepIndex !== -1 && options.stepStatus) {
+                workflow[stepIndex].status = options.stepStatus;
+                workflow[stepIndex].updatedAt = new Date(); // Track when step was updated
+                console.log(`📝 Updated workflow step: ${options.stepId} → ${options.stepStatus}`);
+            }
+        }
+
+        // Auto-calculate progress based on completed steps
+        if (workflow.length > 0) {
+            const completedSteps = workflow.filter((s: any) => s.status === "completed").length;
+            progress = Math.round((completedSteps / workflow.length) * 100);
+        }
+
+        // Auto-determine overall status
+        if (workflow.length > 0) {
+            const allCompleted = workflow.every((s: any) => s.status === "completed");
+            const anyFailed = workflow.some((s: any) => s.status === "failed");
+
+            if (anyFailed) {
+                overallStatus = "failed";
+            } else if (allCompleted) {
+                overallStatus = "completed";
+            } else {
+                overallStatus = "processing";
+            }
+        }
+
+        // Prepare update data
         const updateData: any = {
-            status,
+            status: overallStatus,
             progress,
-            currentStep,
-            error,
+            currentStep: options.currentStep || request?.currentStep || "",
+            error: options.error || "",
+            workflow,
             updatedAt: new Date(),
         };
 
-        // 如果提供了 tokenUsage，則更新
-        if (tokenUsage) {
-            updateData.tokenUsage = tokenUsage;
+        // Update tokenUsage if provided
+        if (options.tokenUsage) {
+            updateData.tokenUsage = options.tokenUsage;
         }
 
+        // Update in MongoDB
         await Request.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
-        console.log(`📊 Updated request ${requestId} status: ${status} (${progress}%) ${tokenUsage ? `| Tokens: ${tokenUsage.totalTokens}` : ""}`);
+        console.log(`📊 Updated request ${requestId}: ${overallStatus} (${progress}%) ${options.tokenUsage ? `| Tokens: ${options.tokenUsage.totalTokens}` : ""}`);
 
-        // Emit real-time event
+        // Emit real-time SSE event
         statusEmitter.emit(`status:${requestId}`, {
             requestId,
-            status,
+            status: overallStatus,
             progress,
-            currentStep,
-            error,
-            tokenUsage,
-            data: payload, // Include the payload data (reports, etc.)
+            currentStep: updateData.currentStep,
+            round: options.round, // Include debate round number if provided
+            error: updateData.error,
+            tokenUsage: options.tokenUsage,
+            data: options.payload, // Include the payload data (reports, etc.)
             timestamp: new Date().toISOString(),
         });
     } catch (error) {
@@ -2291,7 +2341,11 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         console.log(`🚀 [${requestId}] Starting background analysis for ${ticker} on ${date}`);
 
         // Update status to processing
-        await updateRequestStatus(requestId, "processing", 5, "Initializing analysis", "", tokenTracker.get(), { ticker, date, marketType });
+        await updateRequestStatus(requestId, {
+            currentStep: "Initializing analysis",
+            tokenUsage: tokenTracker.get(),
+            payload: { ticker, date, marketType },
+        });
 
         // Get market config
         const marketConfig = MARKET_CONFIGS[marketType as MarketType];
@@ -2301,43 +2355,68 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         const deepThinkingLLM = createDeepThinkingLLM();
 
         // Step 1: Market Analysis
-        await updateRequestStatus(requestId, "processing", 10, "Analyzing market data", "", tokenTracker.get(), { stepId: "market", stepStatus: "processing", step: "market_start" });
+        await updateRequestStatus(requestId, {
+            stepId: "market",
+            stepStatus: "processing",
+            currentStep: "Analyzing market data",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "market_start" },
+        });
         const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date, marketConfig, requestId);
 
         tokenTracker.add(marketReport.metadata.tokenUsage);
-        await updateRequestStatus(requestId, "processing", 25, "Market analysis completed", "", tokenTracker.get(), {
+        await updateRequestStatus(requestId, {
             stepId: "market",
             stepStatus: "completed",
-            step: "market_complete",
-            report: marketReport,
+            currentStep: "Market analysis completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "market_complete", report: marketReport },
         });
 
         // Step 2: News Analysis
-        await updateRequestStatus(requestId, "processing", 25, "Analyzing news data", "", tokenTracker.get(), { stepId: "news", stepStatus: "processing", step: "news_start" });
+        await updateRequestStatus(requestId, {
+            stepId: "news",
+            stepStatus: "processing",
+            currentStep: "Analyzing news data",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "news_start" },
+        });
         const newsReport = await analyzeNews(quickThinkingLLM, ticker, date, marketConfig, requestId);
 
         tokenTracker.add(newsReport.metadata.tokenUsage);
-        await updateRequestStatus(requestId, "processing", 40, "News analysis completed", "", tokenTracker.get(), {
+        await updateRequestStatus(requestId, {
             stepId: "news",
             stepStatus: "completed",
-            step: "news_complete",
-            report: newsReport,
+            currentStep: "News analysis completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "news_complete", report: newsReport },
         });
 
         // Step 3: Fundamentals Analysis
-        await updateRequestStatus(requestId, "processing", 40, "Analyzing fundamentals", "", tokenTracker.get(), { stepId: "fundamentals", stepStatus: "processing", step: "fundamentals_start" });
+        await updateRequestStatus(requestId, {
+            stepId: "fundamentals",
+            stepStatus: "processing",
+            currentStep: "Analyzing fundamentals",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "fundamentals_start" },
+        });
         const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date, marketConfig, requestId);
 
         tokenTracker.add(fundamentalsReport.metadata.tokenUsage);
-        await updateRequestStatus(requestId, "processing", 50, "Fundamentals analysis completed", "", tokenTracker.get(), {
+        await updateRequestStatus(requestId, {
             stepId: "fundamentals",
             stepStatus: "completed",
-            step: "fundamentals_complete",
-            report: fundamentalsReport,
+            currentStep: "Fundamentals analysis completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "fundamentals_complete", report: fundamentalsReport },
         });
 
         // Step 4: Bull/Bear Debate
-        await updateRequestStatus(requestId, "processing", 50, "Bull/Bear debate", "", tokenTracker.get(), { step: "debate_start" });
+        await updateRequestStatus(requestId, {
+            currentStep: "Bull/Bear debate",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "debate_start" },
+        });
         let debateState: DebateState = {
             history: "",
             bullHistory: "",
@@ -2349,21 +2428,24 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
 
         for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
             // Bull analysis
-            await updateRequestStatus(requestId, "processing", 50 + (round / MAX_DEBATE_ROUNDS) * 5, `Bull analysis round ${round}`, "", tokenTracker.get(), {
+            await updateRequestStatus(requestId, {
                 stepId: "bull",
                 stepStatus: "processing",
-                step: "bull_start",
+                currentStep: `Bull analysis round ${round}`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "bull_start" },
             });
             const bullReport = await analyzeBull(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
 
             tokenTracker.add(bullReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, "processing", 50 + (round / MAX_DEBATE_ROUNDS) * 5 + 1, `Bull analysis round ${round} completed`, "", tokenTracker.get(), {
+            await updateRequestStatus(requestId, {
                 stepId: "bull",
                 stepStatus: "completed",
-                step: "bull_complete",
-                report: bullReport,
+                currentStep: `Bull analysis round ${round} completed`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "bull_complete", report: bullReport },
             });
 
             // Update debate state
@@ -2373,21 +2455,24 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             debateState.roundCount = round;
 
             // Bear analysis
-            await updateRequestStatus(requestId, "processing", 50 + (round / MAX_DEBATE_ROUNDS) * 5 + 2, `Bear analysis round ${round}`, "", tokenTracker.get(), {
+            await updateRequestStatus(requestId, {
                 stepId: "bear",
                 stepStatus: "processing",
-                step: "bear_start",
+                currentStep: `Bear analysis round ${round}`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "bear_start" },
             });
             const bearReport = await analyzeBear(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
 
             tokenTracker.add(bearReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, "processing", 50 + (round / MAX_DEBATE_ROUNDS) * 5 + 3, `Bear analysis round ${round} completed`, "", tokenTracker.get(), {
+            await updateRequestStatus(requestId, {
                 stepId: "bear",
                 stepStatus: "completed",
-                step: "bear_complete",
-                report: bearReport,
+                currentStep: `Bear analysis round ${round} completed`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "bear_complete", report: bearReport },
             });
 
             // Update debate state
@@ -2397,35 +2482,49 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         }
 
         // Step 5: Research Manager
-        await updateRequestStatus(requestId, "processing", 65, "Research manager evaluation", "", tokenTracker.get(), {
+        await updateRequestStatus(requestId, {
             stepId: "research_manager",
             stepStatus: "processing",
-            step: "research_manager_start",
+            currentStep: "Research manager evaluation",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "research_manager_start" },
         });
         const investmentPlan = await researchManager(deepThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
 
         tokenTracker.add(investmentPlan.metadata.tokenUsage);
-        await updateRequestStatus(requestId, "processing", 75, "Research manager completed", "", tokenTracker.get(), {
+        await updateRequestStatus(requestId, {
             stepId: "research_manager",
             stepStatus: "completed",
-            step: "research_manager_complete",
-            report: investmentPlan,
+            currentStep: "Research manager completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "research_manager_complete", report: investmentPlan },
         });
 
         // Step 6: Trader Decision
-        await updateRequestStatus(requestId, "processing", 75, "Trader decision making", "", tokenTracker.get(), { stepId: "trader", stepStatus: "processing", step: "trader_start" });
+        await updateRequestStatus(requestId, {
+            stepId: "trader",
+            stepStatus: "processing",
+            currentStep: "Trader decision making",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "trader_start" },
+        });
         const traderDecision = await trader(deepThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport, requestId);
 
         tokenTracker.add(traderDecision.metadata.tokenUsage);
-        await updateRequestStatus(requestId, "processing", 85, "Trader decision completed", "", tokenTracker.get(), {
+        await updateRequestStatus(requestId, {
             stepId: "trader",
             stepStatus: "completed",
-            step: "trader_complete",
-            report: traderDecision,
+            currentStep: "Trader decision completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "trader_complete", report: traderDecision },
         });
 
         // Step 7: Risk Analysis Debate
-        await updateRequestStatus(requestId, "processing", 85, "Risk analysis debate", "", tokenTracker.get(), { step: "risk_debate_start" });
+        await updateRequestStatus(requestId, {
+            currentStep: "Risk analysis debate",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "risk_debate_start" },
+        });
         let riskDebateState: RiskDebateState = {
             history: "",
             riskyHistory: "",
@@ -2441,21 +2540,24 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             riskDebateState.roundCount = round;
 
             // Risky analysis
-            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3, `Risky analysis round ${round}`, "", tokenTracker.get(), {
-                stepId: "risky_analyst",
+            await updateRequestStatus(requestId, {
+                stepId: "risky",
                 stepStatus: "processing",
-                step: "risky_analyst_start",
+                currentStep: `Risky analysis round ${round}`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "risky_analyst_start" },
             });
             const riskyReport = await analyzeRisky(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
 
             tokenTracker.add(riskyReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 1, `Risky analysis round ${round} completed`, "", tokenTracker.get(), {
-                stepId: "risky_analyst",
+            await updateRequestStatus(requestId, {
+                stepId: "risky",
                 stepStatus: "completed",
-                step: "risky_analyst_complete",
-                report: riskyReport,
+                currentStep: `Risky analysis round ${round} completed`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "risky_analyst_complete", report: riskyReport },
             });
 
             riskDebateState.history += `\nRound ${round} - Risky: ${riskyReport.content}`;
@@ -2463,21 +2565,24 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             riskDebateState.latestSpeaker = "Risky";
 
             // Safe analysis
-            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 1.5, `Safe analysis round ${round}`, "", tokenTracker.get(), {
-                stepId: "safe_analyst",
+            await updateRequestStatus(requestId, {
+                stepId: "safe",
                 stepStatus: "processing",
-                step: "safe_analyst_start",
+                currentStep: `Safe analysis round ${round}`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "safe_analyst_start" },
             });
             const safeReport = await analyzeSafe(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
 
             tokenTracker.add(safeReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 2, `Safe analysis round ${round} completed`, "", tokenTracker.get(), {
-                stepId: "safe_analyst",
+            await updateRequestStatus(requestId, {
+                stepId: "safe",
                 stepStatus: "completed",
-                step: "safe_analyst_complete",
-                report: safeReport,
+                currentStep: `Safe analysis round ${round} completed`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "safe_analyst_complete", report: safeReport },
             });
 
             riskDebateState.history += `\nRound ${round} - Safe: ${safeReport.content}`;
@@ -2485,21 +2590,24 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             riskDebateState.latestSpeaker = "Safe";
 
             // Neutral analysis
-            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 2.5, `Neutral analysis round ${round}`, "", tokenTracker.get(), {
-                stepId: "neutral_analyst",
+            await updateRequestStatus(requestId, {
+                stepId: "neutral",
                 stepStatus: "processing",
-                step: "neutral_analyst_start",
+                currentStep: `Neutral analysis round ${round}`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "neutral_analyst_start" },
             });
             const neutralReport = await analyzeNeutral(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
 
             tokenTracker.add(neutralReport.metadata.tokenUsage);
-            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 3, `Neutral analysis round ${round} completed`, "", tokenTracker.get(), {
-                stepId: "neutral_analyst",
+            await updateRequestStatus(requestId, {
+                stepId: "neutral",
                 stepStatus: "completed",
-                step: "neutral_analyst_complete",
-                report: neutralReport,
+                currentStep: `Neutral analysis round ${round} completed`,
                 round,
+                tokenUsage: tokenTracker.get(),
+                payload: { step: "neutral_analyst_complete", report: neutralReport },
             });
 
             riskDebateState.history += `\nRound ${round} - Neutral: ${neutralReport.content}`;
@@ -2508,26 +2616,41 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         }
 
         // Step 8: Risk Judge Final Decision
-        await updateRequestStatus(requestId, "processing", 95, "Final risk assessment", "", tokenTracker.get(), { stepId: "risk_judge", stepStatus: "processing", step: "risk_judge_start" });
+        await updateRequestStatus(requestId, {
+            stepId: "risk_judge",
+            stepStatus: "processing",
+            currentStep: "Final risk assessment",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "risk_judge_start" },
+        });
         const riskJudgeReport = await riskJudge(deepThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
 
         tokenTracker.add(riskJudgeReport.metadata.tokenUsage);
-        await updateRequestStatus(requestId, "processing", 98, "Risk judge completed", "", tokenTracker.get(), {
+        await updateRequestStatus(requestId, {
             stepId: "risk_judge",
             stepStatus: "completed",
-            step: "risk_judge_complete",
-            report: riskJudgeReport,
+            currentStep: "Risk judge completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "risk_judge_complete", report: riskJudgeReport },
         });
 
         // Complete
         const duration = Date.now() - startTime;
-        await updateRequestStatus(requestId, "completed", 100, "Analysis completed", "", tokenTracker.get(), { step: "complete", duration, ticker, date });
+        await updateRequestStatus(requestId, {
+            currentStep: "Analysis completed",
+            tokenUsage: tokenTracker.get(),
+            payload: { step: "complete", duration, ticker, date },
+        });
 
         console.log(`✅ [${requestId}] Analysis completed successfully in ${duration}ms`);
     } catch (error) {
         const duration = Date.now() - startTime;
         console.error(`❌ [${requestId}] Analysis failed after ${duration}ms:`, error);
-        await updateRequestStatus(requestId, "failed", 0, "Analysis failed", (error as Error).message, tokenTracker.get());
+        await updateRequestStatus(requestId, {
+            currentStep: "Analysis failed",
+            error: (error as Error).message,
+            tokenUsage: tokenTracker.get(),
+        });
     }
 }
 
@@ -2541,12 +2664,12 @@ function generateWorkflow(marketType: string) {
         { id: "bear", label: "Bear Analysis", description: "Generating bearish arguments" },
         { id: "research_manager", label: "Research Manager", description: "Synthesizing research" },
         { id: "trader", label: "Trader Decision", description: "Making trading decisions" },
-        { id: "risky_analyst", label: "Risky Analyst", description: "High risk perspective" },
-        { id: "safe_analyst", label: "Safe Analyst", description: "Low risk perspective" },
-        { id: "neutral_analyst", label: "Neutral Analyst", description: "Balanced perspective" },
+        { id: "risky", label: "Risky Analyst", description: "High risk perspective" },
+        { id: "safe", label: "Safe Analyst", description: "Low risk perspective" },
+        { id: "neutral", label: "Neutral Analyst", description: "Balanced perspective" },
         { id: "risk_judge", label: "Risk Judge", description: "Final risk assessment" },
     ];
-    return steps.map((step) => ({ ...step, status: "idle" }));
+    return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined }));
 }
 
 // New async endpoints
@@ -2604,7 +2727,7 @@ app.post("/analyze", async (req: Request, res: Response) => {
 });
 
 // SSE Endpoint for real-time updates
-app.get("/events/:requestId", (req: Request, res: Response) => {
+app.get("/status/:requestId/stream", (req: Request, res: Response) => {
     const { requestId } = req.params;
 
     // SSE Headers

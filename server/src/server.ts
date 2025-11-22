@@ -9,8 +9,9 @@ import { ChatPromptTemplate, MessagesPlaceholder } from "@langchain/core/prompts
 import { tool } from "@langchain/core/tools";
 import { HumanMessage } from "@langchain/core/messages";
 import * as dotenv from "dotenv";
-
-// Import tools from separate utility files
+import mongoose from "mongoose";
+import * as crypto from "crypto";
+import { EventEmitter } from "events";
 import { getStockDataTool } from "./agents/utils/core_stock_tools";
 import { getIndicatorsTool } from "./agents/utils/technical_indicators_tools";
 import { getNewsTool, getGlobalNewsTool } from "./agents/utils/news_data_tools";
@@ -103,13 +104,41 @@ interface LangChainResponse {
     tool_calls?: any[];
 }
 
+interface IRequest extends mongoose.Document {
+    requestId: string;
+    ticker: string;
+    date: string;
+    marketType: string;
+    status: string;
+    progress: number;
+    currentStep: string;
+    workflow: any[];
+    tokenUsage?: TokenUsage;
+    error?: string;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+interface IReport extends mongoose.Document {
+    requestId: string;
+    ticker: string;
+    date: string;
+    marketType: string;
+    analysisType: string;
+    content: string;
+    metadata: AnalysisMetadata;
+    rawData: any;
+    round?: number;
+    createdAt: Date;
+}
+
 // Market type definitions
 enum MarketType {
-    US = 'US',
-    HK = 'HK',
-    CN = 'CN',
-    COMMODITY = 'COMMODITY',
-    CRYPTO = 'CRYPTO'
+    US = "US",
+    HK = "HK",
+    CN = "CN",
+    COMMODITY = "COMMODITY",
+    CRYPTO = "CRYPTO",
 }
 
 interface MarketConfig {
@@ -117,65 +146,212 @@ interface MarketConfig {
     suffix: string;
     exchange: string;
     currency: string;
-    category: 'stock' | 'commodity' | 'crypto';
+    category: "stock" | "commodity" | "crypto";
 }
 
 // Market configurations
 const MARKET_CONFIGS: Record<MarketType, MarketConfig> = {
     [MarketType.US]: {
         type: MarketType.US,
-        suffix: '',
-        exchange: 'NYSE/NASDAQ',
-        currency: 'USD',
-        category: 'stock'
+        suffix: "",
+        exchange: "NYSE/NASDAQ",
+        currency: "USD",
+        category: "stock",
     },
     [MarketType.HK]: {
         type: MarketType.HK,
-        suffix: '.HK',
-        exchange: 'HKEX',
-        currency: 'HKD',
-        category: 'stock'
+        suffix: ".HK",
+        exchange: "HKEX",
+        currency: "HKD",
+        category: "stock",
     },
     [MarketType.CN]: {
         type: MarketType.CN,
-        suffix: '.SZ/.SH',
-        exchange: 'SSE/SZSE',
-        currency: 'CNY',
-        category: 'stock'
+        suffix: ".SZ/.SH",
+        exchange: "SSE/SZSE",
+        currency: "CNY",
+        category: "stock",
     },
     [MarketType.COMMODITY]: {
         type: MarketType.COMMODITY,
-        suffix: '',
-        exchange: 'COMEX/ICE',
-        currency: 'USD',
-        category: 'commodity'
+        suffix: "",
+        exchange: "COMEX/ICE",
+        currency: "USD",
+        category: "commodity",
     },
     [MarketType.CRYPTO]: {
         type: MarketType.CRYPTO,
-        suffix: '',
-        exchange: 'Crypto Exchanges',
-        currency: 'USD',
-        category: 'crypto'
-    }
+        suffix: "",
+        exchange: "Crypto Exchanges",
+        currency: "USD",
+        category: "crypto",
+    },
 };
+
+// Event Emitter for real-time updates
+const statusEmitter = new EventEmitter();
+// Increase limit to avoid warnings for concurrent requests
+statusEmitter.setMaxListeners(100);
+// MongoDB Schemas
+const RequestSchema = new mongoose.Schema(
+    {
+        requestId: { type: String, required: true, unique: true },
+        ticker: { type: String, required: true, index: true }, // Added for search
+        date: { type: String, required: true }, // Added for search
+        marketType: { type: String, required: true }, // Added for search
+        status: { type: String, required: true, default: "pending" },
+        progress: { type: Number, default: 0 },
+        currentStep: { type: String, default: "" },
+        workflow: [
+            {
+                id: String,
+                label: String,
+                status: String,
+                description: String,
+            },
+        ],
+        error: { type: String },
+        tokenUsage: {
+            inputTokens: { type: Number, default: 0 },
+            outputTokens: { type: Number, default: 0 },
+            totalTokens: { type: Number, default: 0 },
+        },
+    },
+    { timestamps: true }
+);
+
+const ReportSchema = new mongoose.Schema({
+    requestId: { type: String, required: true },
+    ticker: { type: String, required: true },
+    date: { type: String, required: true },
+    marketType: { type: String, required: true },
+    analysisType: { type: String, required: true },
+    content: { type: String, required: true },
+    metadata: {
+        duration: { type: Number, required: true },
+        tokenUsage: {
+            inputTokens: { type: Number, required: true },
+            outputTokens: { type: Number, required: true },
+            totalTokens: { type: Number, required: true },
+        },
+        finishReason: { type: String, required: true },
+        avgLogprobs: { type: mongoose.Schema.Types.Mixed, required: true },
+    },
+    rawData: { type: mongoose.Schema.Types.Mixed, default: {} },
+    round: { type: Number, default: null },
+    createdAt: { type: Date, default: Date.now },
+});
+
+// Create models
+// Create models
+const Request = mongoose.model<IRequest>("Request", RequestSchema);
+const Report = mongoose.model<IReport>("Report", ReportSchema);
+
+// Dual storage functions
+async function saveReportDual(requestId: string | undefined, ticker: string, date: string, marketType: string, analysisType: string, result: AnalysisResult, round?: number): Promise<void> {
+    try {
+        // 如果有 requestId，保存到 MongoDB
+        if (requestId) {
+            const reportData = {
+                requestId,
+                ticker,
+                date,
+                marketType,
+                analysisType,
+                content: result.content,
+                metadata: result.metadata,
+                rawData: result.rawData || {},
+                round: round || null,
+            };
+
+            await Report.findOneAndUpdate({ requestId, analysisType, round: round || null }, reportData, { upsert: true, new: true });
+            console.log(`💾 Saved ${analysisType} report to MongoDB for request ${requestId}`);
+        }
+
+        // 總是保存到文件快取（包含 marketType）
+        saveCachedAnalysis(ticker, date, analysisType, result, round, marketType);
+    } catch (error) {
+        console.error(`❌ Failed to save ${analysisType} report:`, error);
+        // 即使失敗，也嘗試保存到文件作為備用
+        saveCachedAnalysis(ticker, date, analysisType, result, round, marketType);
+    }
+}
+
+async function updateRequestStatus(
+    requestId: string,
+    status: string,
+    progress: number = 0,
+    currentStep: string = "",
+    error: string = "",
+    tokenUsage?: { inputTokens: number; outputTokens: number; totalTokens: number },
+    payload?: any // Optional payload for SSE events
+): Promise<void> {
+    try {
+        const updateData: any = {
+            status,
+            progress,
+            currentStep,
+            error,
+            updatedAt: new Date(),
+        };
+
+        // 如果提供了 tokenUsage，則更新
+        if (tokenUsage) {
+            updateData.tokenUsage = tokenUsage;
+        }
+
+        await Request.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
+        console.log(`📊 Updated request ${requestId} status: ${status} (${progress}%) ${tokenUsage ? `| Tokens: ${tokenUsage.totalTokens}` : ""}`);
+
+        // Emit real-time event
+        statusEmitter.emit(`status:${requestId}`, {
+            requestId,
+            status,
+            progress,
+            currentStep,
+            error,
+            tokenUsage,
+            data: payload, // Include the payload data (reports, etc.)
+            timestamp: new Date().toISOString(),
+        });
+    } catch (error) {
+        console.error(`❌ Failed to update request status in MongoDB:`, error);
+    }
+}
+// Type definitions
 
 // Load environment variables
 dotenv.config();
 
-// Create LLM factory functions
-const createQuickThinkingLLM = () => new ChatGoogleGenerativeAI({
-    model: "gemini-2.0-flash-lite",
-    temperature: 0.3, // Lower temperature for quick, focused analysis
-    maxOutputTokens: 8192, // Maximum output tokens to prevent truncation
-    apiKey: process.env.GOOGLE_GENAI_API_KEY,
-});
+// Connect to MongoDB
+mongoose
+    .connect(process.env.MONGODB_URI || "mongodb://localhost:27017/tradingagent", {
+        // Mongoose 6+ doesn't need these options, but keeping for compatibility
+    })
+    .then(() => {
+        console.log("📊 Connected to MongoDB");
+    })
+    .catch((error) => {
+        console.error("❌ MongoDB connection error:", error);
+        process.exit(1);
+    });
 
-const createDeepThinkingLLM = () => new ChatGoogleGenerativeAI({
-    model: "gemini-2.0-flash-lite", // Using same model for now, can be upgraded to more powerful model when available
-    temperature: 0.7, // Higher temperature for creative, complex reasoning
-    maxOutputTokens: 8192, // Maximum output tokens to prevent truncation
-    apiKey: process.env.GOOGLE_GENAI_API_KEY,
-});
+// Create LLM factory functions
+const createQuickThinkingLLM = () =>
+    new ChatGoogleGenerativeAI({
+        model: "gemini-2.0-flash-lite",
+        temperature: 0.3, // Lower temperature for quick, focused analysis
+        maxOutputTokens: 8192, // Maximum output tokens to prevent truncation
+        apiKey: process.env.GOOGLE_GENAI_API_KEY,
+    });
+
+const createDeepThinkingLLM = () =>
+    new ChatGoogleGenerativeAI({
+        model: "gemini-2.0-flash-lite", // Using same model for now, can be upgraded to more powerful model when available
+        temperature: 0.7, // Higher temperature for creative, complex reasoning
+        maxOutputTokens: 8192, // Maximum output tokens to prevent truncation
+        apiKey: process.env.GOOGLE_GENAI_API_KEY,
+    });
 
 // Global configuration - individual virtual modes for each function
 const VIRTUAL_MODE_MARKET = process.env.VIRTUAL_MODE_MARKET === "true" || false;
@@ -191,8 +367,8 @@ const VIRTUAL_MODE_NEUTRAL = process.env.VIRTUAL_MODE_NEUTRAL === "true" || fals
 const VIRTUAL_MODE_RISK_JUDGE = process.env.VIRTUAL_MODE_RISK_JUDGE === "true" || false;
 
 // Debate configuration
-const MAX_DEBATE_ROUNDS = parseInt(process.env.MAX_DEBATE_ROUNDS || '1', 10);
-const MAX_RISK_DEBATE_ROUNDS = parseInt(process.env.MAX_RISK_DEBATE_ROUNDS || '1', 10);
+const MAX_DEBATE_ROUNDS = parseInt(process.env.MAX_DEBATE_ROUNDS || "1", 10);
+const MAX_RISK_DEBATE_ROUNDS = parseInt(process.env.MAX_RISK_DEBATE_ROUNDS || "1", 10);
 
 // 通用函數：保存數據到檔案
 function saveDataToFile(filePath: string, data: any, folderPath?: string): void {
@@ -203,7 +379,7 @@ function saveDataToFile(filePath: string, data: any, folderPath?: string): void 
         }
 
         // 將數據序列化為 JSON 並寫入檔案
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
         console.log(`💾 Data saved to ${filePath}`);
     } catch (error) {
         console.error(`❌ Failed to save data to file:`, error);
@@ -211,14 +387,27 @@ function saveDataToFile(filePath: string, data: any, folderPath?: string): void 
 }
 
 // 通用函數：獲取快取的分析報告
-function getCachedAnalysis(ticker: string, date: string, analysisType: string, round?: number): AnalysisResult | null {
+async function getCachedAnalysis(ticker: string, date: string, analysisType: string, round?: number, marketType?: string): Promise<AnalysisResult | null> {
     try {
-        const roundSuffix = round !== undefined ? `_round${round}` : '';
-        const cacheFilePath = path.join(__dirname, "..", "logs", ticker, date, `${analysisType}_report${roundSuffix}.json`);
+        // 1. Try file cache first
+        const roundSuffix = round !== undefined ? `_round${round}` : "";
+        const cacheFilePath = path.join(__dirname, "..", "logs", marketType || "unknown", ticker, date, `${analysisType}_report${roundSuffix}.json`);
         if (fs.existsSync(cacheFilePath)) {
-            const cachedData = JSON.parse(fs.readFileSync(cacheFilePath, 'utf-8'));
-            console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${date}${round !== undefined ? ` (round ${round})` : ''}`);
+            const cachedData = JSON.parse(fs.readFileSync(cacheFilePath, "utf-8"));
+            console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${date}${round !== undefined ? ` (round ${round})` : ""}${marketType ? ` (${marketType})` : ""}`);
             return cachedData;
+        }
+
+        // 2. Try MongoDB if file cache missing
+        const query: any = { ticker, date, analysisType, round: round || null };
+        const report = await Report.findOne(query).sort({ createdAt: -1 });
+        if (report) {
+            console.log(`📂 Found cached ${analysisType} analysis in MongoDB for ${ticker} on ${date}`);
+            return {
+                content: report.content,
+                metadata: report.metadata,
+                rawData: report.rawData,
+            } as AnalysisResult;
         }
     } catch (error) {
         console.warn(`⚠️ Failed to load cached ${analysisType} analysis:`, error);
@@ -227,16 +416,16 @@ function getCachedAnalysis(ticker: string, date: string, analysisType: string, r
 }
 
 // 通用函數：保存分析報告到快取
-function saveCachedAnalysis(ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number): void {
+function saveCachedAnalysis(ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number, marketType?: string): void {
     try {
-        const roundSuffix = round !== undefined ? `_round${round}` : '';
-        const cacheFilePath = path.join(__dirname, "..", "logs", ticker, date, `${analysisType}_report${roundSuffix}.json`);
+        const roundSuffix = round !== undefined ? `_round${round}` : "";
+        const cacheFilePath = path.join(__dirname, "..", "logs", marketType || "unknown", ticker, date, `${analysisType}_report${roundSuffix}.json`);
         const cacheDir = path.dirname(cacheFilePath);
         if (!fs.existsSync(cacheDir)) {
             fs.mkdirSync(cacheDir, { recursive: true });
         }
-        fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), 'utf-8');
-        console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${date}${round !== undefined ? ` (round ${round})` : ''}`);
+        fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), "utf-8");
+        console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${date}${round !== undefined ? ` (round ${round})` : ""}${marketType ? ` (${marketType})` : ""}`);
     } catch (error) {
         console.error(`❌ Failed to cache ${analysisType} analysis:`, error);
     }
@@ -360,15 +549,15 @@ function cleanJsonString(jsonString: string): string {
     } catch (error) {
         // If parsing fails, clean up whitespace and newlines
         return jsonString
-            .replace(/\s+/g, ' ')  // Replace multiple whitespace with single space
-            .replace(/\n+/g, ' ')  // Replace newlines with spaces
-            .trim();               // Remove leading/trailing whitespace
+            .replace(/\s+/g, " ") // Replace multiple whitespace with single space
+            .replace(/\n+/g, " ") // Replace newlines with spaces
+            .trim(); // Remove leading/trailing whitespace
     }
 }
 
 // Helper function to normalize line endings by replacing \r\n with \n
 function normalizeLineEndings(text: string): string {
-    return text.replace(/\r\n/g, '\n');
+    return text.replace(/\r\n/g, "\n");
 }
 
 const app = express();
@@ -391,12 +580,14 @@ app.use(morgan(morganFormat, { stream: morganStream })); // Use Winston stream
 console.log("=".repeat(50));
 console.log("🚀 Server starting...");
 console.log("🔧 LLM will be initialized per request");
-console.log(`🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}, Risky=${VIRTUAL_MODE_RISKY}, Safe=${VIRTUAL_MODE_SAFE}, Neutral=${VIRTUAL_MODE_NEUTRAL}, RiskJudge=${VIRTUAL_MODE_RISK_JUDGE}`);
+console.log(
+    `🔧 Virtual modes: Market=${VIRTUAL_MODE_MARKET}, News=${VIRTUAL_MODE_NEWS}, Fundamentals=${VIRTUAL_MODE_FUNDAMENTALS}, Bull=${VIRTUAL_MODE_BULL}, Bear=${VIRTUAL_MODE_BEAR}, ResearchManager=${VIRTUAL_MODE_RESEARCH_MANAGER}, Trader=${VIRTUAL_MODE_TRADER}, Risky=${VIRTUAL_MODE_RISKY}, Safe=${VIRTUAL_MODE_SAFE}, Neutral=${VIRTUAL_MODE_NEUTRAL}, RiskJudge=${VIRTUAL_MODE_RISK_JUDGE}`
+);
 
 // Analysis functions
-const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig): Promise<AnalysisResult> => {
+const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId?: string): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = getCachedAnalysis(ticker, date, "market");
+    const cachedResult = await getCachedAnalysis(ticker, date, "market", undefined, marketConfig.type);
     if (cachedResult) {
         console.log(`📂 Returning cached market analysis for ${ticker} on ${date}`);
         return cachedResult;
@@ -444,7 +635,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
         if (fs.existsSync(indicatorsFilePath)) {
             try {
                 console.log(`📂 Found cached indicators data at ${indicatorsFilePath}, loading from file...`);
-                const cachedData = JSON.parse(fs.readFileSync(indicatorsFilePath, 'utf-8'));
+                const cachedData = JSON.parse(fs.readFileSync(indicatorsFilePath, "utf-8"));
                 stockData = cachedData.stockData;
                 indicators = cachedData.indicators;
                 dataSource = "cache";
@@ -472,7 +663,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
                 symbol: ticker,
                 start_date: startDateStr,
                 end_date: date,
-                marketConfig: marketConfig
+                marketConfig: marketConfig,
             });
             stockData = normalizeLineEndings(stockData);
             console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
@@ -489,7 +680,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
                         symbol: ticker,
                         indicator: trimmedIndicator,
                         curr_date: date,
-                        look_back_days: 30*3,
+                        look_back_days: 30 * 3,
                     });
                     console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
                     return result;
@@ -504,15 +695,15 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             let normalIndicators: string[];
             let bbandsIndicators: string[];
 
-            if (marketConfig.category === 'stock') {
+            if (marketConfig.category === "stock") {
                 // 股票市場指標
                 normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
-            } else if (marketConfig.category === 'commodity') {
+            } else if (marketConfig.category === "commodity") {
                 // 商品市場指標 - 可能更關注波動性和趨勢
                 normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr"];
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
-            } else if (marketConfig.category === 'crypto') {
+            } else if (marketConfig.category === "crypto") {
                 // 加密貨幣市場指標 - 可能更關注波動性和成交量
                 normalIndicators = ["close_50_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
@@ -526,7 +717,7 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             // const normalIndicators = ["close_50_sma"];
 
             // 並行執行普通指標
-            const normalPromises = normalIndicators.map(indicator => fetchIndicator(indicator, ticker, date));
+            const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, date));
 
             // 順序執行 BBANDS 相關指標（實際上只調用一次，但返回三個結果）
             const bbandsResults = [];
@@ -541,14 +732,16 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
 
             // 檢查 indicators 是否為 CSV 格式（基於環境變數）
             const isCsvIndicatorData = process.env.DATA_FORMAT_INDICATOR === "csv";
-            console.info("isCsvIndicatorData", isCsvIndicatorData, process.env.DATA_FORMAT_INDICATOR)
+            console.info("isCsvIndicatorData", isCsvIndicatorData, process.env.DATA_FORMAT_INDICATOR);
 
-            indicators = indicatorResults.map((result, index) => {
-                const processedResult = typeof result === 'string' ? result : JSON.stringify(result);
-                return `${indicatorList[index].trim()}:\n${isCsvIndicatorData ? processedResult : cleanJsonString(processedResult)}`;
-            }).join("\n\n---\n\n");
+            indicators = indicatorResults
+                .map((result, index) => {
+                    const processedResult = typeof result === "string" ? result : JSON.stringify(result);
+                    return `${indicatorList[index].trim()}:\n${isCsvIndicatorData ? processedResult : cleanJsonString(processedResult)}`;
+                })
+                .join("\n\n---\n\n");
             indicators = normalizeLineEndings(indicators);
-            
+
             //const indicators = fs.readFileSync(path.join(__dirname, "..", "logs", "NVDA_indicators.log"), "utf-8");
             console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
             console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);
@@ -567,8 +760,8 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
             ticker,
             date,
             timestamp: new Date().toISOString(),
-            stockData: typeof stockData === 'string' ? stockData : JSON.stringify(stockData),
-            indicators: typeof indicators === 'string' ? indicators : indicators,
+            stockData: typeof stockData === "string" ? stockData : JSON.stringify(stockData),
+            indicators: typeof indicators === "string" ? indicators : indicators,
         };
 
         // 檢查 stockData 是否為 CSV 格式（基於環境變數）
@@ -595,9 +788,9 @@ const analyzeMarket = async (llm: ChatGoogleGenerativeAI, ticker: string, date: 
 
         const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。
 
-專注於技術指標和市場趨勢分析，提供詳細的市場洞察。以下是 ${ticker} 的${marketConfig.category === 'stock' ? '股票' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}數據和技術指標數據：
+專注於技術指標和市場趨勢分析，提供詳細的市場洞察。以下是 ${ticker} 的${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據和技術指標數據：
 
-${marketConfig.category === 'stock' ? '股票' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}數據：
+${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據：
 {stockData}
 
 技術指標數據：
@@ -674,7 +867,7 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "market", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, "market", analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -683,9 +876,9 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig): Promise<AnalysisResult> => {
+const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId?: string): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = getCachedAnalysis(ticker, date, "news");
+    const cachedResult = await getCachedAnalysis(ticker, date, "news", undefined, marketConfig.type);
     if (cachedResult) {
         console.log(`📂 Returning cached news analysis for ${ticker} on ${date}`);
         return cachedResult;
@@ -733,7 +926,7 @@ const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
         if (fs.existsSync(newsFilePath)) {
             try {
                 console.log(`📂 Found cached news data at ${newsFilePath}, loading from file...`);
-                const cachedData = JSON.parse(fs.readFileSync(newsFilePath, 'utf-8'));
+                const cachedData = JSON.parse(fs.readFileSync(newsFilePath, "utf-8"));
                 companyNews = cachedData.companyNews;
                 globalNews = cachedData.globalNews;
                 dataSource = "cache";
@@ -761,7 +954,7 @@ const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
                 query: ticker,
                 start_date: startDateStr,
                 end_date: date,
-                marketConfig: marketConfig
+                marketConfig: marketConfig,
             });
             console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
             //logger.info(companyNews)
@@ -789,8 +982,8 @@ const analyzeNews = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
             ticker,
             date,
             timestamp: new Date().toISOString(),
-            companyNews: typeof companyNews === 'string' ? companyNews : JSON.stringify(companyNews),
-            globalNews: typeof globalNews === 'string' ? globalNews : JSON.stringify(globalNews),
+            companyNews: typeof companyNews === "string" ? companyNews : JSON.stringify(companyNews),
+            globalNews: typeof globalNews === "string" ? globalNews : JSON.stringify(globalNews),
         };
 
         // 立即清理新聞數據以減少 token 使用量
@@ -820,7 +1013,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
-//logger.info(systemMessage);
+        //logger.info(systemMessage);
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
@@ -857,7 +1050,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "news", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, "news", analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -866,9 +1059,9 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig): Promise<AnalysisResult> => {
+const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketConfig: MarketConfig, requestId?: string): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = getCachedAnalysis(ticker, date, "fundamentals");
+    const cachedResult = await getCachedAnalysis(ticker, date, "fundamentals", undefined, marketConfig.type);
     if (cachedResult) {
         console.log(`📂 Returning cached fundamentals analysis for ${ticker} on ${date}`);
         return cachedResult;
@@ -920,7 +1113,7 @@ const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, 
         if (fs.existsSync(fundamentalsFilePath)) {
             try {
                 console.log(`📂 Found cached fundamentals data at ${fundamentalsFilePath}, loading from file...`);
-                const cachedData = JSON.parse(fs.readFileSync(fundamentalsFilePath, 'utf-8'));
+                const cachedData = JSON.parse(fs.readFileSync(fundamentalsFilePath, "utf-8"));
                 fundamentals = cachedData.fundamentals;
                 balanceSheet = cachedData.balanceSheet;
                 cashflow = cachedData.cashflow;
@@ -943,7 +1136,7 @@ const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, 
             console.log(`📊 Fetching fundamentals for ${ticker}`);
             fundamentals = await getFundamentalsTool.invoke({
                 ticker: ticker,
-                marketConfig: marketConfig
+                marketConfig: marketConfig,
             });
             console.log(`📊 Fundamentals result (first 50 chars): ${String(fundamentals).slice(0, 50)}...`);
 
@@ -976,10 +1169,10 @@ const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, 
         const fundamentalsData = {
             ticker,
             timestamp: new Date().toISOString(),
-            fundamentals: typeof fundamentals === 'string' ? fundamentals : JSON.stringify(fundamentals),
-            balanceSheet: typeof balanceSheet === 'string' ? balanceSheet : JSON.stringify(balanceSheet),
-            cashflow: typeof cashflow === 'string' ? cashflow : JSON.stringify(cashflow),
-            incomeStatement: typeof incomeStatement === 'string' ? incomeStatement : JSON.stringify(incomeStatement),
+            fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals),
+            balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
+            cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
+            incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
         };
 
         // 立即清理基本面數據以減少 token 使用量
@@ -998,18 +1191,26 @@ const analyzeFundamentals = async (llm: ChatGoogleGenerativeAI, ticker: string, 
             saveDataToFile(fundamentalsFilePath, fundamentalsData, fundamentalsFolderPath);
         }
 
-        const systemMessage = `您是一位研究員，負責分析${marketConfig.category === 'stock' ? '一家公司的基本面信息' : marketConfig.category === 'commodity' ? '一種商品的基本面信息' : '一種加密貨幣的基本面信息'}。請寫一份關於${marketConfig.category === 'stock' ? '公司' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}基本面信息的綜合報告，例如財務文件、${marketConfig.category === 'stock' ? '公司概況' : marketConfig.category === 'commodity' ? '供應需求動態' : '區塊鏈技術和採用情況'}、基本${marketConfig.category === 'stock' ? '公司' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}財務和${marketConfig.category === 'stock' ? '公司' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}財務歷史，以獲得${marketConfig.category === 'stock' ? '公司' : marketConfig.category === 'commodity' ? '商品' : '加密貨幣'}基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 在 ${date} 的基本面數據：
+        const systemMessage = `您是一位研究員，負責分析${
+            marketConfig.category === "stock" ? "一家公司的基本面信息" : marketConfig.category === "commodity" ? "一種商品的基本面信息" : "一種加密貨幣的基本面信息"
+        }。請寫一份關於${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的綜合報告，例如財務文件、${
+            marketConfig.category === "stock" ? "公司概況" : marketConfig.category === "commodity" ? "供應需求動態" : "區塊鏈技術和採用情況"
+        }、基本${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}財務和${
+            marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"
+        }財務歷史，以獲得${
+            marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"
+        }基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 在 ${date} 的基本面數據：
 
 基本面數據：
 {fundamentals}
 
-${marketConfig.category === 'stock' ? '資產負債表：' : marketConfig.category === 'commodity' ? '供應數據：' : '網路統計：'}
+${marketConfig.category === "stock" ? "資產負債表：" : marketConfig.category === "commodity" ? "供應數據：" : "網路統計："}
 {balanceSheet}
 
-${marketConfig.category === 'stock' ? '現金流量表：' : marketConfig.category === 'commodity' ? '需求數據：' : '交易數據：'}
+${marketConfig.category === "stock" ? "現金流量表：" : marketConfig.category === "commodity" ? "需求數據：" : "交易數據："}
 {cashflow}
 
-${marketConfig.category === 'stock' ? '損益表：' : marketConfig.category === 'commodity' ? '價格歷史：' : '市值數據：'}
+${marketConfig.category === "stock" ? "損益表：" : marketConfig.category === "commodity" ? "價格歷史：" : "市值數據："}
 {incomeStatement}
 
 您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵財務指標、風險評估和交易建議。
@@ -1065,7 +1266,7 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "fundamentals", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, "fundamentals", analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -1074,9 +1275,19 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeBull = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState): Promise<AnalysisResult> => {
+const analyzeBull = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    marketReport: AnalysisResult,
+    newsReport: AnalysisResult,
+    fundamentalsReport: AnalysisResult,
+    debateState: DebateState,
+    requestId?: string
+): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = getCachedAnalysis(ticker, date, "bull", debateState.roundCount);
+    const marketType = marketReport.rawData?.marketConfig?.type || "stock";
+    const cachedResult = await getCachedAnalysis(ticker, date, "bull", debateState.roundCount, marketType);
     if (cachedResult) {
         console.log(`📂 Returning cached bull analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
@@ -1125,14 +1336,17 @@ BULL RECOMMENDATION: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `可用資源：
+            [
+                "human",
+                `可用資源：
 市場研究報告：{marketContent}
 新聞分析報告：{newsContent}
 基本面分析報告：{fundamentalsContent}
 辯論歷史：{debateHistory}
 最後熊市論點：{currentResponse}
 
-請基於提供的數據為 {ticker} 在 {date} 生成 Bull Analyst 的投資論點。`],
+請基於提供的數據為 {ticker} 在 {date} 生成 Bull Analyst 的投資論點。`,
+            ],
         ]);
 
         const chain = prompt.pipe(llm);
@@ -1170,7 +1384,7 @@ BULL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "bull", analysisResult, debateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketType, "bull", analysisResult, debateState.roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1179,9 +1393,19 @@ BULL RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeBear = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState): Promise<AnalysisResult> => {
+const analyzeBear = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    marketReport: AnalysisResult,
+    newsReport: AnalysisResult,
+    fundamentalsReport: AnalysisResult,
+    debateState: DebateState,
+    requestId?: string
+): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = getCachedAnalysis(ticker, date, "bear", debateState.roundCount);
+    const marketType = marketReport.rawData?.marketConfig?.type || "stock";
+    const cachedResult = await getCachedAnalysis(ticker, date, "bear", debateState.roundCount, marketType);
     if (cachedResult) {
         console.log(`📂 Returning cached bear analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
@@ -1230,14 +1454,17 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `可用資源：
+            [
+                "human",
+                `可用資源：
 市場研究報告：{marketContent}
 新聞分析報告：{newsContent}
 基本面分析報告：{fundamentalsContent}
 辯論歷史：{debateHistory}
 最後牛市論點：{currentResponse}
 
-請基於提供的數據為 {ticker} 在 {date} 生成 Bear Analyst 的投資論點。`],
+請基於提供的數據為 {ticker} 在 {date} 生成 Bear Analyst 的投資論點。`,
+            ],
         ]);
 
         const chain = prompt.pipe(llm);
@@ -1275,7 +1502,7 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "bear", analysisResult, debateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketType, "bear", analysisResult, debateState.roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1284,9 +1511,19 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const researchManager = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, debateState: DebateState): Promise<AnalysisResult> => {
+const researchManager = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    marketReport: AnalysisResult,
+    newsReport: AnalysisResult,
+    fundamentalsReport: AnalysisResult,
+    debateState: DebateState,
+    requestId?: string
+): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = getCachedAnalysis(ticker, date, "research_manager", debateState.roundCount);
+    const marketType = marketReport.rawData?.marketConfig?.type || "stock";
+    const cachedResult = await getCachedAnalysis(ticker, date, "research_manager", debateState.roundCount, marketType);
     if (cachedResult) {
         console.log(`📂 Returning cached research manager for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
@@ -1326,7 +1563,9 @@ const researchManager = async (llm: ChatGoogleGenerativeAI, ticker: string, date
 
         // 強制檢查：確保所有內容都不為空
         if (!debateHistory.trim() || !marketContent.trim() || !newsContent.trim() || !fundamentalsContent.trim()) {
-            throw new Error(`Research manager data is empty: debateHistory=${!!debateHistory.trim()}, market=${!!marketContent.trim()}, news=${!!newsContent.trim()}, fundamentals=${!!fundamentalsContent.trim()}`);
+            throw new Error(
+                `Research manager data is empty: debateHistory=${!!debateHistory.trim()}, market=${!!marketContent.trim()}, news=${!!newsContent.trim()}, fundamentals=${!!fundamentalsContent.trim()}`
+            );
         }
 
         const systemMessage = `作為投資組合經理和辯論主持人，您的角色是批判性地評估這輪辯論並做出明確決定：與空頭分析師一致、與多頭分析師一致，或僅在強烈理由的情況下選擇持有。
@@ -1348,7 +1587,10 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `這是辯論歷史：\n{debateHistory}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於公司 {ticker} 在 {date} 的投資決策和計劃是什麼？`],
+            [
+                "human",
+                `這是辯論歷史：\n{debateHistory}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於公司 {ticker} 在 {date} 的投資決策和計劃是什麼？`,
+            ],
         ]);
 
         const chain = prompt.pipe(llm);
@@ -1385,7 +1627,7 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "research_manager", analysisResult, debateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketType, "research_manager", analysisResult, debateState.roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1394,9 +1636,19 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const trader = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, investmentPlan: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult): Promise<AnalysisResult> => {
+const trader = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    investmentPlan: AnalysisResult,
+    marketReport: AnalysisResult,
+    newsReport: AnalysisResult,
+    fundamentalsReport: AnalysisResult,
+    requestId?: string
+): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = getCachedAnalysis(ticker, date, "trader");
+    const marketType = marketReport.rawData?.marketConfig?.type || "stock";
+    const cachedResult = await getCachedAnalysis(ticker, date, "trader", undefined, marketType);
     if (cachedResult) {
         console.log(`📂 Returning cached trader decision for ${ticker} on ${date}`);
         return cachedResult;
@@ -1412,8 +1664,7 @@ const trader = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string,
         console.log(`✅ Trader completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
         return {
-            content:
-                `交易員決策 (${ticker}, ${date})：\n\n基於投資計劃的分析，決定 **買入** 該股票。\n\n交易建議：\n- 行動：立即買入\n- 倉位：中等倉位 (30%)\n- 止損：設置在當前價格的 5% 以下\n\n最終交易提案：**買入**`,
+            content: `交易員決策 (${ticker}, ${date})：\n\n基於投資計劃的分析，決定 **買入** 該股票。\n\n交易建議：\n- 行動：立即買入\n- 倉位：中等倉位 (30%)\n- 止損：設置在當前價格的 5% 以下\n\n最終交易提案：**買入**`,
             metadata: {
                 duration,
                 tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
@@ -1472,7 +1723,10 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `投資計劃：\n{investmentPlanContent}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於 {ticker} 在 {date} 的具體交易決策是什麼？`],
+            [
+                "human",
+                `投資計劃：\n{investmentPlanContent}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於 {ticker} 在 {date} 的具體交易決策是什麼？`,
+            ],
         ]);
 
         const chain = prompt.pipe(llm);
@@ -1509,7 +1763,7 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "trader", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketType, "trader", analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -1518,9 +1772,19 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeRisky = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState): Promise<AnalysisResult> => {
+const analyzeRisky = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    traderDecision: AnalysisResult,
+    marketReport: AnalysisResult,
+    newsReport: AnalysisResult,
+    fundamentalsReport: AnalysisResult,
+    riskDebateState: RiskDebateState,
+    requestId?: string
+): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = getCachedAnalysis(ticker, date, "risky", riskDebateState.roundCount);
+    const cachedResult = await getCachedAnalysis(ticker, date, "risky", riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
         console.log(`📂 Returning cached risky analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
@@ -1556,8 +1820,16 @@ const analyzeRisky = async (llm: ChatGoogleGenerativeAI, ticker: string, date: s
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
         const debateHistory = riskDebateState.history || "無風險辯論歷史";
-        const safeLastPoint = riskDebateState.safeHistory.split('\n').filter(line => line.trim()).pop() || '無';
-        const neutralLastPoint = riskDebateState.neutralHistory.split('\n').filter(line => line.trim()).pop() || '無';
+        const safeLastPoint =
+            riskDebateState.safeHistory
+                .split("\n")
+                .filter((line) => line.trim())
+                .pop() || "無";
+        const neutralLastPoint =
+            riskDebateState.neutralHistory
+                .split("\n")
+                .filter((line) => line.trim())
+                .pop() || "無";
 
         const systemMessage = `您是 Risky Risk Analyst（風險偏好型風險分析師），您的角色是積極倡導高風險高回報機會，強調大膽策略和競爭優勢。在評估交易員的決策或計劃時，專注於潛在上漲、成長潛力和創新收益，即使這些伴隨著較高風險。使用提供的市場數據和情感分析來強化您的論點，並挑戰對立觀點。具體來說，直接回應保守和中性分析師提出的每個點，用數據驅動的反駁和說服性推理進行反擊。強調他們的謹慎可能錯過關鍵機會，或他們的假設可能過於保守。這裡是交易員的決策：
 
@@ -1624,7 +1896,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "risky", analysisResult, riskDebateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", "risky", analysisResult, riskDebateState.roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1633,9 +1905,19 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeSafe = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState): Promise<AnalysisResult> => {
+const analyzeSafe = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    traderDecision: AnalysisResult,
+    marketReport: AnalysisResult,
+    newsReport: AnalysisResult,
+    fundamentalsReport: AnalysisResult,
+    riskDebateState: RiskDebateState,
+    requestId?: string
+): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = getCachedAnalysis(ticker, date, "safe", riskDebateState.roundCount);
+    const cachedResult = await getCachedAnalysis(ticker, date, "safe", riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
         console.log(`📂 Returning cached safe analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
@@ -1671,8 +1953,16 @@ const analyzeSafe = async (llm: ChatGoogleGenerativeAI, ticker: string, date: st
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
         const debateHistory = riskDebateState.history || "無風險辯論歷史";
-        const riskyLastResponse = riskDebateState.riskyHistory.split('\n').filter(line => line.trim()).pop() || '無';
-        const neutralLastResponse = riskDebateState.neutralHistory.split('\n').filter(line => line.trim()).pop() || '無';
+        const riskyLastResponse =
+            riskDebateState.riskyHistory
+                .split("\n")
+                .filter((line) => line.trim())
+                .pop() || "無";
+        const neutralLastResponse =
+            riskDebateState.neutralHistory
+                .split("\n")
+                .filter((line) => line.trim())
+                .pop() || "無";
 
         const systemMessage = `您是 Safe/Conservative Risk Analyst（保守型風險分析師），您的主要目標是保護資產、最小化波動性，並確保穩定、可靠的成長。您優先考慮穩定性、安全性和風險緩解，仔細評估潛在損失、經濟衰退和市場波動。在評估交易員的決策或計劃時，批判性地檢查高風險元素，指出決策可能使公司面臨過度風險的地方，以及更謹慎的替代方案如何能確保長期收益。這裡是交易員的決策：
 
@@ -1739,7 +2029,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "safe", analysisResult, riskDebateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", "safe", analysisResult, riskDebateState.roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1748,9 +2038,19 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeNeutral = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState): Promise<AnalysisResult> => {
+const analyzeNeutral = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    traderDecision: AnalysisResult,
+    marketReport: AnalysisResult,
+    newsReport: AnalysisResult,
+    fundamentalsReport: AnalysisResult,
+    riskDebateState: RiskDebateState,
+    requestId?: string
+): Promise<AnalysisResult> => {
     // 檢查快取 - 基於輪次
-    const cachedResult = getCachedAnalysis(ticker, date, "neutral", riskDebateState.roundCount);
+    const cachedResult = await getCachedAnalysis(ticker, date, "neutral", riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
         console.log(`📂 Returning cached neutral analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
@@ -1786,8 +2086,16 @@ const analyzeNeutral = async (llm: ChatGoogleGenerativeAI, ticker: string, date:
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
         const debateHistory = riskDebateState.history || "無風險辯論歷史";
-        const riskyLastResponse = riskDebateState.riskyHistory.split('\n').filter(line => line.trim()).pop() || '無';
-        const safeLastResponse = riskDebateState.safeHistory.split('\n').filter(line => line.trim()).pop() || '無';
+        const riskyLastResponse =
+            riskDebateState.riskyHistory
+                .split("\n")
+                .filter((line) => line.trim())
+                .pop() || "無";
+        const safeLastResponse =
+            riskDebateState.safeHistory
+                .split("\n")
+                .filter((line) => line.trim())
+                .pop() || "無";
 
         const systemMessage = `您是 Neutral Risk Analyst（中性風險分析師），您的角色是提供平衡的觀點，權衡交易員決策或計劃的潛在收益和風險。您優先考慮全面的方法，評估優缺點，同時考慮更廣泛的市場趨勢、潛在經濟轉變和多元化策略。這裡是交易員的決策：
 
@@ -1854,7 +2162,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "neutral", analysisResult, riskDebateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", "neutral", analysisResult, riskDebateState.roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1863,9 +2171,19 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const riskJudge = async (llm: ChatGoogleGenerativeAI, ticker: string, date: string, traderDecision: AnalysisResult, marketReport: AnalysisResult, newsReport: AnalysisResult, fundamentalsReport: AnalysisResult, riskDebateState: RiskDebateState): Promise<AnalysisResult> => {
+const riskJudge = async (
+    llm: ChatGoogleGenerativeAI,
+    ticker: string,
+    date: string,
+    traderDecision: AnalysisResult,
+    marketReport: AnalysisResult,
+    newsReport: AnalysisResult,
+    fundamentalsReport: AnalysisResult,
+    riskDebateState: RiskDebateState,
+    requestId?: string
+): Promise<AnalysisResult> => {
     // 檢查快取
-    const cachedResult = getCachedAnalysis(ticker, date, "risk_judge");
+    const cachedResult = await getCachedAnalysis(ticker, date, "risk_judge", undefined, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
         console.log(`📂 Returning cached risk judge for ${ticker} on ${date}`);
         return cachedResult;
@@ -1969,7 +2287,7 @@ RISK LEVEL: **低/中/高**
         };
 
         // 保存快取
-        saveCachedAnalysis(ticker, date, "risk_judge", analysisResult);
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", "risk_judge", analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -1978,73 +2296,77 @@ RISK LEVEL: **低/中/高**
     }
 };
 
-app.get("/analyze", async (req: Request, res: Response) => {
-    const { ticker, date, marketType, requestId } = req.query as { 
-        ticker?: string; 
-        date?: string; 
-        marketType?: string; 
-        requestId?: string 
-    };
-    console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date} (market: ${marketType})`);
+// Background analysis processing function
+class TokenTracker {
+    private usage: TokenUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
 
-    if (!ticker || !date || !marketType) {
-        console.warn(`⚠️ [${requestId}] Missing required parameters: ticker=${ticker}, date=${date}, marketType=${marketType}`);
-        return res.status(400).json({ error: "Ticker, date, and marketType are required" });
+    add(newUsage: TokenUsage) {
+        this.usage.inputTokens += newUsage.inputTokens;
+        this.usage.outputTokens += newUsage.outputTokens;
+        this.usage.totalTokens += newUsage.totalTokens;
     }
 
-    // 驗證市場類型
-    if (!Object.values(MarketType).includes(marketType as MarketType)) {
-        console.warn(`⚠️ [${requestId}] Invalid market type: ${marketType}`);
-        return res.status(400).json({ error: "Invalid market type" });
+    get() {
+        return { ...this.usage };
     }
+}
 
-    // 獲取市場配置
-    const marketConfig = MARKET_CONFIGS[marketType as MarketType];
-
-    // Set headers for Server-Sent Events
-    res.writeHead(200, {
-        "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache",
-        Connection: "keep-alive",
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Headers": "Cache-Control",
-    });
-
-    const sendProgress = (type: string, data: any) => {
-        const eventData = JSON.stringify({
-            requestId,
-            type,
-            data,
-            timestamp: new Date().toISOString(),
-        });
-        res.write(`data: ${eventData}\n\n`);
-        console.log(`📤 [${requestId}] Sent ${type} progress update`);
-    };
-
+// Background analysis processing function
+async function processAnalysis(requestId: string, ticker: string, date: string, marketType: string): Promise<void> {
     const startTime = Date.now();
+    const tokenTracker = new TokenTracker();
 
     try {
-        // Create different LLM instances for different thinking modes
+        console.log(`🚀 [${requestId}] Starting background analysis for ${ticker} on ${date}`);
+
+        // Update status to processing
+        await updateRequestStatus(requestId, "processing", 5, "Initializing analysis", "", tokenTracker.get(), { ticker, date, marketType });
+
+        // Get market config
+        const marketConfig = MARKET_CONFIGS[marketType as MarketType];
+
+        // Create LLM instances
         const quickThinkingLLM = createQuickThinkingLLM();
         const deepThinkingLLM = createDeepThinkingLLM();
 
-        console.log(`🤖 [${requestId}] Created quick and deep thinking LLM instances`);
+        // Step 1: Market Analysis
+        await updateRequestStatus(requestId, "processing", 10, "Analyzing market data", "", tokenTracker.get(), { stepId: "market", stepStatus: "processing", step: "market_start" });
+        const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date, marketConfig, requestId);
 
-        // Start analyses sequentially to avoid data corruption
-        // Use quick thinking LLM for data collection and basic analysis
-        sendProgress("market_start", { ticker, date });
-        const marketReport = await analyzeMarket(quickThinkingLLM, ticker, date, marketConfig);
-        sendProgress("market_complete", { report: marketReport });
+        tokenTracker.add(marketReport.metadata.tokenUsage);
+        await updateRequestStatus(requestId, "processing", 25, "Market analysis completed", "", tokenTracker.get(), {
+            stepId: "market",
+            stepStatus: "completed",
+            step: "market_complete",
+            report: marketReport,
+        });
 
-        sendProgress("news_start", { ticker, date });
-        const newsReport = await analyzeNews(quickThinkingLLM, ticker, date, marketConfig);
-        sendProgress("news_complete", { report: newsReport });
+        // Step 2: News Analysis
+        await updateRequestStatus(requestId, "processing", 25, "Analyzing news data", "", tokenTracker.get(), { stepId: "news", stepStatus: "processing", step: "news_start" });
+        const newsReport = await analyzeNews(quickThinkingLLM, ticker, date, marketConfig, requestId);
 
-        sendProgress("fundamentals_start", { ticker });
-        const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date, marketConfig);
-        sendProgress("fundamentals_complete", { report: fundamentalsReport });
+        tokenTracker.add(newsReport.metadata.tokenUsage);
+        await updateRequestStatus(requestId, "processing", 40, "News analysis completed", "", tokenTracker.get(), {
+            stepId: "news",
+            stepStatus: "completed",
+            step: "news_complete",
+            report: newsReport,
+        });
 
-        // Debate rounds (Bull vs Bear analysis)
+        // Step 3: Fundamentals Analysis
+        await updateRequestStatus(requestId, "processing", 40, "Analyzing fundamentals", "", tokenTracker.get(), { stepId: "fundamentals", stepStatus: "processing", step: "fundamentals_start" });
+        const fundamentalsReport = await analyzeFundamentals(quickThinkingLLM, ticker, date, marketConfig, requestId);
+
+        tokenTracker.add(fundamentalsReport.metadata.tokenUsage);
+        await updateRequestStatus(requestId, "processing", 50, "Fundamentals analysis completed", "", tokenTracker.get(), {
+            stepId: "fundamentals",
+            stepStatus: "completed",
+            step: "fundamentals_complete",
+            report: fundamentalsReport,
+        });
+
+        // Step 4: Bull/Bear Debate
+        await updateRequestStatus(requestId, "processing", 50, "Bull/Bear debate", "", tokenTracker.get(), { step: "debate_start" });
         let debateState: DebateState = {
             history: "",
             bullHistory: "",
@@ -2054,50 +2376,85 @@ app.get("/analyze", async (req: Request, res: Response) => {
             roundCount: 0,
         };
 
-        // Arrays to store all reports for token calculation
-        const bullReports: any[] = [];
-        const bearReports: any[] = [];
-
-        console.log(`🎭 [${requestId}] Starting debate with ${MAX_DEBATE_ROUNDS} rounds`);
-
         for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
-            console.log(`🔄 [${requestId}] Debate round ${round}/${MAX_DEBATE_ROUNDS}`);
+            // Bull analysis
+            await updateRequestStatus(requestId, "processing", 50 + (round / MAX_DEBATE_ROUNDS) * 5, `Bull analysis round ${round}`, "", tokenTracker.get(), {
+                stepId: "bull",
+                stepStatus: "processing",
+                step: "bull_start",
+                round,
+            });
+            const bullReport = await analyzeBull(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
 
-            // Bull analysis - use quick thinking for debate
-            sendProgress("bull_start", { ticker, date, round });
-            const bullReport = await analyzeBull(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
-            bullReports.push(bullReport);
-            sendProgress("bull_complete", { report: bullReport, round });
+            tokenTracker.add(bullReport.metadata.tokenUsage);
+            await updateRequestStatus(requestId, "processing", 50 + (round / MAX_DEBATE_ROUNDS) * 5 + 1, `Bull analysis round ${round} completed`, "", tokenTracker.get(), {
+                stepId: "bull",
+                stepStatus: "completed",
+                step: "bull_complete",
+                report: bullReport,
+                round,
+            });
 
-            // Update debate state with bull's response
+            // Update debate state
             debateState.history += `\nRound ${round} - Bull: ${bullReport.content}`;
+            debateState.bullHistory += `\nRound ${round}: ${bullReport.content}`;
             debateState.currentResponse = bullReport.content;
             debateState.roundCount = round;
 
-            // Bear analysis (responds to bull) - use quick thinking for debate
-            sendProgress("bear_start", { ticker, date, round });
-            const bearReport = await analyzeBear(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
-            bearReports.push(bearReport);
-            sendProgress("bear_complete", { report: bearReport, round });
+            // Bear analysis
+            await updateRequestStatus(requestId, "processing", 50 + (round / MAX_DEBATE_ROUNDS) * 5 + 2, `Bear analysis round ${round}`, "", tokenTracker.get(), {
+                stepId: "bear",
+                stepStatus: "processing",
+                step: "bear_start",
+                round,
+            });
+            const bearReport = await analyzeBear(quickThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
 
-            // Update debate state with bear's response
+            tokenTracker.add(bearReport.metadata.tokenUsage);
+            await updateRequestStatus(requestId, "processing", 50 + (round / MAX_DEBATE_ROUNDS) * 5 + 3, `Bear analysis round ${round} completed`, "", tokenTracker.get(), {
+                stepId: "bear",
+                stepStatus: "completed",
+                step: "bear_complete",
+                report: bearReport,
+                round,
+            });
+
+            // Update debate state
             debateState.history += `\nRound ${round} - Bear: ${bearReport.content}`;
+            debateState.bearHistory += `\nRound ${round}: ${bearReport.content}`;
             debateState.currentResponse = bearReport.content;
         }
 
-        console.log(`✅ [${requestId}] Debate completed with ${MAX_DEBATE_ROUNDS} rounds`);
+        // Step 5: Research Manager
+        await updateRequestStatus(requestId, "processing", 65, "Research manager evaluation", "", tokenTracker.get(), {
+            stepId: "research_manager",
+            stepStatus: "processing",
+            step: "research_manager_start",
+        });
+        const investmentPlan = await researchManager(deepThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState, requestId);
 
-        // Research Manager (evaluates debate and creates investment plan) - use deep thinking for complex decision making
-        sendProgress("research_manager_start", { ticker, date });
-        const investmentPlan = await researchManager(deepThinkingLLM, ticker, date, marketReport, newsReport, fundamentalsReport, debateState);
-        sendProgress("research_manager_complete", { report: investmentPlan });
+        tokenTracker.add(investmentPlan.metadata.tokenUsage);
+        await updateRequestStatus(requestId, "processing", 75, "Research manager completed", "", tokenTracker.get(), {
+            stepId: "research_manager",
+            stepStatus: "completed",
+            step: "research_manager_complete",
+            report: investmentPlan,
+        });
 
-        // Trader (makes specific trading decision based on investment plan) - use deep thinking for detailed analysis
-        sendProgress("trader_start", { ticker, date });
-        const traderDecision = await trader(deepThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport);
-        sendProgress("trader_complete", { report: traderDecision });
+        // Step 6: Trader Decision
+        await updateRequestStatus(requestId, "processing", 75, "Trader decision making", "", tokenTracker.get(), { stepId: "trader", stepStatus: "processing", step: "trader_start" });
+        const traderDecision = await trader(deepThinkingLLM, ticker, date, investmentPlan, marketReport, newsReport, fundamentalsReport, requestId);
 
-        // Risk Analysis Debate (Risky vs Safe vs Neutral analysis)
+        tokenTracker.add(traderDecision.metadata.tokenUsage);
+        await updateRequestStatus(requestId, "processing", 85, "Trader decision completed", "", tokenTracker.get(), {
+            stepId: "trader",
+            stepStatus: "completed",
+            step: "trader_complete",
+            report: traderDecision,
+        });
+
+        // Step 7: Risk Analysis Debate
+        await updateRequestStatus(requestId, "processing", 85, "Risk analysis debate", "", tokenTracker.get(), { step: "risk_debate_start" });
         let riskDebateState: RiskDebateState = {
             history: "",
             riskyHistory: "",
@@ -2109,141 +2466,255 @@ app.get("/analyze", async (req: Request, res: Response) => {
             roundCount: 0,
         };
 
-        // Arrays to store all risk analysis reports for token calculation
-        const riskyReports: any[] = [];
-        const safeReports: any[] = [];
-        const neutralReports: any[] = [];
-
-        console.log(`⚠️ [${requestId}] Starting risk analysis debate with ${MAX_RISK_DEBATE_ROUNDS} rounds`);
-
         for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
-            console.log(`🔄 [${requestId}] Risk debate round ${round}/${MAX_RISK_DEBATE_ROUNDS}`);
-
-            // Risky analysis - use quick thinking for risk assessment
-            sendProgress("risky_analyst_start", { ticker, date, round });
-            const riskyReport = await analyzeRisky(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
-            riskyReports.push(riskyReport);
-            sendProgress("risky_analyst_complete", { report: riskyReport, round });
-
-            // Update risk debate state with risky's response
-            riskDebateState.history += `\nRound ${round} - Risky: ${riskyReport.content}`;
-            riskDebateState.currentResponse = riskyReport.content;
-            riskDebateState.latestSpeaker = "Risky";
             riskDebateState.roundCount = round;
-            riskDebateState.count++;
 
-            // Safe analysis (responds to risky) - use quick thinking for risk assessment
-            sendProgress("safe_analyst_start", { ticker, date, round });
-            const safeReport = await analyzeSafe(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
-            safeReports.push(safeReport);
-            sendProgress("safe_analyst_complete", { report: safeReport, round });
+            // Risky analysis
+            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3, `Risky analysis round ${round}`, "", tokenTracker.get(), {
+                stepId: "risky_analyst",
+                stepStatus: "processing",
+                step: "risky_analyst_start",
+                round,
+            });
+            const riskyReport = await analyzeRisky(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
 
-            // Update risk debate state with safe's response
+            tokenTracker.add(riskyReport.metadata.tokenUsage);
+            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 1, `Risky analysis round ${round} completed`, "", tokenTracker.get(), {
+                stepId: "risky_analyst",
+                stepStatus: "completed",
+                step: "risky_analyst_complete",
+                report: riskyReport,
+                round,
+            });
+
+            riskDebateState.history += `\nRound ${round} - Risky: ${riskyReport.content}`;
+            riskDebateState.riskyHistory += `\nRound ${round}: ${riskyReport.content}`;
+            riskDebateState.latestSpeaker = "Risky";
+
+            // Safe analysis
+            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 1.5, `Safe analysis round ${round}`, "", tokenTracker.get(), {
+                stepId: "safe_analyst",
+                stepStatus: "processing",
+                step: "safe_analyst_start",
+                round,
+            });
+            const safeReport = await analyzeSafe(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
+
+            tokenTracker.add(safeReport.metadata.tokenUsage);
+            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 2, `Safe analysis round ${round} completed`, "", tokenTracker.get(), {
+                stepId: "safe_analyst",
+                stepStatus: "completed",
+                step: "safe_analyst_complete",
+                report: safeReport,
+                round,
+            });
+
             riskDebateState.history += `\nRound ${round} - Safe: ${safeReport.content}`;
-            riskDebateState.currentResponse = safeReport.content;
+            riskDebateState.safeHistory += `\nRound ${round}: ${safeReport.content}`;
             riskDebateState.latestSpeaker = "Safe";
-            riskDebateState.count++;
 
-            // Neutral analysis (responds to safe) - use quick thinking for risk assessment
-            sendProgress("neutral_analyst_start", { ticker, date, round });
-            const neutralReport = await analyzeNeutral(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
-            neutralReports.push(neutralReport);
-            sendProgress("neutral_analyst_complete", { report: neutralReport, round });
+            // Neutral analysis
+            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 2.5, `Neutral analysis round ${round}`, "", tokenTracker.get(), {
+                stepId: "neutral_analyst",
+                stepStatus: "processing",
+                step: "neutral_analyst_start",
+                round,
+            });
+            const neutralReport = await analyzeNeutral(quickThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
 
-            // Update risk debate state with neutral's response
+            tokenTracker.add(neutralReport.metadata.tokenUsage);
+            await updateRequestStatus(requestId, "processing", 85 + (round / MAX_RISK_DEBATE_ROUNDS) * 3 + 3, `Neutral analysis round ${round} completed`, "", tokenTracker.get(), {
+                stepId: "neutral_analyst",
+                stepStatus: "completed",
+                step: "neutral_analyst_complete",
+                report: neutralReport,
+                round,
+            });
+
             riskDebateState.history += `\nRound ${round} - Neutral: ${neutralReport.content}`;
-            riskDebateState.currentResponse = neutralReport.content;
+            riskDebateState.neutralHistory += `\nRound ${round}: ${neutralReport.content}`;
             riskDebateState.latestSpeaker = "Neutral";
-            riskDebateState.count++;
         }
 
-        console.log(`✅ [${requestId}] Risk debate completed with ${MAX_RISK_DEBATE_ROUNDS} rounds`);
+        // Step 8: Risk Judge Final Decision
+        await updateRequestStatus(requestId, "processing", 95, "Final risk assessment", "", tokenTracker.get(), { stepId: "risk_judge", stepStatus: "processing", step: "risk_judge_start" });
+        const riskJudgeReport = await riskJudge(deepThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState, requestId);
 
-        // Risk Judge (final risk assessment) - use deep thinking for final complex evaluation
-        sendProgress("risk_judge_start", { ticker, date });
-        const riskAssessment = await riskJudge(deepThinkingLLM, ticker, date, traderDecision, marketReport, newsReport, fundamentalsReport, riskDebateState);
-        sendProgress("risk_judge_complete", { report: riskAssessment });
+        tokenTracker.add(riskJudgeReport.metadata.tokenUsage);
+        await updateRequestStatus(requestId, "processing", 98, "Risk judge completed", "", tokenTracker.get(), {
+            stepId: "risk_judge",
+            stepStatus: "completed",
+            step: "risk_judge_complete",
+            report: riskJudgeReport,
+        });
 
-        const totalDuration = Date.now() - startTime;
-        console.log(`✅ [${requestId}] All analysis completed successfully in ${totalDuration}ms`);
-        console.log(`⏱️ [${requestId}] Time breakdown:`);
-        console.log(`   📈 Market analysis: ${marketReport.metadata.duration}ms`);
-        console.log(`   📰 News analysis: ${newsReport.metadata.duration}ms`);
-        console.log(`   📊 Fundamentals analysis: ${fundamentalsReport.metadata.duration}ms`);
-        console.log(`   🧠 Research manager: ${investmentPlan.metadata.duration}ms`);
-        console.log(`   💼 Trader: ${traderDecision.metadata.duration}ms`);
-        console.log(`   ⚠️ Risk assessment: ${riskAssessment.metadata.duration}ms`);
-        console.log(`   🔄 Total: ${totalDuration}ms`);
+        // Complete
+        const duration = Date.now() - startTime;
+        await updateRequestStatus(requestId, "completed", 100, "Analysis completed", "", tokenTracker.get(), { step: "complete", duration, ticker, date });
 
-        // 計算總TOKEN使用量
-        const totalTokenUsage = {
-            inputTokens: marketReport.metadata.tokenUsage.inputTokens +
-                        newsReport.metadata.tokenUsage.inputTokens +
-                        fundamentalsReport.metadata.tokenUsage.inputTokens +
-                        investmentPlan.metadata.tokenUsage.inputTokens +
-                        traderDecision.metadata.tokenUsage.inputTokens +
-                        riskAssessment.metadata.tokenUsage.inputTokens +
-                        // 添加 Bull 和 Bear 報告的 token
-                        bullReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0) +
-                        bearReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0) +
-                        // 添加風險分析師報告的 token
-                        riskyReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0) +
-                        safeReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0) +
-                        neutralReports.reduce((sum, report) => sum + report.metadata.tokenUsage.inputTokens, 0),
-            outputTokens: marketReport.metadata.tokenUsage.outputTokens +
-                         newsReport.metadata.tokenUsage.outputTokens +
-                         fundamentalsReport.metadata.tokenUsage.outputTokens +
-                         investmentPlan.metadata.tokenUsage.outputTokens +
-                         traderDecision.metadata.tokenUsage.outputTokens +
-                         riskAssessment.metadata.tokenUsage.outputTokens +
-                         // 添加 Bull 和 Bear 報告的 token
-                         bullReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0) +
-                         bearReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0) +
-                         // 添加風險分析師報告的 token
-                         riskyReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0) +
-                         safeReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0) +
-                         neutralReports.reduce((sum, report) => sum + report.metadata.tokenUsage.outputTokens, 0),
-            totalTokens: marketReport.metadata.tokenUsage.totalTokens +
-                        newsReport.metadata.tokenUsage.totalTokens +
-                        fundamentalsReport.metadata.tokenUsage.totalTokens +
-                        investmentPlan.metadata.tokenUsage.totalTokens +
-                        traderDecision.metadata.tokenUsage.totalTokens +
-                        riskAssessment.metadata.tokenUsage.totalTokens +
-                        // 添加 Bull 和 Bear 報告的 token
-                        bullReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0) +
-                        bearReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0) +
-                        // 添加風險分析師報告的 token
-                        riskyReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0) +
-                        safeReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0) +
-                        neutralReports.reduce((sum, report) => sum + report.metadata.tokenUsage.totalTokens, 0),
-        };
+        console.log(`✅ [${requestId}] Analysis completed successfully in ${duration}ms`);
+    } catch (error) {
+        const duration = Date.now() - startTime;
+        console.error(`❌ [${requestId}] Analysis failed after ${duration}ms:`, error);
+        await updateRequestStatus(requestId, "failed", 0, "Analysis failed", (error as Error).message, tokenTracker.get());
+    }
+}
 
-        console.log(`📊 [${requestId}] Token usage summary:`);
-        console.log(`   📥 Input tokens: ${totalTokenUsage.inputTokens}`);
-        console.log(`   📤 Output tokens: ${totalTokenUsage.outputTokens}`);
-        console.log(`   🔄 Total tokens: ${totalTokenUsage.totalTokens}`);
+// Helper to generate workflow steps
+function generateWorkflow(marketType: string) {
+    const steps = [
+        { id: "market", label: "Market Analysis", description: "Analyzing market data and trends" },
+        { id: "news", label: "News Analysis", description: "Analyzing latest news and sentiment" },
+        { id: "fundamentals", label: "Fundamentals", description: "Analyzing financial statements" },
+        { id: "bull", label: "Bull Analysis", description: "Generating bullish arguments" },
+        { id: "bear", label: "Bear Analysis", description: "Generating bearish arguments" },
+        { id: "research_manager", label: "Research Manager", description: "Synthesizing research" },
+        { id: "trader", label: "Trader Decision", description: "Making trading decisions" },
+        { id: "risky_analyst", label: "Risky Analyst", description: "High risk perspective" },
+        { id: "safe_analyst", label: "Safe Analyst", description: "Low risk perspective" },
+        { id: "neutral_analyst", label: "Neutral Analyst", description: "Balanced perspective" },
+        { id: "risk_judge", label: "Risk Judge", description: "Final risk assessment" },
+    ];
+    return steps.map((step) => ({ ...step, status: "idle" }));
+}
 
-        // Send completion signal
-        sendProgress("complete", {
-            totalDuration,
+// New async endpoints
+app.post("/analyze", async (req: Request, res: Response) => {
+    const { ticker, date, marketType } = req.body as {
+        ticker?: string;
+        date?: string;
+        marketType?: string;
+    };
+
+    if (!ticker || !date || !marketType) {
+        console.warn(`⚠️ Missing required parameters: ticker=${ticker}, date=${date}, marketType=${marketType}`);
+        return res.status(400).json({ error: "Ticker, date, and marketType are required" });
+    }
+
+    // Validate market type
+    if (!Object.values(MarketType).includes(marketType as MarketType)) {
+        console.warn(`⚠️ Invalid market type: ${marketType}`);
+        return res.status(400).json({ error: "Invalid market type" });
+    }
+
+    // Generate unique request ID
+    const requestId = crypto.randomUUID();
+    console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date} (market: ${marketType})`);
+    try {
+        // Generate workflow
+        const workflow = generateWorkflow(marketType);
+
+        // Create request record in MongoDB with metadata and workflow
+        await Request.create({
+            requestId,
             ticker,
             date,
-            totalTokenUsage,
+            marketType,
+            status: "pending",
+            progress: 0,
+            currentStep: "Request queued",
+            workflow,
         });
 
-        res.end();
+        // Start background processing
+        processAnalysis(requestId, ticker, date, marketType);
+
+        // Return request ID and workflow immediately
+        res.json({
+            requestId,
+            status: "accepted",
+            message: "Analysis started. Use GET /status/:requestId to check progress.",
+            workflow,
+        });
     } catch (error) {
-        const totalDuration = Date.now() - startTime;
-        console.error(`❌ [${requestId}] Analysis failed after ${totalDuration}ms:`, (error as Error).message);
-        console.error(`❌ [${requestId}] Stack trace:`, (error as Error).stack);
+        console.error(`❌ Failed to start analysis:`, error);
+        res.status(500).json({ error: "Failed to start analysis" });
+    }
+});
 
-        sendProgress("error", {
-            message: (error as Error).message,
-            requestId: requestId,
-            duration: totalDuration,
-        });
+// SSE Endpoint for real-time updates
+app.get("/events/:requestId", (req: Request, res: Response) => {
+    const { requestId } = req.params;
 
-        res.end();
+    // SSE Headers
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+
+    console.log(`🔌 [${requestId}] Client connected to SSE stream`);
+
+    // Send initial connection message
+    res.write(`data: ${JSON.stringify({ type: "connected", requestId, timestamp: new Date().toISOString() })}\n\n`);
+
+    // Listener for status updates
+    const listener = (data: any) => {
+        res.write(`data: ${JSON.stringify(data)}\n\n`);
+
+        // If completed or failed, close connection after a short delay to ensure message is received
+        if (data.status === "completed" || data.status === "failed") {
+            setTimeout(() => {
+                res.end();
+            }, 1000);
+        }
+    };
+
+    // Register listener
+    statusEmitter.on(`status:${requestId}`, listener);
+
+    // Cleanup on close
+    req.on("close", () => {
+        console.log(`🔌 [${requestId}] Client disconnected from SSE stream`);
+        statusEmitter.off(`status:${requestId}`, listener);
+    });
+});
+
+app.get("/status/:requestId", async (req: Request, res: Response) => {
+    const { requestId } = req.params;
+
+    try {
+        const request = await Request.findOne({ requestId });
+
+        if (!request) {
+            return res.status(404).json({ error: "Request not found" });
+        }
+
+        const response: any = {
+            requestId: request.requestId,
+            status: request.status,
+            progress: request.progress,
+            currentStep: request.currentStep,
+            workflow: request.workflow, // Return workflow in status check
+            createdAt: request.createdAt,
+            updatedAt: request.updatedAt,
+        };
+
+        // Include token usage if available
+        if (request.tokenUsage) {
+            response.tokenUsage = request.tokenUsage;
+        }
+
+        // If completed, include reports
+        if (request.status === "completed") {
+            const reports = await Report.find({ requestId }).sort({ createdAt: 1 });
+            response.reports = reports.map((report) => ({
+                analysisType: report.analysisType,
+                content: report.content,
+                metadata: report.metadata,
+                round: report.round,
+                createdAt: report.createdAt,
+            }));
+        }
+
+        // If failed, include error
+        if (request.status === "failed") {
+            response.error = request.error;
+        }
+
+        res.json(response);
+    } catch (error) {
+        console.error(`❌ Failed to get status for ${requestId}:`, error);
+        res.status(500).json({ error: "Failed to get status" });
     }
 });
 

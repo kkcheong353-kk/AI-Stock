@@ -77,18 +77,11 @@ interface AnalysisState {
   } | null
 }
 
-interface ProgressState {
-  market: 'idle' | 'processing' | 'completed'
-  news: 'idle' | 'processing' | 'completed'
-  fundamentals: 'idle' | 'processing' | 'completed'
-  bull: 'idle' | 'processing' | 'completed'
-  bear: 'idle' | 'processing' | 'completed'
-  researchManager: 'idle' | 'processing' | 'completed'
-  trader: 'idle' | 'processing' | 'completed'
-  riskyAnalyst: 'idle' | 'processing' | 'completed'
-  safeAnalyst: 'idle' | 'processing' | 'completed'
-  neutralAnalyst: 'idle' | 'processing' | 'completed'
-  riskJudge: 'idle' | 'processing' | 'completed'
+interface WorkflowStep {
+  id: string
+  label: string
+  status: 'idle' | 'processing' | 'completed' | 'failed'
+  description?: string
 }
 
 const analysis = reactive<AnalysisState>({
@@ -108,19 +101,7 @@ const analysis = reactive<AnalysisState>({
   totalTokenUsage: null
 })
 
-const progress = reactive<ProgressState>({
-  market: 'idle',
-  news: 'idle',
-  fundamentals: 'idle',
-  bull: 'idle',
-  bear: 'idle',
-  researchManager: 'idle',
-  trader: 'idle',
-  riskyAnalyst: 'idle',
-  safeAnalyst: 'idle',
-  neutralAnalyst: 'idle',
-  riskJudge: 'idle'
-})
+const workflow = ref<WorkflowStep[]>([])
 
 // Computed properties for chart optimization
 const chartSeries = computed(() => {
@@ -322,160 +303,145 @@ const resetAnalysis = () => {
   analysis.error = null
   analysis.totalDuration = null
   analysis.totalTokenUsage = null
-
-  progress.market = 'idle'
-  progress.news = 'idle'
-  progress.fundamentals = 'idle'
-  progress.bull = 'idle'
-  progress.bear = 'idle'
-  progress.researchManager = 'idle'
-  progress.trader = 'idle'
-  progress.riskyAnalyst = 'idle'
-  progress.safeAnalyst = 'idle'
-  progress.neutralAnalyst = 'idle'
-  progress.riskJudge = 'idle'
+  
+  // Reset workflow statuses
+  workflow.value.forEach(step => step.status = 'idle')
 }
 
-const analyze = () => {
+const analyze = async () => {
   if (!ticker.value || !date.value || !selectedMarket.value) {
     alert('請輸入股票代碼、日期和選擇市場類型')
     return
   }
   const dateForAnalysis = new Date(date.value)
   dateForAnalysis.setHours(0, 0, 0, 0)
-  console.log("[analyze] date", date, dateForAnalysis.toISOString().split('T')[0]);
-
-  resetAnalysis()
+  
   loading.value = true
-  currentRequestId.value = Date.now().toString(36) + Math.random().toString(36).slice(2)
-
-  const eventSource = new EventSource(`http://localhost:3000/analyze?ticker=${ticker.value}&date=${dateForAnalysis.toISOString().split('T')[0]}&marketType=${selectedMarket.value}&requestId=${currentRequestId.value}`)
-
-  eventSource.onmessage = (event) => {
-    try {
-      const data = JSON.parse(event.data)
-      console.log('Received progress update:', data)
-
-      switch (data.type) {
-        case 'market_start':
-          progress.market = 'processing'
-          break
-        case 'market_complete':
-          progress.market = 'completed'
-          analysis.marketReport = data.data.report
-          console.log('📊 [Market Report] Received market report with rawData:', !!data.data.report.rawData)
-          if (data.data.report.rawData?.stockData) {
-            console.log('📊 [Market Report] Stock data length:', data.data.report.rawData.stockData.length)
-            console.log('📊 [Market Report] Stock data preview:', data.data.report.rawData.stockData.slice(0, 100) + '...')
-          } else {
-            console.log('📊 [Market Report] No stock data available in rawData')
-          }
-          break
-        case 'news_start':
-          progress.news = 'processing'
-          break
-        case 'news_complete':
-          progress.news = 'completed'
-          analysis.newsReport = data.data.report
-          break
-        case 'fundamentals_start':
-          progress.fundamentals = 'processing'
-          break
-        case 'fundamentals_complete':
-          progress.fundamentals = 'completed'
-          analysis.fundamentalsReport = data.data.report
-          break
-        case 'bull_start':
-          progress.bull = 'processing'
-          break
-        case 'bull_complete':
-          progress.bull = 'completed'
-          analysis.bullReports.push(data.data.report)
-          break
-        case 'bear_start':
-          progress.bear = 'processing'
-          break
-        case 'bear_complete':
-          progress.bear = 'completed'
-          analysis.bearReports.push(data.data.report)
-          break
-        case 'research_manager_start':
-          progress.researchManager = 'processing'
-          break
-        case 'research_manager_complete':
-          progress.researchManager = 'completed'
-          analysis.investmentPlan = data.data.report
-          break
-        case 'trader_start':
-          progress.trader = 'processing'
-          break
-        case 'trader_complete':
-          progress.trader = 'completed'
-          analysis.traderDecision = data.data.report
-          break
-        case 'risky_analyst_start':
-          progress.riskyAnalyst = 'processing'
-          break
-        case 'risky_analyst_complete':
-          progress.riskyAnalyst = 'completed'
-          analysis.riskyReports.push(data.data.report)
-          break
-        case 'safe_analyst_start':
-          progress.safeAnalyst = 'processing'
-          break
-        case 'safe_analyst_complete':
-          progress.safeAnalyst = 'completed'
-          analysis.safeReports.push(data.data.report)
-          break
-        case 'neutral_analyst_start':
-          progress.neutralAnalyst = 'processing'
-          break
-        case 'neutral_analyst_complete':
-          progress.neutralAnalyst = 'completed'
-          analysis.neutralReports.push(data.data.report)
-          break
-        case 'risk_judge_start':
-          progress.riskJudge = 'processing'
-          break
-        case 'risk_judge_complete':
-          progress.riskJudge = 'completed'
-          analysis.riskAssessment = data.data.report
-          break
-        case 'error':
-          analysis.error = data.data.message
-          loading.value = false
-          eventSource.close()
-          break
-        case 'complete':
-          loading.value = false
-          analysis.totalDuration = data.data.totalDuration
-          analysis.totalTokenUsage = data.data.totalTokenUsage
-          eventSource.close()
-          break
-      }
-    } catch (error) {
-      console.error('Error parsing SSE data:', error)
+  
+  try {
+    // 1. POST to create analysis request
+    const response = await fetch('http://localhost:3000/analyze', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        ticker: ticker.value,
+        date: dateForAnalysis.toISOString().split('T')[0],
+        marketType: selectedMarket.value
+      })
+    })
+    
+    if (!response.ok) {
+      throw new Error('Failed to start analysis')
     }
-  }
+    
+    const result = await response.json()
+    currentRequestId.value = result.requestId
+    
+    // Initialize workflow from backend
+    if (result.workflow) {
+      workflow.value = result.workflow
+    }
+    
+    resetAnalysis()
 
-  eventSource.onerror = (error) => {
-    console.error('SSE connection error:', error)
-    analysis.error = '連接服務器失敗'
+    // 2. Connect to SSE
+    const eventSource = new EventSource(`http://localhost:3000/events/${currentRequestId.value}`)
+
+    eventSource.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data)
+        console.log('Received progress update:', data)
+
+        // Update workflow step status if stepId is present
+        if (data.data?.stepId && data.data?.stepStatus) {
+          const step = workflow.value.find(s => s.id === data.data.stepId)
+          if (step) {
+            step.status = data.data.stepStatus
+          }
+        }
+
+        // Handle data payloads
+        if (data.data?.step) {
+           switch (data.data.step) {
+            case 'market_complete':
+              analysis.marketReport = data.data.report
+              break
+            case 'news_complete':
+              analysis.newsReport = data.data.report
+              break
+            case 'fundamentals_complete':
+              analysis.fundamentalsReport = data.data.report
+              break
+            case 'bull_complete':
+              analysis.bullReports.push(data.data.report)
+              break
+            case 'bear_complete':
+              analysis.bearReports.push(data.data.report)
+              break
+            case 'research_manager_complete':
+              analysis.investmentPlan = data.data.report
+              break
+            case 'trader_complete':
+              analysis.traderDecision = data.data.report
+              break
+            case 'risky_analyst_complete':
+              analysis.riskyReports.push(data.data.report)
+              break
+            case 'safe_analyst_complete':
+              analysis.safeReports.push(data.data.report)
+              break
+            case 'neutral_analyst_complete':
+              analysis.neutralReports.push(data.data.report)
+              break
+            case 'risk_judge_complete':
+              analysis.riskAssessment = data.data.report
+              break
+            case 'complete':
+              loading.value = false
+              analysis.totalDuration = data.data.duration
+              analysis.totalTokenUsage = data.tokenUsage
+              eventSource.close()
+              break
+          }
+        }
+        
+        if (data.status === 'failed') {
+           analysis.error = data.error || 'Analysis failed'
+           loading.value = false
+           eventSource.close()
+        }
+
+      } catch (error) {
+        console.error('Error parsing SSE data:', error)
+      }
+    }
+
+    eventSource.onerror = (error) => {
+      console.error('SSE connection error:', error)
+      // Don't close immediately on error, let it retry or handle gracefully
+      // eventSource.close() 
+    }
+    
+  } catch (error) {
+    console.error('Analysis error:', error)
+    analysis.error = (error as Error).message
     loading.value = false
-    eventSource.close()
   }
 }
 
 const getProgressValue = () => {
-  const steps = Object.values(progress)
-  const completed = steps.filter(step => step === 'completed').length
-  return Math.round((completed / steps.length) * 100)
+  if (workflow.value.length === 0) return 0
+  const completed = workflow.value.filter(step => step.status === 'completed').length
+  return Math.round((completed / workflow.value.length) * 100)
 }
 
 const getStatusIcon = (status: string) => {
   switch (status) {
     case 'processing': return 'pi pi-spinner pi-spin'
     case 'completed': return 'pi pi-check-circle text-green-500'
+    case 'failed': return 'pi pi-times-circle text-red-500'
     default: return 'pi pi-circle text-gray-400'
   }
 }
@@ -484,6 +450,7 @@ const getStatusText = (status: string) => {
   switch (status) {
     case 'processing': return '處理中...'
     case 'completed': return '完成'
+    case 'failed': return '失敗'
     default: return '等待中'
   }
 }
@@ -1253,49 +1220,9 @@ const exportToPDF = async () => {
           <div class="text-sm text-gray-600">總進度: {{ getProgressValue() }}%</div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div class="flex items-center gap-2">
-              <i :class="getStatusIcon(progress.market)"></i>
-              <span>市場分析: {{ getStatusText(progress.market) }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <i :class="getStatusIcon(progress.news)"></i>
-              <span>新聞分析: {{ getStatusText(progress.news) }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <i :class="getStatusIcon(progress.fundamentals)"></i>
-              <span>基本面分析: {{ getStatusText(progress.fundamentals) }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <i :class="getStatusIcon(progress.bull)"></i>
-              <span>Bull 分析: {{ getStatusText(progress.bull) }}</span>
-            </div>
-            <div class="flex items-center gap-2">
-              <i :class="getStatusIcon(progress.bear)"></i>
-              <span>Bear 分析: {{ getStatusText(progress.bear) }}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <i :class="getStatusIcon(progress.researchManager)"></i>
-              <span>Research Manager: {{ getStatusText(progress.researchManager) }}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <i :class="getStatusIcon(progress.trader)"></i>
-              <span>Trader: {{ getStatusText(progress.trader) }}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <i :class="getStatusIcon(progress.riskyAnalyst)"></i>
-              <span>Risky Analyst: {{ getStatusText(progress.riskyAnalyst) }}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <i :class="getStatusIcon(progress.safeAnalyst)"></i>
-              <span>Safe Analyst: {{ getStatusText(progress.safeAnalyst) }}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <i :class="getStatusIcon(progress.neutralAnalyst)"></i>
-              <span>Neutral Analyst: {{ getStatusText(progress.neutralAnalyst) }}</span>
-            </div>
-            <div class="flex items-center space-x-2">
-              <i :class="getStatusIcon(progress.riskJudge)"></i>
-              <span>Risk Judge: {{ getStatusText(progress.riskJudge) }}</span>
+            <div v-for="step in workflow" :key="step.id" class="flex items-center gap-2">
+              <i :class="getStatusIcon(step.status)"></i>
+              <span>{{ step.label }}: {{ getStatusText(step.status) }}</span>
             </div>
           </div>
         </div>

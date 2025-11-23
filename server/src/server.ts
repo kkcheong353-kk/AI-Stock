@@ -1312,17 +1312,11 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
 };
 
 const analyzeBull = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, debateState, workflow } = ctx;
+    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "bull";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
     const selectedLlm = llm[modelType];
-
-    if (step.params?.round) {
-        debateState.roundCount = step.params.round;
-    } else {
-        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-        debateState.roundCount++;
-    }
+    const roundCount = step.params?.round || 1;
 
     const marketReport = getReportFromWorkflow(workflow, "market")!;
     const newsReport = getReportFromWorkflow(workflow, "news")!;
@@ -1330,9 +1324,9 @@ const analyzeBull = async (ctx: AnalysisContext, step: any): Promise<AnalysisRes
 
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
     }
 
@@ -1397,8 +1391,8 @@ BULL RECOMMENDATION: **買入/持有/賣出**
             marketContent: marketReport.content,
             newsContent: newsReport.content,
             fundamentalsContent: fundamentalsReport.content,
-            debateHistory: debateState.history,
-            currentResponse: debateState.currentResponse,
+            debateHistory: getDebateHistory(workflow, ["bull", "bear"]),
+            currentResponse: getLatestReportContent(workflow, "bear"),
             ticker: ticker,
             date: date,
         })) as LangChainResponse;
@@ -1427,11 +1421,7 @@ BULL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
-
-        // Update debate state
-        debateState.history += `\nRound ${debateState.roundCount} - Bull: ${finalContent}`;
-        debateState.currentResponse = finalContent;
+        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1441,17 +1431,11 @@ BULL RECOMMENDATION: **買入/持有/賣出**
 };
 
 const analyzeBear = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, debateState, workflow } = ctx;
+    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "bear";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
     const selectedLlm = llm[modelType];
-
-    if (step.params?.round) {
-        debateState.roundCount = step.params.round;
-    } else {
-        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-        debateState.roundCount++;
-    }
+    const roundCount = step.params?.round || 1;
 
     const marketReport = getReportFromWorkflow(workflow, "market")!;
     const newsReport = getReportFromWorkflow(workflow, "news")!;
@@ -1459,9 +1443,9 @@ const analyzeBear = async (ctx: AnalysisContext, step: any): Promise<AnalysisRes
 
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
     }
 
@@ -1526,8 +1510,8 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
             marketContent: marketReport.content,
             newsContent: newsReport.content,
             fundamentalsContent: fundamentalsReport.content,
-            debateHistory: debateState.history,
-            currentResponse: debateState.currentResponse,
+            debateHistory: getDebateHistory(workflow, ["bull", "bear"]),
+            currentResponse: getLatestReportContent(workflow, "bull"),
             ticker: ticker,
             date: date,
         })) as LangChainResponse;
@@ -1556,11 +1540,7 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
-
-        // Update debate state
-        debateState.history += `\nRound ${debateState.roundCount} - Bear: ${finalContent}`;
-        debateState.currentResponse = finalContent;
+        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1570,7 +1550,7 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
 };
 
 const researchManager = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, debateState, workflow } = ctx;
+    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "research_manager";
     const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
     const selectedLlm = llm[modelType];
@@ -1578,11 +1558,11 @@ const researchManager = async (ctx: AnalysisContext, step: any): Promise<Analysi
     const marketReport = getReportFromWorkflow(workflow, "market")!;
     const newsReport = getReportFromWorkflow(workflow, "news")!;
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
-    // 檢查快取 - 基於輪次
+    // 檢查快取
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date} (round ${debateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
         return cachedResult;
     }
 
@@ -1613,7 +1593,7 @@ const researchManager = async (ctx: AnalysisContext, step: any): Promise<Analysi
 
     try {
         // 檢查必要數據是否存在並且不為空
-        const debateHistory = debateState.history || "無辯論歷史";
+        const debateHistory = getDebateHistory(workflow, ["bull", "bear"]);
         const marketContent = marketReport.content || "無市場分析報告";
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
@@ -1684,7 +1664,7 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
+        await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -2430,6 +2410,32 @@ function getReportFromWorkflow(workflow: any[], analysisType: string, round?: nu
         return true;
     });
     return step?.report;
+}
+
+// Helper function to construct debate history from workflow
+function getDebateHistory(workflow: any[], types: string[]): string {
+    const history: string[] = [];
+
+    // Filter completed steps for the specified types
+    const completedSteps = workflow.filter((s) => types.includes(s.analysisType) && s.status === "completed" && s.report);
+
+    for (const step of completedSteps) {
+        const roundStr = step.params?.round ? `Round ${step.params.round}` : "";
+        const speaker = step.analysisType.charAt(0).toUpperCase() + step.analysisType.slice(1);
+        history.push(`${roundStr ? roundStr + " - " : ""}${speaker}: ${step.report.content}`);
+    }
+
+    return history.length > 0 ? history.join("\n\n") : "無辯論歷史";
+}
+
+// Helper function to get the latest report content for a specific type
+function getLatestReportContent(workflow: any[], type: string): string {
+    const steps = workflow.filter((s) => s.analysisType === type && s.status === "completed" && s.report);
+    if (steps.length === 0) return "無";
+
+    // Get the last one in the array (assuming chronological order)
+    const lastStep = steps[steps.length - 1];
+    return lastStep.report.content;
 }
 
 // Helper to generate workflow steps

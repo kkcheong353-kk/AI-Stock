@@ -1416,7 +1416,7 @@ BULL RECOMMENDATION: **買入/持有/賣出**
 
         const finishReason = extractFinishReason(result);
         const avgLogprobs = extractAvgLogprobs(result);
-        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+        console.log(`📋 Finish reason: ${finishReason}, Avg logprobs: ${avgLogprobs}`);
 
         const analysisResult = {
             content: finalContent,
@@ -1430,6 +1430,11 @@ BULL RECOMMENDATION: **買入/持有/賣出**
 
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
+
+        // Update debate state
+        debateState.history += `\nRound ${debateState.roundCount} - Bull: ${finalContent}`;
+        debateState.bullHistory += `\nRound ${debateState.roundCount}: ${finalContent}`;
+        debateState.currentResponse = finalContent;
 
         return analysisResult;
     } catch (error) {
@@ -1556,9 +1561,14 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
 
+        // Update debate state
+        debateState.history += `\nRound ${debateState.roundCount} - Bear: ${finalContent}`;
+        debateState.bearHistory += `\nRound ${debateState.roundCount}: ${finalContent}`;
+        debateState.currentResponse = finalContent;
+
         return analysisResult;
     } catch (error) {
-        console.error(`❌ Fundamentals analysis failed for ${ticker}:`, (error as Error).message);
+        console.error(`❌ Bear analysis failed for ${ticker}:`, (error as Error).message);
         throw error;
     }
 };
@@ -2531,22 +2541,10 @@ const stepHandlers: Record<string, StepHandler> = {
     },
     bull: async (ctx, step) => {
         const report = await analyzeBull(ctx, step);
-        // Update debate state history
-        if (report) {
-            ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bull: ${report.content}`;
-            ctx.debateState.bullHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
-            ctx.debateState.currentResponse = report.content;
-        }
         return report;
     },
     bear: async (ctx, step) => {
         const report = await analyzeBear(ctx, step);
-        // Update debate state history
-        if (report) {
-            ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bear: ${report.content}`;
-            ctx.debateState.bearHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
-            ctx.debateState.currentResponse = report.content;
-        }
         return report;
     },
     research_manager: async (ctx, step) => {
@@ -2559,32 +2557,14 @@ const stepHandlers: Record<string, StepHandler> = {
     },
     risky: async (ctx, step) => {
         const report = await analyzeRisky(ctx, step);
-        // Update risk debate state history
-        if (report) {
-            ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Risky: ${report.content}`;
-            ctx.riskDebateState.riskyHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
-            ctx.riskDebateState.latestSpeaker = "Risky";
-        }
         return report;
     },
     safe: async (ctx, step) => {
         const report = await analyzeSafe(ctx, step);
-        // Update risk debate state history
-        if (report) {
-            ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Safe: ${report.content}`;
-            ctx.riskDebateState.safeHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
-            ctx.riskDebateState.latestSpeaker = "Safe";
-        }
         return report;
     },
     neutral: async (ctx, step) => {
         const report = await analyzeNeutral(ctx, step);
-        // Update risk debate state history
-        if (report) {
-            ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Neutral: ${report.content}`;
-            ctx.riskDebateState.neutralHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
-            ctx.riskDebateState.latestSpeaker = "Neutral";
-        }
         return report;
     },
     risk_judge: async (ctx, step) => {

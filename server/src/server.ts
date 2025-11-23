@@ -2558,6 +2558,7 @@ function generateWorkflow(marketType: string) {
         label: "Market Analysis",
         description: "Analyzing market data and trends",
         analysisType: "market",
+        params: { modelType: "quick" },
     });
 
     // Step 2: News Analysis
@@ -2566,6 +2567,7 @@ function generateWorkflow(marketType: string) {
         label: "News Analysis",
         description: "Analyzing latest news and sentiment",
         analysisType: "news",
+        params: { modelType: "quick" },
     });
 
     // Step 3: Fundamentals Analysis
@@ -2574,6 +2576,7 @@ function generateWorkflow(marketType: string) {
         label: "Fundamentals",
         description: "Analyzing financial statements",
         analysisType: "fundamentals",
+        params: { modelType: "quick" },
     });
 
     // Step 4: Bull/Bear Debate (multiple rounds)
@@ -2583,14 +2586,14 @@ function generateWorkflow(marketType: string) {
             label: `Bull Analysis Round ${round}`,
             description: `Generating bullish arguments (Round ${round})`,
             analysisType: "bull",
-            params: { round },
+            params: { round, modelType: "quick" },
         });
         steps.push({
             id: `bear_round_${round}`,
             label: `Bear Analysis Round ${round}`,
             description: `Generating bearish arguments (Round ${round})`,
             analysisType: "bear",
-            params: { round },
+            params: { round, modelType: "quick" },
         });
     }
 
@@ -2600,6 +2603,7 @@ function generateWorkflow(marketType: string) {
         label: "Research Manager",
         description: "Synthesizing research",
         analysisType: "research_manager",
+        params: { modelType: "deep" },
     });
 
     // Step 6: Trader Decision
@@ -2608,6 +2612,7 @@ function generateWorkflow(marketType: string) {
         label: "Trader Decision",
         description: "Making trading decisions",
         analysisType: "trader",
+        params: { modelType: "deep" },
     });
 
     // Step 7: Risk Analysis Debate (multiple rounds)
@@ -2617,21 +2622,21 @@ function generateWorkflow(marketType: string) {
             label: `Risky Analyst Round ${round}`,
             description: `High risk perspective (Round ${round})`,
             analysisType: "risky",
-            params: { round },
+            params: { round, modelType: "quick" },
         });
         steps.push({
             id: `safe_round_${round}`,
             label: `Safe Analyst Round ${round}`,
             description: `Low risk perspective (Round ${round})`,
             analysisType: "safe",
-            params: { round },
+            params: { round, modelType: "quick" },
         });
         steps.push({
             id: `neutral_round_${round}`,
             label: `Neutral Analyst Round ${round}`,
             description: `Balanced perspective (Round ${round})`,
             analysisType: "neutral",
-            params: { round },
+            params: { round, modelType: "quick" },
         });
     }
 
@@ -2641,6 +2646,7 @@ function generateWorkflow(marketType: string) {
         label: "Risk Judge",
         description: "Final risk assessment",
         analysisType: "risk_judge",
+        params: { modelType: "deep" },
     });
 
     return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined, report: undefined as AnalysisResult | undefined }));
@@ -2648,16 +2654,22 @@ function generateWorkflow(marketType: string) {
 
 // Registry of step handlers
 const stepHandlers: Record<string, StepHandler> = {
-    market: async (ctx) => {
-        const report = await analyzeMarket(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+    market: async (ctx, step) => {
+        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+        const llm = ctx.llm[modelType];
+        const report = await analyzeMarket(llm, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
         return report;
     },
-    news: async (ctx) => {
-        const report = await analyzeNews(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+    news: async (ctx, step) => {
+        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+        const llm = ctx.llm[modelType];
+        const report = await analyzeNews(llm, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
         return report;
     },
-    fundamentals: async (ctx) => {
-        const report = await analyzeFundamentals(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+    fundamentals: async (ctx, step) => {
+        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+        const llm = ctx.llm[modelType];
+        const report = await analyzeFundamentals(llm, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
         return report;
     },
     bull: async (ctx, step) => {
@@ -2670,7 +2682,9 @@ const stepHandlers: Record<string, StepHandler> = {
         const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const report = await analyzeBull(ctx.llm.quick, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+        const llm = ctx.llm[modelType];
+        const report = await analyzeBull(llm, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
         ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bull: ${report.content}`;
         ctx.debateState.bullHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
         ctx.debateState.currentResponse = report.content;
@@ -2686,25 +2700,31 @@ const stepHandlers: Record<string, StepHandler> = {
         const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const report = await analyzeBear(ctx.llm.quick, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+        const llm = ctx.llm[modelType];
+        const report = await analyzeBear(llm, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
         ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bear: ${report.content}`;
         ctx.debateState.bearHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
         ctx.debateState.currentResponse = report.content;
         return report;
     },
-    research_manager: async (ctx) => {
+    research_manager: async (ctx, step) => {
         const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const report = await researchManager(ctx.llm.deep, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
+        const llm = ctx.llm[modelType];
+        const report = await researchManager(llm, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
         return report;
     },
-    trader: async (ctx) => {
+    trader: async (ctx, step) => {
         const investmentPlan = getReportFromWorkflow(ctx.workflow, "research_manager")!;
         const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const report = await trader(ctx.llm.deep, ctx.ticker, ctx.date, investmentPlan, marketReport, newsReport, fundamentalsReport, ctx.requestId, ctx.tokenTracker);
+        const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
+        const llm = ctx.llm[modelType];
+        const report = await trader(llm, ctx.ticker, ctx.date, investmentPlan, marketReport, newsReport, fundamentalsReport, ctx.requestId, ctx.tokenTracker);
         return report;
     },
     risky: async (ctx, step) => {
@@ -2718,7 +2738,9 @@ const stepHandlers: Record<string, StepHandler> = {
         const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const report = await analyzeRisky(ctx.llm.quick, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
+        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+        const llm = ctx.llm[modelType];
+        const report = await analyzeRisky(llm, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Risky: ${report.content}`;
         ctx.riskDebateState.riskyHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Risky";
@@ -2735,7 +2757,9 @@ const stepHandlers: Record<string, StepHandler> = {
         const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const report = await analyzeSafe(ctx.llm.quick, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
+        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+        const llm = ctx.llm[modelType];
+        const report = await analyzeSafe(llm, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Safe: ${report.content}`;
         ctx.riskDebateState.safeHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Safe";
@@ -2752,18 +2776,22 @@ const stepHandlers: Record<string, StepHandler> = {
         const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const report = await analyzeNeutral(ctx.llm.quick, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
+        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+        const llm = ctx.llm[modelType];
+        const report = await analyzeNeutral(llm, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Neutral: ${report.content}`;
         ctx.riskDebateState.neutralHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Neutral";
         return report;
     },
-    risk_judge: async (ctx) => {
+    risk_judge: async (ctx, step) => {
         const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
         const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const report = await riskJudge(ctx.llm.deep, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
+        const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
+        const llm = ctx.llm[modelType];
+        const report = await riskJudge(llm, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
         return report;
     },
 };

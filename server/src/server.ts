@@ -1962,6 +1962,11 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
 
+        // Update risk debate state history
+        riskDebateState.history += `\nRound ${riskDebateState.roundCount} - Risky: ${finalContent}`;
+        riskDebateState.riskyHistory += `\nRound ${riskDebateState.roundCount}: ${finalContent}`;
+        riskDebateState.latestSpeaker = "Risky";
+
         return analysisResult;
     } catch (error) {
         console.error(`❌ Risky analysis failed for ${ticker}:`, (error as Error).message);
@@ -2102,6 +2107,11 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
 
+        // Update risk debate state history
+        riskDebateState.history += `\nRound ${riskDebateState.roundCount} - Safe: ${finalContent}`;
+        riskDebateState.safeHistory += `\nRound ${riskDebateState.roundCount}: ${finalContent}`;
+        riskDebateState.latestSpeaker = "Safe";
+
         return analysisResult;
     } catch (error) {
         console.error(`❌ Safe analysis failed for ${ticker}:`, (error as Error).message);
@@ -2241,6 +2251,11 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
 
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
+
+        // Update risk debate state history
+        riskDebateState.history += `\nRound ${riskDebateState.roundCount} - Neutral: ${finalContent}`;
+        riskDebateState.neutralHistory += `\nRound ${riskDebateState.roundCount}: ${finalContent}`;
+        riskDebateState.latestSpeaker = "Neutral";
 
         return analysisResult;
     } catch (error) {

@@ -2521,13 +2521,13 @@ class TokenTracker {
 }
 
 // Context for the analysis workflow
-// Context for the analysis workflow
 interface AnalysisContext {
     ticker: string;
     date: string;
     marketConfig: MarketConfig;
     requestId: string;
     tokenTracker: TokenTracker;
+    workflow: any[]; // Workflow steps with reports
     llm: {
         quick: ChatGoogleGenerativeAI;
         deep: ChatGoogleGenerativeAI;
@@ -2545,6 +2545,12 @@ interface AnalysisContext {
 }
 
 type StepHandler = (context: AnalysisContext, stepParams?: any) => Promise<AnalysisResult | undefined>;
+
+// Helper function to get report from workflow by analysisType
+function getReportFromWorkflow(workflow: any[], analysisType: string): AnalysisResult | undefined {
+    const step = workflow.find((s) => s.analysisType === analysisType);
+    return step?.report;
+}
 
 // Helper to generate workflow steps
 function generateWorkflow(marketType: string) {
@@ -2668,7 +2674,10 @@ const stepHandlers: Record<string, StepHandler> = {
             console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
             ctx.debateState.roundCount++;
         }
-        const report = await analyzeBull(ctx.llm.quick, ctx.ticker, ctx.date, ctx.reports.market!, ctx.reports.news!, ctx.reports.fundamentals!, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
+        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
+        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
+        const report = await analyzeBull(ctx.llm.quick, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
         ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bull: ${report.content}`;
         ctx.debateState.bullHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
         ctx.debateState.currentResponse = report.content;
@@ -2681,7 +2690,10 @@ const stepHandlers: Record<string, StepHandler> = {
             console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
             ctx.debateState.roundCount++;
         }
-        const report = await analyzeBear(ctx.llm.quick, ctx.ticker, ctx.date, ctx.reports.market!, ctx.reports.news!, ctx.reports.fundamentals!, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
+        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
+        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
+        const report = await analyzeBear(ctx.llm.quick, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
         ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bear: ${report.content}`;
         ctx.debateState.bearHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
         ctx.debateState.currentResponse = report.content;
@@ -2815,6 +2827,9 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
         const quickThinkingLLM = createQuickThinkingLLM();
         const deepThinkingLLM = createDeepThinkingLLM();
 
+        // Generate workflow
+        const workflow = generateWorkflow(marketType);
+
         // Initialize Context
         const context: AnalysisContext = {
             ticker,
@@ -2822,6 +2837,7 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             marketConfig,
             requestId,
             tokenTracker,
+            workflow, // Add workflow to context
             llm: {
                 quick: quickThinkingLLM,
                 deep: deepThinkingLLM,
@@ -2846,9 +2862,6 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
                 roundCount: 0,
             },
         };
-
-        // Generate workflow
-        const workflow = generateWorkflow(marketType);
 
         // Execute Workflow
         for (const step of workflow) {

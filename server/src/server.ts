@@ -34,6 +34,7 @@ interface AnalysisMetadata {
 interface AnalysisResult {
     content: string;
     proposal?: "買入" | "持有" | "賣出" | null;
+    riskLevel?: "低" | "中" | "高" | null;
     metadata: AnalysisMetadata;
     rawData?: any;
 }
@@ -174,6 +175,7 @@ const ReportSchema = new mongoose.Schema(
         analysisType: { type: String, required: true },
         content: { type: String, required: true },
         proposal: { type: String, enum: ["買入", "持有", "賣出", null], default: null },
+        riskLevel: { type: String, enum: ["低", "中", "高", null], default: null },
         metadata: {
             duration: { type: Number, required: true },
             tokenUsage: {
@@ -212,6 +214,15 @@ function extractProposal(content: string, analysisType: string): "買入" | "持
     return null;
 }
 
+function extractRiskLevel(content: string): "低" | "中" | "高" | null {
+    const regex = /RISK LEVEL: \*\*(低|中|高)\*\*/i;
+    const match = content.match(regex);
+    if (match && match[1]) {
+        return match[1] as "低" | "中" | "高";
+    }
+    return null;
+}
+
 async function saveReportDual(requestId: string | undefined, marketType: string, ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number): Promise<void> {
     try {
         // 如果有 requestId，保存到 MongoDB
@@ -224,6 +235,7 @@ async function saveReportDual(requestId: string | undefined, marketType: string,
                 analysisType,
                 content: result.content,
                 proposal: result.proposal,
+                riskLevel: result.riskLevel,
                 metadata: result.metadata,
                 rawData: result.rawData || {},
                 round: round || null,
@@ -421,6 +433,7 @@ async function getCachedAnalysis(marketType: string, ticker: string, date: strin
             return {
                 content: report.content,
                 proposal: report.proposal as "買入" | "持有" | "賣出" | null,
+                riskLevel: report.riskLevel as "低" | "中" | "高" | null,
                 metadata: report.metadata,
                 rawData: report.rawData,
             } as AnalysisResult;
@@ -2346,6 +2359,7 @@ RISK LEVEL: **低/中/高**
         const analysisResult = {
             content: finalContent,
             proposal: extractProposal(finalContent, "risk_judge"),
+            riskLevel: extractRiskLevel(finalContent),
             metadata: {
                 duration,
                 tokenUsage,

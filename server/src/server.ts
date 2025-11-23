@@ -193,7 +193,7 @@ const Request = mongoose.model("Request", RequestSchema);
 const Report = mongoose.model("Report", ReportSchema);
 
 // Dual storage functions
-async function saveReportDual(requestId: string | undefined, ticker: string, date: string, marketType: string, analysisType: string, result: AnalysisResult, round?: number): Promise<void> {
+async function saveReportDual(requestId: string | undefined, marketType: string, ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number): Promise<void> {
     try {
         // 如果有 requestId，保存到 MongoDB
         if (requestId) {
@@ -866,7 +866,7 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
 
         tokenTracker.add(analysisResult.metadata.tokenUsage);
 
@@ -1055,7 +1055,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -1275,7 +1275,7 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -1393,7 +1393,7 @@ BULL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1511,7 +1511,7 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1634,7 +1634,7 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -1769,7 +1769,7 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {
@@ -1895,7 +1895,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -2021,7 +2021,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -2147,7 +2147,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -2272,7 +2272,7 @@ RISK LEVEL: **低/中/高**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

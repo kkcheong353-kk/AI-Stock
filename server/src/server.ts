@@ -609,15 +609,11 @@ console.log(
 );
 
 // Analysis functions
-const analyzeMarket = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    marketConfig: MarketConfig,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "market"
-): Promise<AnalysisResult> => {
+const analyzeMarket = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const analysisType = step.analysisType || "market";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+    const selectedLlm = llm[modelType];
     // 檢查快取
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
@@ -866,7 +862,7 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
         ]);
 
         // 一次性生成報告（不需要工具調用）
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({ stockData: marketData.stockData, indicators: marketData.indicators })) as LangChainResponse;
 
         const finalContent = String(result.content);
@@ -910,15 +906,11 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeNews = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    marketConfig: MarketConfig,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "news"
-): Promise<AnalysisResult> => {
+const analyzeNews = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const analysisType = step.analysisType || "news";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+    const selectedLlm = llm[modelType];
     // 檢查快取
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
@@ -1063,7 +1055,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         ]);
 
         // 一次性生成報告（不需要工具調用）
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({ companyNews: newsData.companyNews, globalNews: newsData.globalNews })) as LangChainResponse;
 
         const finalContent = String(result.content);
@@ -1101,15 +1093,11 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeFundamentals = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    marketConfig: MarketConfig,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "fundamentals"
-): Promise<AnalysisResult> => {
+const analyzeFundamentals = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const analysisType = step.analysisType || "fundamentals";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+    const selectedLlm = llm[modelType];
     // 檢查快取
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
@@ -1277,7 +1265,7 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
         ]);
 
         // 一次性生成報告（不需要工具調用）
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             fundamentals: fundamentalsData.fundamentals,
             balanceSheet: fundamentalsData.balanceSheet,
@@ -1325,18 +1313,23 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeBull = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    marketReport: AnalysisResult,
-    newsReport: AnalysisResult,
-    fundamentalsReport: AnalysisResult,
-    debateState: DebateState,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "bull"
-): Promise<AnalysisResult> => {
+const analyzeBull = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, requestId, tokenTracker, debateState, workflow } = ctx;
+    const analysisType = step.analysisType || "bull";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+    const selectedLlm = llm[modelType];
+
+    if (step.params?.round) {
+        debateState.roundCount = step.params.round;
+    } else {
+        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+        debateState.roundCount++;
+    }
+
+    const marketReport = getReportFromWorkflow(workflow, "market")!;
+    const newsReport = getReportFromWorkflow(workflow, "news")!;
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
@@ -1401,7 +1394,7 @@ BULL RECOMMENDATION: **買入/持有/賣出**
             ],
         ]);
 
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             marketContent: marketReport.content,
             newsContent: newsReport.content,
@@ -1445,18 +1438,23 @@ BULL RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeBear = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    marketReport: AnalysisResult,
-    newsReport: AnalysisResult,
-    fundamentalsReport: AnalysisResult,
-    debateState: DebateState,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "bear"
-): Promise<AnalysisResult> => {
+const analyzeBear = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, requestId, tokenTracker, debateState, workflow } = ctx;
+    const analysisType = step.analysisType || "bear";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+    const selectedLlm = llm[modelType];
+
+    if (step.params?.round) {
+        debateState.roundCount = step.params.round;
+    } else {
+        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+        debateState.roundCount++;
+    }
+
+    const marketReport = getReportFromWorkflow(workflow, "market")!;
+    const newsReport = getReportFromWorkflow(workflow, "news")!;
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
@@ -1521,7 +1519,7 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
             ],
         ]);
 
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             marketContent: marketReport.content,
             newsContent: newsReport.content,
@@ -1565,18 +1563,15 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const researchManager = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    marketReport: AnalysisResult,
-    newsReport: AnalysisResult,
-    fundamentalsReport: AnalysisResult,
-    debateState: DebateState,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "research_manager"
-): Promise<AnalysisResult> => {
+const researchManager = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, requestId, tokenTracker, debateState, workflow } = ctx;
+    const analysisType = step.analysisType || "research_manager";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
+    const selectedLlm = llm[modelType];
+
+    const marketReport = getReportFromWorkflow(workflow, "market")!;
+    const newsReport = getReportFromWorkflow(workflow, "news")!;
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, debateState.roundCount, marketType);
@@ -1649,7 +1644,7 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
             ],
         ]);
 
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             debateHistory: debateHistory,
             marketContent: marketContent,
@@ -1692,18 +1687,16 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const trader = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    investmentPlan: AnalysisResult,
-    marketReport: AnalysisResult,
-    newsReport: AnalysisResult,
-    fundamentalsReport: AnalysisResult,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "trader"
-): Promise<AnalysisResult> => {
+const trader = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
+    const analysisType = step.analysisType || "trader";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
+    const selectedLlm = llm[modelType];
+
+    const investmentPlan = getReportFromWorkflow(workflow, "research_manager")!;
+    const marketReport = getReportFromWorkflow(workflow, "market")!;
+    const newsReport = getReportFromWorkflow(workflow, "news")!;
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
     // 檢查快取
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketType);
@@ -1787,7 +1780,7 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
             ],
         ]);
 
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             investmentPlanContent: investmentPlanContent,
             marketContent: marketContent,
@@ -1830,19 +1823,24 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeRisky = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    traderDecision: AnalysisResult,
-    marketReport: AnalysisResult,
-    newsReport: AnalysisResult,
-    fundamentalsReport: AnalysisResult,
-    riskDebateState: RiskDebateState,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "risky"
-): Promise<AnalysisResult> => {
+const analyzeRisky = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, requestId, tokenTracker, riskDebateState, workflow } = ctx;
+    const analysisType = step.analysisType || "risky";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+    const selectedLlm = llm[modelType];
+
+    if (step.params?.round) {
+        riskDebateState.roundCount = step.params.round;
+    } else {
+        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+        riskDebateState.roundCount++;
+    }
+
+    const traderDecision = getReportFromWorkflow(workflow, "trader")!;
+    const marketReport = getReportFromWorkflow(workflow, "market")!;
+    const newsReport = getReportFromWorkflow(workflow, "news")!;
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
@@ -1922,7 +1920,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
             ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Risky Analyst 的風險評估觀點。`],
         ]);
 
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             traderDecisionContent: traderDecisionContent,
             marketContent: marketContent,
@@ -1965,19 +1963,24 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeSafe = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    traderDecision: AnalysisResult,
-    marketReport: AnalysisResult,
-    newsReport: AnalysisResult,
-    fundamentalsReport: AnalysisResult,
-    riskDebateState: RiskDebateState,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "safe"
-): Promise<AnalysisResult> => {
+const analyzeSafe = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, requestId, tokenTracker, riskDebateState, workflow } = ctx;
+    const analysisType = step.analysisType || "safe";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+    const selectedLlm = llm[modelType];
+
+    if (step.params?.round) {
+        riskDebateState.roundCount = step.params.round;
+    } else {
+        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+        riskDebateState.roundCount++;
+    }
+
+    const traderDecision = getReportFromWorkflow(workflow, "trader")!;
+    const marketReport = getReportFromWorkflow(workflow, "market")!;
+    const newsReport = getReportFromWorkflow(workflow, "news")!;
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
@@ -2057,7 +2060,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
             ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Safe Analyst 的風險評估觀點。`],
         ]);
 
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             traderDecisionContent: traderDecisionContent,
             marketContent: marketContent,
@@ -2100,19 +2103,24 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeNeutral = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    traderDecision: AnalysisResult,
-    marketReport: AnalysisResult,
-    newsReport: AnalysisResult,
-    fundamentalsReport: AnalysisResult,
-    riskDebateState: RiskDebateState,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "neutral"
-): Promise<AnalysisResult> => {
+const analyzeNeutral = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, requestId, tokenTracker, riskDebateState, workflow } = ctx;
+    const analysisType = step.analysisType || "neutral";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
+    const selectedLlm = llm[modelType];
+
+    if (step.params?.round) {
+        riskDebateState.roundCount = step.params.round;
+    } else {
+        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
+        riskDebateState.roundCount++;
+    }
+
+    const traderDecision = getReportFromWorkflow(workflow, "trader")!;
+    const marketReport = getReportFromWorkflow(workflow, "market")!;
+    const newsReport = getReportFromWorkflow(workflow, "news")!;
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
@@ -2192,7 +2200,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
             ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Neutral Analyst 的風險評估觀點。`],
         ]);
 
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             traderDecisionContent: traderDecisionContent,
             marketContent: marketContent,
@@ -2235,19 +2243,17 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const riskJudge = async (
-    llm: ChatGoogleGenerativeAI,
-    ticker: string,
-    date: string,
-    traderDecision: AnalysisResult,
-    marketReport: AnalysisResult,
-    newsReport: AnalysisResult,
-    fundamentalsReport: AnalysisResult,
-    riskDebateState: RiskDebateState,
-    requestId: string,
-    tokenTracker: TokenTracker,
-    analysisType: string = "risk_judge"
-): Promise<AnalysisResult> => {
+const riskJudge = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+    const { llm, ticker, date, requestId, tokenTracker, riskDebateState, workflow } = ctx;
+    const analysisType = step.analysisType || "risk_judge";
+    const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
+    const selectedLlm = llm[modelType];
+
+    const traderDecision = getReportFromWorkflow(workflow, "trader")!;
+    const marketReport = getReportFromWorkflow(workflow, "market")!;
+    const newsReport = getReportFromWorkflow(workflow, "news")!;
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+
     // 檢查快取
     const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
@@ -2321,7 +2327,7 @@ RISK LEVEL: **低/中/高**
             ["human", `請基於提供的數據為 {ticker} 在 {date} 提供最終風險評估和投資建議。`],
         ]);
 
-        const chain = prompt.pipe(llm);
+        const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
             traderDecisionContent: traderDecisionContent,
             marketContent: marketContent,
@@ -2512,143 +2518,77 @@ function generateWorkflow(marketType: string) {
 // Registry of step handlers
 const stepHandlers: Record<string, StepHandler> = {
     market: async (ctx, step) => {
-        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
-        const llm = ctx.llm[modelType];
-        const report = await analyzeMarket(llm, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        const report = await analyzeMarket(ctx, step);
         return report;
     },
     news: async (ctx, step) => {
-        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
-        const llm = ctx.llm[modelType];
-        const report = await analyzeNews(llm, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        const report = await analyzeNews(ctx, step);
         return report;
     },
     fundamentals: async (ctx, step) => {
-        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
-        const llm = ctx.llm[modelType];
-        const report = await analyzeFundamentals(llm, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        const report = await analyzeFundamentals(ctx, step);
         return report;
     },
     bull: async (ctx, step) => {
-        if (step.params?.round) {
-            ctx.debateState.roundCount = step.params.round;
-        } else {
-            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-            ctx.debateState.roundCount++;
+        const report = await analyzeBull(ctx, step);
+        // Update debate state history
+        if (report) {
+            ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bull: ${report.content}`;
+            ctx.debateState.bullHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
+            ctx.debateState.currentResponse = report.content;
         }
-        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
-        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
-        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
-        const llm = ctx.llm[modelType];
-        const report = await analyzeBull(llm, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
-        ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bull: ${report.content}`;
-        ctx.debateState.bullHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
-        ctx.debateState.currentResponse = report.content;
         return report;
     },
     bear: async (ctx, step) => {
-        if (step.params?.round) {
-            ctx.debateState.roundCount = step.params.round;
-        } else {
-            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-            ctx.debateState.roundCount++;
+        const report = await analyzeBear(ctx, step);
+        // Update debate state history
+        if (report) {
+            ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bear: ${report.content}`;
+            ctx.debateState.bearHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
+            ctx.debateState.currentResponse = report.content;
         }
-        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
-        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
-        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
-        const llm = ctx.llm[modelType];
-        const report = await analyzeBear(llm, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
-        ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bear: ${report.content}`;
-        ctx.debateState.bearHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
-        ctx.debateState.currentResponse = report.content;
         return report;
     },
     research_manager: async (ctx, step) => {
-        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
-        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
-        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
-        const llm = ctx.llm[modelType];
-        const report = await researchManager(llm, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        const report = await researchManager(ctx, step);
         return report;
     },
     trader: async (ctx, step) => {
-        const investmentPlan = getReportFromWorkflow(ctx.workflow, "research_manager")!;
-        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
-        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
-        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
-        const llm = ctx.llm[modelType];
-        const report = await trader(llm, ctx.ticker, ctx.date, investmentPlan, marketReport, newsReport, fundamentalsReport, ctx.requestId, ctx.tokenTracker);
+        const report = await trader(ctx, step);
         return report;
     },
     risky: async (ctx, step) => {
-        if (step.params?.round) {
-            ctx.riskDebateState.roundCount = step.params.round;
-        } else {
-            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-            ctx.riskDebateState.roundCount++;
+        const report = await analyzeRisky(ctx, step);
+        // Update risk debate state history
+        if (report) {
+            ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Risky: ${report.content}`;
+            ctx.riskDebateState.riskyHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
+            ctx.riskDebateState.latestSpeaker = "Risky";
         }
-        const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
-        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
-        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
-        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
-        const llm = ctx.llm[modelType];
-        const report = await analyzeRisky(llm, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
-        ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Risky: ${report.content}`;
-        ctx.riskDebateState.riskyHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
-        ctx.riskDebateState.latestSpeaker = "Risky";
         return report;
     },
     safe: async (ctx, step) => {
-        if (step.params?.round) {
-            ctx.riskDebateState.roundCount = step.params.round;
-        } else {
-            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-            ctx.riskDebateState.roundCount++;
+        const report = await analyzeSafe(ctx, step);
+        // Update risk debate state history
+        if (report) {
+            ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Safe: ${report.content}`;
+            ctx.riskDebateState.safeHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
+            ctx.riskDebateState.latestSpeaker = "Safe";
         }
-        const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
-        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
-        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
-        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
-        const llm = ctx.llm[modelType];
-        const report = await analyzeSafe(llm, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
-        ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Safe: ${report.content}`;
-        ctx.riskDebateState.safeHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
-        ctx.riskDebateState.latestSpeaker = "Safe";
         return report;
     },
     neutral: async (ctx, step) => {
-        if (step.params?.round) {
-            ctx.riskDebateState.roundCount = step.params.round;
-        } else {
-            console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-            ctx.riskDebateState.roundCount++;
+        const report = await analyzeNeutral(ctx, step);
+        // Update risk debate state history
+        if (report) {
+            ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Neutral: ${report.content}`;
+            ctx.riskDebateState.neutralHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
+            ctx.riskDebateState.latestSpeaker = "Neutral";
         }
-        const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
-        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
-        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
-        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
-        const llm = ctx.llm[modelType];
-        const report = await analyzeNeutral(llm, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
-        ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Neutral: ${report.content}`;
-        ctx.riskDebateState.neutralHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
-        ctx.riskDebateState.latestSpeaker = "Neutral";
         return report;
     },
     risk_judge: async (ctx, step) => {
-        const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
-        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
-        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
-        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
-        const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
-        const llm = ctx.llm[modelType];
-        const report = await riskJudge(llm, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
+        const report = await riskJudge(ctx, step);
         return report;
     },
 };

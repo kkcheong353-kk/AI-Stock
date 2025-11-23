@@ -180,6 +180,7 @@ const RequestSchema = new mongoose.Schema(
                 status: String,
                 description: String,
                 updatedAt: Date, // Timestamp of when step was last updated
+                report: mongoose.Schema.Types.Mixed, // Analysis result
             },
         ],
         error: { type: String },
@@ -255,6 +256,7 @@ async function updateRequestStatus(
     options: {
         stepId?: string; // workflow step ID to update
         stepStatus?: string; // new status for the step (idle/processing/completed/failed)
+        report?: any; // analysis result to store in workflow step
         round?: number; // debate round number (for bull/bear/risk debates)
         error?: string;
         tokenUsage?: TokenUsage;
@@ -275,10 +277,15 @@ async function updateRequestStatus(
         // Update specific workflow step if stepId provided
         if (options.stepId && workflow.length > 0) {
             const stepIndex = workflow.findIndex((s: any) => s.id === options.stepId);
-            if (stepIndex !== -1 && options.stepStatus) {
-                workflow[stepIndex].status = options.stepStatus;
-                workflow[stepIndex].updatedAt = new Date(); // Track when step was updated
-                console.log(`📝 Updated workflow step: ${options.stepId} → ${options.stepStatus}`);
+            if (stepIndex !== -1) {
+                if (options.stepStatus) {
+                    workflow[stepIndex].status = options.stepStatus;
+                }
+                if (options.report !== undefined) {
+                    workflow[stepIndex].report = options.report;
+                }
+                workflow[stepIndex].updatedAt = new Date();
+                console.log(`📝 Updated workflow step: ${options.stepId} → ${options.stepStatus}${options.report ? " (with report)" : ""}`);
             }
         }
 
@@ -2537,7 +2544,7 @@ interface AnalysisContext {
     riskDebateState: RiskDebateState;
 }
 
-type StepHandler = (context: AnalysisContext, stepParams?: any) => Promise<void>;
+type StepHandler = (context: AnalysisContext, stepParams?: any) => Promise<AnalysisResult | undefined>;
 
 // Helper to generate workflow steps
 function generateWorkflow(marketType: string) {
@@ -2640,13 +2647,19 @@ function generateWorkflow(marketType: string) {
 // Registry of step handlers
 const stepHandlers: Record<string, StepHandler> = {
     market: async (ctx) => {
-        ctx.reports.market = await analyzeMarket(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        const report = await analyzeMarket(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        ctx.reports.market = report; // Store for other handlers to use
+        return report;
     },
     news: async (ctx) => {
-        ctx.reports.news = await analyzeNews(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        const report = await analyzeNews(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        ctx.reports.news = report; // Store for other handlers to use
+        return report;
     },
     fundamentals: async (ctx) => {
-        ctx.reports.fundamentals = await analyzeFundamentals(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        const report = await analyzeFundamentals(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
+        ctx.reports.fundamentals = report; // Store for other handlers to use
+        return report;
     },
     bull: async (ctx, step) => {
         if (step.params?.round) {
@@ -2659,6 +2672,7 @@ const stepHandlers: Record<string, StepHandler> = {
         ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bull: ${report.content}`;
         ctx.debateState.bullHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
         ctx.debateState.currentResponse = report.content;
+        return report;
     },
     bear: async (ctx, step) => {
         if (step.params?.round) {
@@ -2671,13 +2685,15 @@ const stepHandlers: Record<string, StepHandler> = {
         ctx.debateState.history += `\nRound ${ctx.debateState.roundCount} - Bear: ${report.content}`;
         ctx.debateState.bearHistory += `\nRound ${ctx.debateState.roundCount}: ${report.content}`;
         ctx.debateState.currentResponse = report.content;
+        return report;
     },
     research_manager: async (ctx) => {
         const report = await researchManager(ctx.llm.deep, ctx.ticker, ctx.date, ctx.reports.market!, ctx.reports.news!, ctx.reports.fundamentals!, ctx.debateState, ctx.requestId, ctx.tokenTracker);
-        ctx.reports.investmentPlan = report;
+        ctx.reports.investmentPlan = report; // Store for trader to use
+        return report;
     },
     trader: async (ctx) => {
-        ctx.reports.trader = await trader(
+        const report = await trader(
             ctx.llm.deep,
             ctx.ticker,
             ctx.date,
@@ -2688,6 +2704,8 @@ const stepHandlers: Record<string, StepHandler> = {
             ctx.requestId,
             ctx.tokenTracker
         );
+        ctx.reports.trader = report; // Store for risk handlers to use
+        return report;
     },
     risky: async (ctx, step) => {
         if (step.params?.round) {
@@ -2711,6 +2729,7 @@ const stepHandlers: Record<string, StepHandler> = {
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Risky: ${report.content}`;
         ctx.riskDebateState.riskyHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Risky";
+        return report;
     },
     safe: async (ctx, step) => {
         if (step.params?.round) {
@@ -2734,6 +2753,7 @@ const stepHandlers: Record<string, StepHandler> = {
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Safe: ${report.content}`;
         ctx.riskDebateState.safeHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Safe";
+        return report;
     },
     neutral: async (ctx, step) => {
         if (step.params?.round) {
@@ -2757,9 +2777,10 @@ const stepHandlers: Record<string, StepHandler> = {
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Neutral: ${report.content}`;
         ctx.riskDebateState.neutralHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Neutral";
+        return report;
     },
     risk_judge: async (ctx) => {
-        ctx.reports.riskJudge = await riskJudge(
+        const report = await riskJudge(
             ctx.llm.deep,
             ctx.ticker,
             ctx.date,
@@ -2771,6 +2792,8 @@ const stepHandlers: Record<string, StepHandler> = {
             ctx.requestId,
             ctx.tokenTracker
         );
+        ctx.reports.riskJudge = report;
+        return report;
     },
 };
 
@@ -2839,16 +2862,21 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             });
 
             const handler = stepHandlers[step.analysisType];
+            let report: AnalysisResult | undefined;
+
             if (handler) {
-                await handler(context, step);
+                report = await handler(context, step);
             } else {
                 console.warn(`⚠️ No handler found for step type: ${step.analysisType}`);
             }
 
-            // Update step status to completed
-            // Note: Individual analysis functions also call updateRequestStatus,
-            // but this ensures the step is marked as completed in the workflow tracking if we add that later.
-            // For now, we just update the main status.
+            // Update step status to completed with report
+            await updateRequestStatus(requestId, {
+                stepId: step.id,
+                stepStatus: "completed",
+                report: report,
+                tokenUsage: tokenTracker.get(),
+            });
         }
 
         // Complete

@@ -33,6 +33,7 @@ interface AnalysisMetadata {
 
 interface AnalysisResult {
     content: string;
+    proposal?: "買入" | "持有" | "賣出" | null;
     metadata: AnalysisMetadata;
     rawData?: any;
 }
@@ -172,6 +173,7 @@ const ReportSchema = new mongoose.Schema(
         marketType: { type: String, required: true },
         analysisType: { type: String, required: true },
         content: { type: String, required: true },
+        proposal: { type: String, enum: ["買入", "持有", "賣出", null], default: null },
         metadata: {
             duration: { type: Number, required: true },
             tokenUsage: {
@@ -193,6 +195,23 @@ const Request = mongoose.model("Request", RequestSchema);
 const Report = mongoose.model("Report", ReportSchema);
 
 // Dual storage functions
+
+function extractProposal(content: string, analysisType: string): "買入" | "持有" | "賣出" | null {
+    const normalizedType = analysisType.replace(/_/g, " ").toUpperCase();
+    const regex = new RegExp(`${normalizedType} ANALYSIS PROPOSAL: \\*\\*(買入|持有|賣出)\\*\\*`, "i");
+    const match = content.match(regex);
+    if (match && match[1]) {
+        return match[1] as "買入" | "持有" | "賣出";
+    }
+    // Fallback for generic format if specific one fails
+    const genericRegex = /ANALYSIS PROPOSAL: \*\*(買入|持有|賣出)\*\*/i;
+    const genericMatch = content.match(genericRegex);
+    if (genericMatch && genericMatch[1]) {
+        return genericMatch[1] as "買入" | "持有" | "賣出";
+    }
+    return null;
+}
+
 async function saveReportDual(requestId: string | undefined, marketType: string, ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number): Promise<void> {
     try {
         // 如果有 requestId，保存到 MongoDB
@@ -204,6 +223,7 @@ async function saveReportDual(requestId: string | undefined, marketType: string,
                 marketType,
                 analysisType,
                 content: result.content,
+                proposal: result.proposal,
                 metadata: result.metadata,
                 rawData: result.rawData || {},
                 round: round || null,
@@ -400,6 +420,7 @@ async function getCachedAnalysis(marketType: string, ticker: string, date: strin
             console.log(`📂 Found cached ${analysisType} analysis in MongoDB for ${ticker} on ${date}`);
             return {
                 content: report.content,
+                proposal: report.proposal as "買入" | "持有" | "賣出" | null,
                 metadata: report.metadata,
                 rawData: report.rawData,
             } as AnalysisResult;
@@ -904,6 +925,7 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "market"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -1096,6 +1118,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "news"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -1311,6 +1334,7 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "fundamentals"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -1390,7 +1414,7 @@ const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-BULL RECOMMENDATION: **買入/持有/賣出**
+BULL ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
@@ -1435,6 +1459,7 @@ BULL RECOMMENDATION: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "bull"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -1508,7 +1533,7 @@ const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-BEAR RECOMMENDATION: **買入/持有/賣出**
+BEAR ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
@@ -1553,6 +1578,7 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "bear"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -1639,7 +1665,7 @@ const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promis
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
+RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
@@ -1676,6 +1702,7 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "research_manager"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -1774,7 +1801,7 @@ const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Analysi
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-FINAL TRADE PROPOSAL: **買入/持有/賣出**
+TRADER ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
@@ -1811,6 +1838,7 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "trader"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -1903,7 +1931,7 @@ const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<A
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-RISKY RECOMMENDATION: **買入/持有/賣出**
+RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
@@ -1937,6 +1965,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "risky"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -2029,7 +2058,7 @@ const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-SAFE RECOMMENDATION: **買入/持有/賣出**
+SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
@@ -2063,6 +2092,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "safe"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -2155,7 +2185,7 @@ const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): Promise
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-NEUTRAL RECOMMENDATION: **買入/持有/賣出**
+NEUTRAL ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
@@ -2189,6 +2219,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "neutral"),
             metadata: {
                 duration,
                 tokenUsage,
@@ -2272,7 +2303,7 @@ const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Anal
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-FINAL RISK JUDGEMENT: **買入/持有/賣出**
+RISK JUDGE ANALYSIS PROPOSAL: **買入/持有/賣出**
 RISK LEVEL: **低/中/高**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。
@@ -2314,6 +2345,7 @@ RISK LEVEL: **低/中/高**
 
         const analysisResult = {
             content: finalContent,
+            proposal: extractProposal(finalContent, "risk_judge"),
             metadata: {
                 duration,
                 tokenUsage,

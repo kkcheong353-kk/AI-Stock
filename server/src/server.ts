@@ -580,7 +580,7 @@ console.log(
 );
 
 // Analysis functions
-const analyzeMarket = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "market";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
@@ -877,7 +877,7 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeNews = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "news";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
@@ -1064,7 +1064,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeFundamentals = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "fundamentals";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
@@ -1284,7 +1284,7 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeBull = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "bull";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
@@ -1403,7 +1403,7 @@ BULL RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeBear = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "bear";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
@@ -1522,7 +1522,7 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const researchManager = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "research_manager";
     const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
@@ -1646,7 +1646,7 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const trader = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "trader";
     const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
@@ -1782,7 +1782,7 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
     }
 };
 
-const analyzeRisky = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risky";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
@@ -1908,7 +1908,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeSafe = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "safe";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
@@ -2034,7 +2034,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const analyzeNeutral = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "neutral";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
@@ -2160,7 +2160,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
     }
 };
 
-const riskJudge = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
+const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risk_judge";
     const modelType = (step.params?.modelType as "quick" | "deep") || "deep";

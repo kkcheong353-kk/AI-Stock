@@ -1783,7 +1783,7 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
 };
 
 const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risky";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
@@ -1795,7 +1795,7 @@ const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<A
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketConfig.type);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
@@ -1899,7 +1899,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1909,7 +1909,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
 };
 
 const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "safe";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
@@ -1921,7 +1921,7 @@ const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketConfig.type);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
@@ -2025,7 +2025,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -2035,7 +2035,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
 };
 
 const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "neutral";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
@@ -2047,7 +2047,7 @@ const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): Promise
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketConfig.type);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
@@ -2151,7 +2151,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -2161,7 +2161,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
 };
 
 const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risk_judge";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
@@ -2172,7 +2172,7 @@ const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Anal
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
         return cachedResult;
@@ -2276,7 +2276,7 @@ RISK LEVEL: **低/中/高**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult);
+        await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

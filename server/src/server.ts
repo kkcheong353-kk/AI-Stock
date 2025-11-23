@@ -67,33 +67,6 @@ interface LangChainAdditionalKwargs {
     finishReason?: string;
 }
 
-interface DebateState {
-    history: string;
-    currentResponse: string;
-    count: number;
-    roundCount: number;
-}
-
-interface RiskDebateState {
-    history: string;
-    riskyHistory: string;
-    safeHistory: string;
-    neutralHistory: string;
-    currentResponse: string;
-    latestSpeaker: string;
-    count: number;
-    roundCount: number;
-}
-
-interface AgentState {
-    tradeDate: string;
-    companyOfInterest: string;
-    marketReport?: string;
-    newsReport?: string;
-    fundamentalsReport?: string;
-    investmentDebateState: DebateState;
-}
-
 interface LangChainResponse {
     content: string | any[];
     response_metadata?: LangChainResponseMetadata;
@@ -1810,17 +1783,11 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
 };
 
 const analyzeRisky = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, riskDebateState, workflow } = ctx;
+    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risky";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
     const selectedLlm = llm[modelType];
-
-    if (step.params?.round) {
-        riskDebateState.roundCount = step.params.round;
-    } else {
-        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-        riskDebateState.roundCount++;
-    }
+    const roundCount = step.params?.round || 1;
 
     const traderDecision = getReportFromWorkflow(workflow, "trader")!;
     const marketReport = getReportFromWorkflow(workflow, "market")!;
@@ -1828,9 +1795,9 @@ const analyzeRisky = async (ctx: AnalysisContext, step: any): Promise<AnalysisRe
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
     }
 
@@ -1863,17 +1830,9 @@ const analyzeRisky = async (ctx: AnalysisContext, step: any): Promise<AnalysisRe
         const marketContent = marketReport.content || "無市場分析報告";
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
-        const debateHistory = riskDebateState.history || "無風險辯論歷史";
-        const safeLastPoint =
-            riskDebateState.safeHistory
-                .split("\n")
-                .filter((line) => line.trim())
-                .pop() || "無";
-        const neutralLastPoint =
-            riskDebateState.neutralHistory
-                .split("\n")
-                .filter((line) => line.trim())
-                .pop() || "無";
+        const debateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
+        const safeLastPoint = getLatestReportContent(workflow, "safe");
+        const neutralLastPoint = getLatestReportContent(workflow, "neutral");
 
         const systemMessage = `您是 Risky Risk Analyst（風險偏好型風險分析師），您的角色是積極倡導高風險高回報機會，強調大膽策略和競爭優勢。在評估交易員的決策或計劃時，專注於潛在上漲、成長潛力和創新收益，即使這些伴隨著較高風險。使用提供的市場數據和情感分析來強化您的論點，並挑戰對立觀點。具體來說，直接回應保守和中性分析師提出的每個點，用數據驅動的反駁和說服性推理進行反擊。強調他們的謹慎可能錯過關鍵機會，或他們的假設可能過於保守。這裡是交易員的決策：
 
@@ -1940,12 +1899,7 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
-
-        // Update risk debate state history
-        riskDebateState.history += `\nRound ${riskDebateState.roundCount} - Risky: ${finalContent}`;
-        riskDebateState.riskyHistory += `\nRound ${riskDebateState.roundCount}: ${finalContent}`;
-        riskDebateState.latestSpeaker = "Risky";
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -1955,17 +1909,11 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
 };
 
 const analyzeSafe = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, riskDebateState, workflow } = ctx;
+    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "safe";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
     const selectedLlm = llm[modelType];
-
-    if (step.params?.round) {
-        riskDebateState.roundCount = step.params.round;
-    } else {
-        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-        riskDebateState.roundCount++;
-    }
+    const roundCount = step.params?.round || 1;
 
     const traderDecision = getReportFromWorkflow(workflow, "trader")!;
     const marketReport = getReportFromWorkflow(workflow, "market")!;
@@ -1973,9 +1921,9 @@ const analyzeSafe = async (ctx: AnalysisContext, step: any): Promise<AnalysisRes
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
     }
 
@@ -2008,17 +1956,9 @@ const analyzeSafe = async (ctx: AnalysisContext, step: any): Promise<AnalysisRes
         const marketContent = marketReport.content || "無市場分析報告";
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
-        const debateHistory = riskDebateState.history || "無風險辯論歷史";
-        const riskyLastResponse =
-            riskDebateState.riskyHistory
-                .split("\n")
-                .filter((line) => line.trim())
-                .pop() || "無";
-        const neutralLastResponse =
-            riskDebateState.neutralHistory
-                .split("\n")
-                .filter((line) => line.trim())
-                .pop() || "無";
+        const debateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
+        const riskyLastResponse = getLatestReportContent(workflow, "risky");
+        const neutralLastResponse = getLatestReportContent(workflow, "neutral");
 
         const systemMessage = `您是 Safe/Conservative Risk Analyst（保守型風險分析師），您的主要目標是保護資產、最小化波動性，並確保穩定、可靠的成長。您優先考慮穩定性、安全性和風險緩解，仔細評估潛在損失、經濟衰退和市場波動。在評估交易員的決策或計劃時，批判性地檢查高風險元素，指出決策可能使公司面臨過度風險的地方，以及更謹慎的替代方案如何能確保長期收益。這裡是交易員的決策：
 
@@ -2085,12 +2025,7 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
-
-        // Update risk debate state history
-        riskDebateState.history += `\nRound ${riskDebateState.roundCount} - Safe: ${finalContent}`;
-        riskDebateState.safeHistory += `\nRound ${riskDebateState.roundCount}: ${finalContent}`;
-        riskDebateState.latestSpeaker = "Safe";
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -2100,17 +2035,11 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
 };
 
 const analyzeNeutral = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, riskDebateState, workflow } = ctx;
+    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "neutral";
     const modelType = (step.params?.modelType as "quick" | "deep") || "quick";
     const selectedLlm = llm[modelType];
-
-    if (step.params?.round) {
-        riskDebateState.roundCount = step.params.round;
-    } else {
-        console.warn(`⚠️ [${analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
-        riskDebateState.roundCount++;
-    }
+    const roundCount = step.params?.round || 1;
 
     const traderDecision = getReportFromWorkflow(workflow, "trader")!;
     const marketReport = getReportFromWorkflow(workflow, "market")!;
@@ -2118,9 +2047,9 @@ const analyzeNeutral = async (ctx: AnalysisContext, step: any): Promise<Analysis
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, riskDebateState.roundCount, marketReport.rawData?.marketConfig?.type || "stock");
+    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketReport.rawData?.marketConfig?.type || "stock");
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
     }
 
@@ -2153,17 +2082,9 @@ const analyzeNeutral = async (ctx: AnalysisContext, step: any): Promise<Analysis
         const marketContent = marketReport.content || "無市場分析報告";
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
-        const debateHistory = riskDebateState.history || "無風險辯論歷史";
-        const riskyLastResponse =
-            riskDebateState.riskyHistory
-                .split("\n")
-                .filter((line) => line.trim())
-                .pop() || "無";
-        const safeLastResponse =
-            riskDebateState.safeHistory
-                .split("\n")
-                .filter((line) => line.trim())
-                .pop() || "無";
+        const debateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
+        const riskyLastResponse = getLatestReportContent(workflow, "risky");
+        const safeLastResponse = getLatestReportContent(workflow, "safe");
 
         const systemMessage = `您是 Neutral Risk Analyst（中性風險分析師），您的角色是提供平衡的觀點，權衡交易員決策或計劃的潛在收益和風險。您優先考慮全面的方法，評估優缺點，同時考慮更廣泛的市場趨勢、潛在經濟轉變和多元化策略。這裡是交易員的決策：
 
@@ -2230,12 +2151,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
         };
 
         // 保存快取
-        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
-
-        // Update risk debate state history
-        riskDebateState.history += `\nRound ${riskDebateState.roundCount} - Neutral: ${finalContent}`;
-        riskDebateState.neutralHistory += `\nRound ${riskDebateState.roundCount}: ${finalContent}`;
-        riskDebateState.latestSpeaker = "Neutral";
+        await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {
@@ -2245,7 +2161,7 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
 };
 
 const riskJudge = async (ctx: AnalysisContext, step: any): Promise<AnalysisResult> => {
-    const { llm, ticker, date, requestId, tokenTracker, riskDebateState, workflow } = ctx;
+    const { llm, ticker, date, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risk_judge";
     const modelType = (step.params?.modelType as "quick" | "deep") || "deep";
     const selectedLlm = llm[modelType];
@@ -2291,7 +2207,7 @@ const riskJudge = async (ctx: AnalysisContext, step: any): Promise<AnalysisResul
         const marketContent = marketReport.content || "無市場分析報告";
         const newsContent = newsReport.content || "無新聞分析報告";
         const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
-        const riskDebateHistory = riskDebateState.history || "無風險辯論歷史";
+        const riskDebateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
 
         const systemMessage = `您是 Risk Management Judge and Debate Facilitator（風險管理法官和辯論主持人），您的目標是評估 Risky、Safe 和 Neutral 三個風險分析師之間的辯論，並決定交易員的最佳行動方案。
 
@@ -2396,8 +2312,6 @@ interface AnalysisContext {
         quick: ChatGoogleGenerativeAI;
         deep: ChatGoogleGenerativeAI;
     };
-    debateState: DebateState;
-    riskDebateState: RiskDebateState;
 }
 
 type StepHandler = (context: AnalysisContext, stepParams?: any) => Promise<AnalysisResult | undefined>;
@@ -2622,22 +2536,6 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             llm: {
                 quick: quickThinkingLLM,
                 deep: deepThinkingLLM,
-            },
-            debateState: {
-                history: "",
-                currentResponse: "",
-                count: 0,
-                roundCount: 0,
-            },
-            riskDebateState: {
-                history: "",
-                riskyHistory: "",
-                safeHistory: "",
-                neutralHistory: "",
-                currentResponse: "",
-                latestSpeaker: "",
-                count: 0,
-                roundCount: 0,
             },
         };
 

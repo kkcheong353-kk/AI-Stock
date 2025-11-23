@@ -69,8 +69,6 @@ interface LangChainAdditionalKwargs {
 
 interface DebateState {
     history: string;
-    bullHistory: string;
-    bearHistory: string;
     currentResponse: string;
     count: number;
     roundCount: number;
@@ -1433,7 +1431,6 @@ BULL RECOMMENDATION: **買入/持有/賣出**
 
         // Update debate state
         debateState.history += `\nRound ${debateState.roundCount} - Bull: ${finalContent}`;
-        debateState.bullHistory += `\nRound ${debateState.roundCount}: ${finalContent}`;
         debateState.currentResponse = finalContent;
 
         return analysisResult;
@@ -1563,7 +1560,6 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
 
         // Update debate state
         debateState.history += `\nRound ${debateState.roundCount} - Bear: ${finalContent}`;
-        debateState.bearHistory += `\nRound ${debateState.roundCount}: ${finalContent}`;
         debateState.currentResponse = finalContent;
 
         return analysisResult;
@@ -2608,8 +2604,6 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
             },
             debateState: {
                 history: "",
-                bullHistory: "",
-                bearHistory: "",
                 currentResponse: "",
                 count: 0,
                 roundCount: 0,

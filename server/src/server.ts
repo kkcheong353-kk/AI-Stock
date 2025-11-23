@@ -2300,6 +2300,21 @@ class TokenTracker {
     }
 }
 
+// Workflow step interface
+interface WorkflowStep {
+    id: string;
+    label: string;
+    description: string;
+    analysisType: string;
+    params?: {
+        modelType?: "quick" | "deep";
+        round?: number;
+    };
+    status?: string;
+    updatedAt?: Date;
+    report?: AnalysisResult;
+}
+
 // Context for the analysis workflow
 interface AnalysisContext {
     ticker: string;
@@ -2307,14 +2322,14 @@ interface AnalysisContext {
     marketConfig: MarketConfig;
     requestId: string;
     tokenTracker: TokenTracker;
-    workflow: any[]; // Workflow steps with reports
+    workflow: WorkflowStep[];
     llm: {
         quick: ChatGoogleGenerativeAI;
         deep: ChatGoogleGenerativeAI;
     };
 }
 
-type StepHandler = (context: AnalysisContext, stepParams?: any) => Promise<AnalysisResult | undefined>;
+type StepHandler = (context: AnalysisContext, step: WorkflowStep) => Promise<AnalysisResult | undefined>;
 
 // Helper function to get report from workflow by analysisType
 function getReportFromWorkflow(workflow: any[], analysisType: string, round?: number): AnalysisResult | undefined {
@@ -2353,7 +2368,7 @@ function getLatestReportContent(workflow: any[], type: string): string {
 }
 
 // Helper to generate workflow steps
-function generateWorkflow(marketType: string) {
+function generateWorkflow(marketType: string): WorkflowStep[] {
     const steps = [];
 
     // Step 1: Market Analysis
@@ -2453,7 +2468,7 @@ function generateWorkflow(marketType: string) {
         params: { modelType: "deep" },
     });
 
-    return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined, report: undefined as AnalysisResult | undefined }));
+    return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined, report: undefined as AnalysisResult | undefined })) as WorkflowStep[];
 }
 
 // Registry of step handlers

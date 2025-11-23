@@ -2647,7 +2647,7 @@ function generateWorkflow(marketType: string) {
         analysisType: "risk_judge",
     });
 
-    return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined }));
+    return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined, report: undefined as AnalysisResult | undefined }));
 }
 
 // Registry of step handlers
@@ -2700,22 +2700,19 @@ const stepHandlers: Record<string, StepHandler> = {
         return report;
     },
     research_manager: async (ctx) => {
-        const report = await researchManager(ctx.llm.deep, ctx.ticker, ctx.date, ctx.reports.market!, ctx.reports.news!, ctx.reports.fundamentals!, ctx.debateState, ctx.requestId, ctx.tokenTracker);
+        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
+        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
+        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
+        const report = await researchManager(ctx.llm.deep, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
         ctx.reports.investmentPlan = report; // Store for trader to use
         return report;
     },
     trader: async (ctx) => {
-        const report = await trader(
-            ctx.llm.deep,
-            ctx.ticker,
-            ctx.date,
-            ctx.reports.investmentPlan!,
-            ctx.reports.market!,
-            ctx.reports.news!,
-            ctx.reports.fundamentals!,
-            ctx.requestId,
-            ctx.tokenTracker
-        );
+        const investmentPlan = getReportFromWorkflow(ctx.workflow, "research_manager")!;
+        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
+        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
+        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
+        const report = await trader(ctx.llm.deep, ctx.ticker, ctx.date, investmentPlan, marketReport, newsReport, fundamentalsReport, ctx.requestId, ctx.tokenTracker);
         ctx.reports.trader = report; // Store for risk handlers to use
         return report;
     },
@@ -2726,18 +2723,11 @@ const stepHandlers: Record<string, StepHandler> = {
             console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
             ctx.riskDebateState.roundCount++;
         }
-        const report = await analyzeRisky(
-            ctx.llm.quick,
-            ctx.ticker,
-            ctx.date,
-            ctx.reports.trader!,
-            ctx.reports.market!,
-            ctx.reports.news!,
-            ctx.reports.fundamentals!,
-            ctx.riskDebateState,
-            ctx.requestId,
-            ctx.tokenTracker
-        );
+        const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
+        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
+        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
+        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
+        const report = await analyzeRisky(ctx.llm.quick, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Risky: ${report.content}`;
         ctx.riskDebateState.riskyHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Risky";
@@ -2750,18 +2740,11 @@ const stepHandlers: Record<string, StepHandler> = {
             console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
             ctx.riskDebateState.roundCount++;
         }
-        const report = await analyzeSafe(
-            ctx.llm.quick,
-            ctx.ticker,
-            ctx.date,
-            ctx.reports.trader!,
-            ctx.reports.market!,
-            ctx.reports.news!,
-            ctx.reports.fundamentals!,
-            ctx.riskDebateState,
-            ctx.requestId,
-            ctx.tokenTracker
-        );
+        const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
+        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
+        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
+        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
+        const report = await analyzeSafe(ctx.llm.quick, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Safe: ${report.content}`;
         ctx.riskDebateState.safeHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Safe";
@@ -2774,36 +2757,22 @@ const stepHandlers: Record<string, StepHandler> = {
             console.warn(`⚠️ [${step.analysisType}] Missing 'round' parameter. Defaulting to auto-increment (may be incorrect).`);
             ctx.riskDebateState.roundCount++;
         }
-        const report = await analyzeNeutral(
-            ctx.llm.quick,
-            ctx.ticker,
-            ctx.date,
-            ctx.reports.trader!,
-            ctx.reports.market!,
-            ctx.reports.news!,
-            ctx.reports.fundamentals!,
-            ctx.riskDebateState,
-            ctx.requestId,
-            ctx.tokenTracker
-        );
+        const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
+        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
+        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
+        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
+        const report = await analyzeNeutral(ctx.llm.quick, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
         ctx.riskDebateState.history += `\nRound ${ctx.riskDebateState.roundCount} - Neutral: ${report.content}`;
         ctx.riskDebateState.neutralHistory += `\nRound ${ctx.riskDebateState.roundCount}: ${report.content}`;
         ctx.riskDebateState.latestSpeaker = "Neutral";
         return report;
     },
     risk_judge: async (ctx) => {
-        const report = await riskJudge(
-            ctx.llm.deep,
-            ctx.ticker,
-            ctx.date,
-            ctx.reports.trader!,
-            ctx.reports.market!,
-            ctx.reports.news!,
-            ctx.reports.fundamentals!,
-            ctx.riskDebateState,
-            ctx.requestId,
-            ctx.tokenTracker
-        );
+        const traderReport = getReportFromWorkflow(ctx.workflow, "trader")!;
+        const marketReport = getReportFromWorkflow(ctx.workflow, "market")!;
+        const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
+        const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
+        const report = await riskJudge(ctx.llm.deep, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
         ctx.reports.riskJudge = report;
         return report;
     },
@@ -2890,6 +2859,10 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
                 report: report,
                 tokenUsage: tokenTracker.get(),
             });
+
+            // Update in-memory workflow step so subsequent handlers can access the report
+            step.report = report;
+            step.status = "completed";
         }
 
         // Complete

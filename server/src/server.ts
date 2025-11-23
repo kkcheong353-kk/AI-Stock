@@ -2332,9 +2332,6 @@ RISK LEVEL: **低/中/高**
     }
 };
 
-// Background analysis processing function
-type StepHandler = (context: AnalysisContext, step: WorkflowStep) => Promise<AnalysisResult | undefined>;
-
 // Helper function to get report from workflow by analysisType
 function getReportFromWorkflow(workflow: any[], analysisType: string, round?: number): AnalysisResult | undefined {
     const step = workflow.find((s) => {

@@ -2369,7 +2369,7 @@ function getLatestReportContent(workflow: any[], type: string): string {
 
 // Helper to generate workflow steps
 function generateWorkflow(marketType: string): WorkflowStep[] {
-    const steps = [];
+    const steps: WorkflowStep[] = [];
 
     // Step 1: Market Analysis
     steps.push({

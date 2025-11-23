@@ -1836,10 +1836,10 @@ const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<A
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
-    const traderDecision = getReportFromWorkflow(workflow, "trader")!;
-    const marketReport = getReportFromWorkflow(workflow, "market")!;
-    const newsReport = getReportFromWorkflow(workflow, "news")!;
-    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+    const traderDecision = getReportFromWorkflow(workflow, "trader");
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
@@ -1873,10 +1873,10 @@ const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<A
 
     try {
         // 檢查必要數據是否存在
-        const traderDecisionContent = traderDecision.content || "無交易員決策";
-        const marketContent = marketReport.content || "無市場分析報告";
-        const newsContent = newsReport.content || "無新聞分析報告";
-        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const traderDecisionContent = traderDecision?.content || "無交易員決策";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
         const debateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
         const safeLastPoint = getLatestReportContent(workflow, "safe");
         const neutralLastPoint = getLatestReportContent(workflow, "neutral");
@@ -1962,10 +1962,10 @@ const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
-    const traderDecision = getReportFromWorkflow(workflow, "trader")!;
-    const marketReport = getReportFromWorkflow(workflow, "market")!;
-    const newsReport = getReportFromWorkflow(workflow, "news")!;
-    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+    const traderDecision = getReportFromWorkflow(workflow, "trader");
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
@@ -1999,10 +1999,10 @@ const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
 
     try {
         // 檢查必要數據是否存在
-        const traderDecisionContent = traderDecision.content || "無交易員決策";
-        const marketContent = marketReport.content || "無市場分析報告";
-        const newsContent = newsReport.content || "無新聞分析報告";
-        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const traderDecisionContent = traderDecision?.content || "無交易員決策";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
         const debateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
         const riskyLastResponse = getLatestReportContent(workflow, "risky");
         const neutralLastResponse = getLatestReportContent(workflow, "neutral");
@@ -2088,10 +2088,10 @@ const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): Promise
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
-    const traderDecision = getReportFromWorkflow(workflow, "trader")!;
-    const marketReport = getReportFromWorkflow(workflow, "market")!;
-    const newsReport = getReportFromWorkflow(workflow, "news")!;
-    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+    const traderDecision = getReportFromWorkflow(workflow, "trader");
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
@@ -2125,10 +2125,10 @@ const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): Promise
 
     try {
         // 檢查必要數據是否存在
-        const traderDecisionContent = traderDecision.content || "無交易員決策";
-        const marketContent = marketReport.content || "無市場分析報告";
-        const newsContent = newsReport.content || "無新聞分析報告";
-        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const traderDecisionContent = traderDecision?.content || "無交易員決策";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
         const debateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
         const riskyLastResponse = getLatestReportContent(workflow, "risky");
         const safeLastResponse = getLatestReportContent(workflow, "safe");

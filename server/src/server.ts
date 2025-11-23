@@ -214,11 +214,11 @@ async function saveReportDual(requestId: string | undefined, ticker: string, dat
         }
 
         // 總是保存到文件快取（包含 marketType）
-        saveCachedAnalysis(ticker, date, analysisType, result, round, marketType);
+        saveCachedAnalysis(marketType, ticker, date, analysisType, result, round);
     } catch (error) {
         console.error(`❌ Failed to save ${analysisType} report:`, error);
         // 即使失敗，也嘗試保存到文件作為備用
-        saveCachedAnalysis(ticker, date, analysisType, result, round, marketType);
+        saveCachedAnalysis(marketType, ticker, date, analysisType, result, round);
     }
 }
 
@@ -382,7 +382,7 @@ function saveDataToFile(filePath: string, data: any, folderPath?: string): void 
 }
 
 // 通用函數：獲取快取的分析報告
-async function getCachedAnalysis(ticker: string, date: string, analysisType: string, round?: number, marketType?: string): Promise<AnalysisResult | null> {
+async function getCachedAnalysis(marketType: string, ticker: string, date: string, analysisType: string, round?: number): Promise<AnalysisResult | null> {
     try {
         // 1. Try file cache first
         const roundSuffix = round !== undefined ? `_round${round}` : "";
@@ -411,7 +411,7 @@ async function getCachedAnalysis(ticker: string, date: string, analysisType: str
 }
 
 // 通用函數：保存分析報告到快取
-function saveCachedAnalysis(ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number, marketType?: string): void {
+function saveCachedAnalysis(marketType: string, ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number): void {
     try {
         const roundSuffix = round !== undefined ? `_round${round}` : "";
         const cacheFilePath = path.join(__dirname, "..", "logs", marketType || "unknown", ticker, date, `${analysisType}_report${roundSuffix}.json`);
@@ -586,7 +586,7 @@ const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
         return cachedResult;
@@ -883,7 +883,7 @@ const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
         return cachedResult;
@@ -1070,7 +1070,7 @@ const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Pr
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
         return cachedResult;
@@ -1297,7 +1297,7 @@ const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
 
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketType);
+    const cachedResult = await getCachedAnalysis(marketType, ticker, date, analysisType, roundCount);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
@@ -1416,7 +1416,7 @@ const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
 
     // 檢查快取 - 基於輪次
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketType);
+    const cachedResult = await getCachedAnalysis(marketType, ticker, date, analysisType, roundCount);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
@@ -1533,7 +1533,7 @@ const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promis
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
     // 檢查快取
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketType);
+    const cachedResult = await getCachedAnalysis(marketType, ticker, date, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
         return cachedResult;
@@ -1658,7 +1658,7 @@ const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Analysi
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
     // 檢查快取
     const marketType = marketReport.rawData?.marketConfig?.type || "stock";
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketType);
+    const cachedResult = await getCachedAnalysis(marketType, ticker, date, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} decision for ${ticker} on ${date}`);
         return cachedResult;
@@ -1795,7 +1795,7 @@ const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<A
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
@@ -1921,7 +1921,7 @@ const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
@@ -2047,7 +2047,7 @@ const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): Promise
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, roundCount, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
@@ -2172,7 +2172,7 @@ const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Anal
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(ticker, date, analysisType, undefined, marketConfig.type);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
         return cachedResult;

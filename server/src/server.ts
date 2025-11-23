@@ -2532,14 +2532,6 @@ interface AnalysisContext {
         quick: ChatGoogleGenerativeAI;
         deep: ChatGoogleGenerativeAI;
     };
-    reports: {
-        market?: AnalysisResult;
-        news?: AnalysisResult;
-        fundamentals?: AnalysisResult;
-        trader?: AnalysisResult;
-        riskJudge?: AnalysisResult;
-        investmentPlan?: AnalysisResult;
-    };
     debateState: DebateState;
     riskDebateState: RiskDebateState;
 }
@@ -2658,17 +2650,14 @@ function generateWorkflow(marketType: string) {
 const stepHandlers: Record<string, StepHandler> = {
     market: async (ctx) => {
         const report = await analyzeMarket(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
-        ctx.reports.market = report; // Store for other handlers to use
         return report;
     },
     news: async (ctx) => {
         const report = await analyzeNews(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
-        ctx.reports.news = report; // Store for other handlers to use
         return report;
     },
     fundamentals: async (ctx) => {
         const report = await analyzeFundamentals(ctx.llm.quick, ctx.ticker, ctx.date, ctx.marketConfig, ctx.requestId, ctx.tokenTracker);
-        ctx.reports.fundamentals = report; // Store for other handlers to use
         return report;
     },
     bull: async (ctx, step) => {
@@ -2708,7 +2697,6 @@ const stepHandlers: Record<string, StepHandler> = {
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
         const report = await researchManager(ctx.llm.deep, ctx.ticker, ctx.date, marketReport, newsReport, fundamentalsReport, ctx.debateState, ctx.requestId, ctx.tokenTracker);
-        ctx.reports.investmentPlan = report; // Store for trader to use
         return report;
     },
     trader: async (ctx) => {
@@ -2717,7 +2705,6 @@ const stepHandlers: Record<string, StepHandler> = {
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
         const report = await trader(ctx.llm.deep, ctx.ticker, ctx.date, investmentPlan, marketReport, newsReport, fundamentalsReport, ctx.requestId, ctx.tokenTracker);
-        ctx.reports.trader = report; // Store for risk handlers to use
         return report;
     },
     risky: async (ctx, step) => {
@@ -2777,7 +2764,6 @@ const stepHandlers: Record<string, StepHandler> = {
         const newsReport = getReportFromWorkflow(ctx.workflow, "news")!;
         const fundamentalsReport = getReportFromWorkflow(ctx.workflow, "fundamentals")!;
         const report = await riskJudge(ctx.llm.deep, ctx.ticker, ctx.date, traderReport, marketReport, newsReport, fundamentalsReport, ctx.riskDebateState, ctx.requestId, ctx.tokenTracker);
-        ctx.reports.riskJudge = report;
         return report;
     },
 };
@@ -2815,7 +2801,6 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
                 quick: quickThinkingLLM,
                 deep: deepThinkingLLM,
             },
-            reports: {},
             debateState: {
                 history: "",
                 bullHistory: "",

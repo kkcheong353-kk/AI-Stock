@@ -625,13 +625,6 @@ const analyzeMarket = async (
         return cachedResult;
     }
 
-    // 更新狀態為處理中
-    await updateRequestStatus(requestId, {
-        stepId: analysisType,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
-
     if (VIRTUAL_MODE_MARKET) {
         console.log(`📈 Starting market analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
@@ -909,12 +902,6 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
         await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
 
         tokenTracker.add(analysisResult.metadata.tokenUsage);
-        await updateRequestStatus(requestId, {
-            stepId: analysisType,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
 
         return analysisResult;
     } catch (error) {
@@ -938,12 +925,6 @@ const analyzeNews = async (
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: analysisType,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_NEWS) {
         console.log(`📰 Starting news analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1113,13 +1094,6 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
 
-        await updateRequestStatus(requestId, {
-            stepId: analysisType,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ News analysis failed for ${ticker}:`, (error as Error).message);
@@ -1142,12 +1116,6 @@ const analyzeFundamentals = async (
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: analysisType,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_FUNDAMENTALS) {
         console.log(`📊 Starting fundamentals analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1350,13 +1318,6 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketConfig.type, analysisType, analysisResult);
 
-        await updateRequestStatus(requestId, {
-            stepId: analysisType,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ Fundamentals analysis failed for ${ticker}:`, (error as Error).message);
@@ -1383,12 +1344,6 @@ const analyzeBull = async (
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: `${analysisType}_round_${debateState.roundCount}`,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_BULL) {
         console.log(`🤖 Starting bull analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1483,13 +1438,6 @@ BULL RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
 
-        await updateRequestStatus(requestId, {
-            stepId: `${analysisType}_round_${debateState.roundCount}`,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ Bull analysis failed for ${ticker}:`, (error as Error).message);
@@ -1516,12 +1464,6 @@ const analyzeBear = async (
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: `${analysisType}_round_${debateState.roundCount}`,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_BEAR) {
         console.log(`🤖 Starting bear analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1616,13 +1558,6 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
 
-        await updateRequestStatus(requestId, {
-            stepId: `${analysisType}_round_${debateState.roundCount}`,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ Fundamentals analysis failed for ${ticker}:`, (error as Error).message);
@@ -1649,12 +1584,6 @@ const researchManager = async (
         console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date} (round ${debateState.roundCount})`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: `${analysisType}_round_${debateState.roundCount}`,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_RESEARCH_MANAGER) {
         console.log(`🤖 Starting research manager for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1756,13 +1685,6 @@ FINAL INVESTMENT RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult, debateState.roundCount);
 
-        await updateRequestStatus(requestId, {
-            stepId: `${analysisType}_round_${debateState.roundCount}`,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ Research manager failed for ${ticker}:`, (error as Error).message);
@@ -1789,12 +1711,6 @@ const trader = async (
         console.log(`📂 Returning cached ${analysisType} decision for ${ticker} on ${date}`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: analysisType,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_TRADER) {
         console.log(`🤖 Starting trader for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -1907,13 +1823,6 @@ FINAL TRADE PROPOSAL: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketType, analysisType, analysisResult);
 
-        await updateRequestStatus(requestId, {
-            stepId: analysisType,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ Trader failed for ${ticker}:`, (error as Error).message);
@@ -1940,12 +1849,6 @@ const analyzeRisky = async (
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_RISKY) {
         console.log(`⚠️ Starting risky analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -2055,13 +1958,6 @@ RISKY RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
 
-        await updateRequestStatus(requestId, {
-            stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ Risky analysis failed for ${ticker}:`, (error as Error).message);
@@ -2088,12 +1984,6 @@ const analyzeSafe = async (
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_SAFE) {
         console.log(`🛡️ Starting safe analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -2203,13 +2093,6 @@ SAFE RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
 
-        await updateRequestStatus(requestId, {
-            stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ Safe analysis failed for ${ticker}:`, (error as Error).message);
@@ -2236,12 +2119,6 @@ const analyzeNeutral = async (
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${riskDebateState.roundCount})`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_NEUTRAL) {
         console.log(`⚖️ Starting neutral analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -2351,13 +2228,6 @@ NEUTRAL RECOMMENDATION: **買入/持有/賣出**
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult, riskDebateState.roundCount);
 
-        await updateRequestStatus(requestId, {
-            stepId: `${analysisType}_round_${riskDebateState.roundCount}`,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
-
         return analysisResult;
     } catch (error) {
         console.error(`❌ Neutral analysis failed for ${ticker}:`, (error as Error).message);
@@ -2384,12 +2254,6 @@ const riskJudge = async (
         console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
         return cachedResult;
     }
-
-    await updateRequestStatus(requestId, {
-        stepId: analysisType,
-        stepStatus: "processing",
-        tokenUsage: tokenTracker.get(),
-    });
 
     if (VIRTUAL_MODE_RISK_JUDGE) {
         console.log(`⚖️ Starting risk judge for ${ticker} on ${date} (VIRTUAL MODE)`);
@@ -2490,13 +2354,6 @@ RISK LEVEL: **低/中/高**
 
         // 保存快取
         await saveReportDual(requestId, ticker, date, marketReport.rawData?.marketConfig?.type || "stock", analysisType, analysisResult);
-
-        await updateRequestStatus(requestId, {
-            stepId: analysisType,
-            stepStatus: "completed",
-            tokenUsage: tokenTracker.get(),
-            payload: { report: analysisResult },
-        });
 
         return analysisResult;
     } catch (error) {

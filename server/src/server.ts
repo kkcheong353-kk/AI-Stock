@@ -555,6 +555,57 @@ function normalizeLineEndings(text: string): string {
     return text.replace(/\r\n/g, "\n");
 }
 
+// ============================================================================
+// Type Definitions and Interfaces
+// ============================================================================
+
+// Token usage tracker
+class TokenTracker {
+    private usage: TokenUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+
+    add(newUsage: TokenUsage) {
+        this.usage.inputTokens += newUsage.inputTokens;
+        this.usage.outputTokens += newUsage.outputTokens;
+        this.usage.totalTokens += newUsage.totalTokens;
+    }
+
+    get() {
+        return { ...this.usage };
+    }
+}
+
+// Forward declare AnalysisContext for WorkflowStep handler
+interface AnalysisContext {
+    ticker: string;
+    date: string;
+    marketConfig: MarketConfig;
+    requestId: string;
+    tokenTracker: TokenTracker;
+    workflow: WorkflowStep[];
+    llm: {
+        quick: ChatGoogleGenerativeAI;
+        deep: ChatGoogleGenerativeAI;
+    };
+}
+
+// Workflow step interface with handler
+interface WorkflowStep {
+    id: string;
+    label: string;
+    description: string;
+    analysisType: string;
+    params?: {
+        modelType?: "quick" | "deep";
+        round?: number;
+    };
+    status?: string;
+    updatedAt?: Date;
+    report?: AnalysisResult;
+    handler: (ctx: AnalysisContext, step: WorkflowStep) => Promise<AnalysisResult>;
+}
+
+// ============================================================================
+
 const app = express();
 app.use(cors());
 app.use(express.json());
@@ -2282,49 +2333,6 @@ RISK LEVEL: **低/中/高**
 };
 
 // Background analysis processing function
-class TokenTracker {
-    private usage: TokenUsage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
-
-    add(newUsage: TokenUsage) {
-        this.usage.inputTokens += newUsage.inputTokens;
-        this.usage.outputTokens += newUsage.outputTokens;
-        this.usage.totalTokens += newUsage.totalTokens;
-    }
-
-    get() {
-        return { ...this.usage };
-    }
-}
-
-// Workflow step interface
-interface WorkflowStep {
-    id: string;
-    label: string;
-    description: string;
-    analysisType: string;
-    params?: {
-        modelType?: "quick" | "deep";
-        round?: number;
-    };
-    status?: string;
-    updatedAt?: Date;
-    report?: AnalysisResult;
-}
-
-// Context for the analysis workflow
-interface AnalysisContext {
-    ticker: string;
-    date: string;
-    marketConfig: MarketConfig;
-    requestId: string;
-    tokenTracker: TokenTracker;
-    workflow: WorkflowStep[];
-    llm: {
-        quick: ChatGoogleGenerativeAI;
-        deep: ChatGoogleGenerativeAI;
-    };
-}
-
 type StepHandler = (context: AnalysisContext, step: WorkflowStep) => Promise<AnalysisResult | undefined>;
 
 // Helper function to get report from workflow by analysisType
@@ -2367,6 +2375,21 @@ function getLatestReportContent(workflow: any[], type: string): string {
 function generateWorkflow(marketType: string): WorkflowStep[] {
     const steps: WorkflowStep[] = [];
 
+    // Handler mapping for each analysis type
+    const handlers: Record<string, (ctx: AnalysisContext, step: WorkflowStep) => Promise<AnalysisResult>> = {
+        market: analyzeMarket,
+        news: analyzeNews,
+        fundamentals: analyzeFundamentals,
+        bull: analyzeBull,
+        bear: analyzeBear,
+        research_manager: researchManager,
+        trader: trader,
+        risky: analyzeRisky,
+        safe: analyzeSafe,
+        neutral: analyzeNeutral,
+        risk_judge: riskJudge,
+    };
+
     // Step 1: Market Analysis
     steps.push({
         id: "market",
@@ -2374,6 +2397,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
         description: "Analyzing market data and trends",
         analysisType: "market",
         params: { modelType: "quick" },
+        handler: handlers.market,
     });
 
     // Step 2: News Analysis
@@ -2383,6 +2407,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
         description: "Analyzing latest news and sentiment",
         analysisType: "news",
         params: { modelType: "quick" },
+        handler: handlers.news,
     });
 
     // Step 3: Fundamentals Analysis
@@ -2392,6 +2417,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
         description: "Analyzing financial statements",
         analysisType: "fundamentals",
         params: { modelType: "quick" },
+        handler: handlers.fundamentals,
     });
 
     // Step 4: Bull/Bear Debate (multiple rounds)
@@ -2402,6 +2428,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
             description: `Generating bullish arguments (Round ${round})`,
             analysisType: "bull",
             params: { round, modelType: "quick" },
+            handler: handlers.bull,
         });
         steps.push({
             id: `bear_round_${round}`,
@@ -2409,6 +2436,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
             description: `Generating bearish arguments (Round ${round})`,
             analysisType: "bear",
             params: { round, modelType: "quick" },
+            handler: handlers.bear,
         });
     }
 
@@ -2419,6 +2447,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
         description: "Synthesizing research",
         analysisType: "research_manager",
         params: { modelType: "deep" },
+        handler: handlers.research_manager,
     });
 
     // Step 6: Trader Decision
@@ -2428,6 +2457,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
         description: "Making trading decisions",
         analysisType: "trader",
         params: { modelType: "deep" },
+        handler: handlers.trader,
     });
 
     // Step 7: Risk Analysis Debate (multiple rounds)
@@ -2438,6 +2468,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
             description: `High risk perspective (Round ${round})`,
             analysisType: "risky",
             params: { round, modelType: "quick" },
+            handler: handlers.risky,
         });
         steps.push({
             id: `safe_round_${round}`,
@@ -2445,6 +2476,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
             description: `Low risk perspective (Round ${round})`,
             analysisType: "safe",
             params: { round, modelType: "quick" },
+            handler: handlers.safe,
         });
         steps.push({
             id: `neutral_round_${round}`,
@@ -2452,6 +2484,7 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
             description: `Balanced perspective (Round ${round})`,
             analysisType: "neutral",
             params: { round, modelType: "quick" },
+            handler: handlers.neutral,
         });
     }
 
@@ -2462,58 +2495,11 @@ function generateWorkflow(marketType: string): WorkflowStep[] {
         description: "Final risk assessment",
         analysisType: "risk_judge",
         params: { modelType: "deep" },
+        handler: handlers.risk_judge,
     });
 
     return steps.map((step) => ({ ...step, status: "idle", updatedAt: undefined, report: undefined as AnalysisResult | undefined })) as WorkflowStep[];
 }
-
-// Registry of step handlers
-const stepHandlers: Record<string, StepHandler> = {
-    market: async (ctx, step) => {
-        const report = await analyzeMarket(ctx, step);
-        return report;
-    },
-    news: async (ctx, step) => {
-        const report = await analyzeNews(ctx, step);
-        return report;
-    },
-    fundamentals: async (ctx, step) => {
-        const report = await analyzeFundamentals(ctx, step);
-        return report;
-    },
-    bull: async (ctx, step) => {
-        const report = await analyzeBull(ctx, step);
-        return report;
-    },
-    bear: async (ctx, step) => {
-        const report = await analyzeBear(ctx, step);
-        return report;
-    },
-    research_manager: async (ctx, step) => {
-        const report = await researchManager(ctx, step);
-        return report;
-    },
-    trader: async (ctx, step) => {
-        const report = await trader(ctx, step);
-        return report;
-    },
-    risky: async (ctx, step) => {
-        const report = await analyzeRisky(ctx, step);
-        return report;
-    },
-    safe: async (ctx, step) => {
-        const report = await analyzeSafe(ctx, step);
-        return report;
-    },
-    neutral: async (ctx, step) => {
-        const report = await analyzeNeutral(ctx, step);
-        return report;
-    },
-    risk_judge: async (ctx, step) => {
-        const report = await riskJudge(ctx, step);
-        return report;
-    },
-};
 
 // Background analysis processing function
 async function processAnalysis(requestId: string, ticker: string, date: string, marketType: string): Promise<void> {
@@ -2561,14 +2547,8 @@ async function processAnalysis(requestId: string, ticker: string, date: string, 
                 tokenUsage: tokenTracker.get(),
             });
 
-            const handler = stepHandlers[step.analysisType];
-            let report: AnalysisResult | undefined;
-
-            if (handler) {
-                report = await handler(context, step);
-            } else {
-                console.warn(`⚠️ No handler found for step type: ${step.analysisType}`);
-            }
+            // Execute the step's handler
+            const report = await step.handler(context, step);
 
             // Update step status to completed with report
             await updateRequestStatus(requestId, {

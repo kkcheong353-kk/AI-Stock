@@ -2547,8 +2547,12 @@ interface AnalysisContext {
 type StepHandler = (context: AnalysisContext, stepParams?: any) => Promise<AnalysisResult | undefined>;
 
 // Helper function to get report from workflow by analysisType
-function getReportFromWorkflow(workflow: any[], analysisType: string): AnalysisResult | undefined {
-    const step = workflow.find((s) => s.analysisType === analysisType);
+function getReportFromWorkflow(workflow: any[], analysisType: string, round?: number): AnalysisResult | undefined {
+    const step = workflow.find((s) => {
+        if (s.analysisType !== analysisType) return false;
+        if (round !== undefined && s.params?.round !== round) return false;
+        return true;
+    });
     return step?.report;
 }
 

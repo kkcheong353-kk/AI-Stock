@@ -1342,9 +1342,9 @@ const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
-    const marketReport = getReportFromWorkflow(workflow, "market")!;
-    const newsReport = getReportFromWorkflow(workflow, "news")!;
-    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
@@ -1411,9 +1411,9 @@ BULL RECOMMENDATION: **買入/持有/賣出**
 
         const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
-            marketContent: marketReport.content,
-            newsContent: newsReport.content,
-            fundamentalsContent: fundamentalsReport.content,
+            marketContent: marketReport?.content || "無市場分析報告",
+            newsContent: newsReport?.content || "無新聞分析報告",
+            fundamentalsContent: fundamentalsReport?.content || "無基本面分析報告",
             debateHistory: getDebateHistory(workflow, ["bull", "bear"]),
             currentResponse: getLatestReportContent(workflow, "bear"),
             ticker: ticker,
@@ -1460,9 +1460,9 @@ const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Promise<An
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
-    const marketReport = getReportFromWorkflow(workflow, "market")!;
-    const newsReport = getReportFromWorkflow(workflow, "news")!;
-    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
@@ -1529,9 +1529,9 @@ BEAR RECOMMENDATION: **買入/持有/賣出**
 
         const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
-            marketContent: marketReport.content,
-            newsContent: newsReport.content,
-            fundamentalsContent: fundamentalsReport.content,
+            marketContent: marketReport?.content || "無市場分析報告",
+            newsContent: newsReport?.content || "無新聞分析報告",
+            fundamentalsContent: fundamentalsReport?.content || "無基本面分析報告",
             debateHistory: getDebateHistory(workflow, ["bull", "bear"]),
             currentResponse: getLatestReportContent(workflow, "bull"),
             ticker: ticker,
@@ -1577,9 +1577,9 @@ const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promis
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
-    const marketReport = getReportFromWorkflow(workflow, "market")!;
-    const newsReport = getReportFromWorkflow(workflow, "news")!;
-    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
     // 檢查快取
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
@@ -1615,9 +1615,9 @@ const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promis
     try {
         // 檢查必要數據是否存在並且不為空
         const debateHistory = getDebateHistory(workflow, ["bull", "bear"]);
-        const marketContent = marketReport.content || "無市場分析報告";
-        const newsContent = newsReport.content || "無新聞分析報告";
-        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
 
         // 強制檢查：確保所有內容都不為空
         if (!debateHistory.trim() || !marketContent.trim() || !newsContent.trim() || !fundamentalsContent.trim()) {
@@ -1700,10 +1700,10 @@ const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Analysi
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
-    const investmentPlan = getReportFromWorkflow(workflow, "research_manager")!;
-    const marketReport = getReportFromWorkflow(workflow, "market")!;
-    const newsReport = getReportFromWorkflow(workflow, "news")!;
-    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+    const investmentPlan = getReportFromWorkflow(workflow, "research_manager");
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
     // 檢查快取
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
@@ -1736,10 +1736,10 @@ const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Analysi
 
     try {
         // 檢查必要數據是否存在
-        const investmentPlanContent = investmentPlan.content || "無投資計劃";
-        const marketContent = marketReport.content || "無市場分析報告";
-        const newsContent = newsReport.content || "無新聞分析報告";
-        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const investmentPlanContent = investmentPlan?.content || "無投資計劃";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
 
         // 添加數據完整性檢查
         console.log(`📊 Trader input data validation:`);
@@ -2213,10 +2213,10 @@ const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Anal
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
-    const traderDecision = getReportFromWorkflow(workflow, "trader")!;
-    const marketReport = getReportFromWorkflow(workflow, "market")!;
-    const newsReport = getReportFromWorkflow(workflow, "news")!;
-    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals")!;
+    const traderDecision = getReportFromWorkflow(workflow, "trader");
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
     // 檢查快取
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
@@ -2250,10 +2250,10 @@ const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Anal
 
     try {
         // 檢查必要數據是否存在
-        const traderDecisionContent = traderDecision.content || "無交易員決策";
-        const marketContent = marketReport.content || "無市場分析報告";
-        const newsContent = newsReport.content || "無新聞分析報告";
-        const fundamentalsContent = fundamentalsReport.content || "無基本面分析報告";
+        const traderDecisionContent = traderDecision?.content || "無交易員決策";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
         const riskDebateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
 
         const systemMessage = `您是 Risk Management Judge and Debate Facilitator（風險管理法官和辯論主持人），您的目標是評估 Risky、Safe 和 Neutral 三個風險分析師之間的辯論，並決定交易員的最佳行動方案。

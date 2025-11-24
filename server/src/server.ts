@@ -223,6 +223,35 @@ function extractRiskLevel(content: string): "低" | "中" | "高" | null {
     return null;
 }
 
+/**
+ * 統一的分析結果增強函數
+ * 從 LangChain 回應中自動提取所有需要的信息並構建完整的 AnalysisResult
+ * @param result - LangChain 的回應對象
+ * @param analysisType - 分析類型（用於匹配 proposal 格式）
+ * @param startTime - 分析開始時間（用於計算 duration）
+ * @param rawData - 可選的原始數據
+ */
+function enrichAnalysisResult(result: LangChainResponse, analysisType: string, startTime: number, rawData?: any): AnalysisResult {
+    const finalContent = String(result.content);
+    const duration = Date.now() - startTime;
+    const tokenUsage = extractTokenUsage(result);
+    const finishReason = extractFinishReason(result);
+    const avgLogprobs = extractAvgLogprobs(result);
+
+    return {
+        content: finalContent,
+        proposal: extractProposal(finalContent, analysisType),
+        riskLevel: extractRiskLevel(finalContent),
+        metadata: {
+            duration,
+            tokenUsage,
+            finishReason,
+            avgLogprobs,
+        },
+        rawData,
+    };
+}
+
 async function saveReportDual(requestId: string | undefined, marketType: string, ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number): Promise<void> {
     try {
         // 如果有 requestId，保存到 MongoDB
@@ -921,35 +950,19 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
         const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({ stockData: marketData.stockData, indicators: marketData.indicators })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        const analysisResult = enrichAnalysisResult(result, "market", startTime, {
+            stockData: marketData.stockData,
+            indicators: marketData.indicators,
+        });
+
         console.log(`📝 Market analysis generated using pre-fetched data`);
-
-        const duration = Date.now() - startTime;
-        console.log(`✅ Market analysis completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Market analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
-
-        const tokenUsage = extractTokenUsage(result);
-        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
-
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
+        console.log(`✅ Market analysis completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Market analysis result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Response metadata: finish_reason=${analysisResult.metadata.finishReason}, avg_logprobs=${analysisResult.metadata.avgLogprobs}`);
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "market"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-            rawData: {
-                stockData: marketData.stockData,
-                indicators: marketData.indicators,
-            },
-        };
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
@@ -1115,31 +1128,15 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({ companyNews: newsData.companyNews, globalNews: newsData.globalNews })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        const analysisResult = enrichAnalysisResult(result, "news", startTime, { companyNews: newsData.companyNews, globalNews: newsData.globalNews });
+
         console.log(`📝 News analysis generated using ${dataSource} data`);
-
-        const duration = Date.now() - startTime;
-        console.log(`✅ News analysis completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 News analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
-
-        const tokenUsage = extractTokenUsage(result);
-        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
-
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "news"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-            rawData: { companyNews: newsData.companyNews, globalNews: newsData.globalNews },
-        };
+        console.log(`✅ News analysis completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 News analysis result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Response metadata: finish_reason=${analysisResult.metadata.finishReason}, avg_logprobs=${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
@@ -1331,36 +1328,20 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
             incomeStatement: fundamentalsData.incomeStatement,
         })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        const analysisResult = enrichAnalysisResult(result, "fundamentals", startTime, {
+            fundamentals: fundamentalsData.fundamentals,
+            balanceSheet: fundamentalsData.balanceSheet,
+            cashflow: fundamentalsData.cashflow,
+            incomeStatement: fundamentalsData.incomeStatement,
+        });
+
         console.log(`📝 Fundamentals analysis generated using ${dataSource} data`);
-
-        const duration = Date.now() - startTime;
-        console.log(`✅ Fundamentals analysis completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Fundamentals analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
-
-        const tokenUsage = extractTokenUsage(result);
-        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
-
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "fundamentals"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-            rawData: {
-                fundamentals: fundamentalsData.fundamentals,
-                balanceSheet: fundamentalsData.balanceSheet,
-                cashflow: fundamentalsData.cashflow,
-                incomeStatement: fundamentalsData.incomeStatement,
-            },
-        };
+        console.log(`✅ Fundamentals analysis completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Fundamentals analysis result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Response metadata: finish_reason=${analysisResult.metadata.finishReason}, avg_logprobs=${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
@@ -1457,29 +1438,17 @@ BULL ANALYSIS PROPOSAL: **買入/持有/賣出**
             date: date,
         })) as LangChainResponse;
 
-        const finalContent = `Bull Analyst: ${String(result.content)}`;
+        // Prepend analyst identifier to content
+        result.content = `Bull Analyst: ${String(result.content)}`;
 
-        const duration = Date.now() - startTime;
-        console.log(`✅ Bull analysis completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Bull analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+        const analysisResult = enrichAnalysisResult(result, "bull", startTime);
 
-        const tokenUsage = extractTokenUsage(result);
-        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
-
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-        console.log(`📋 Finish reason: ${finishReason}, Avg logprobs: ${avgLogprobs}`);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "bull"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-        };
+        console.log(`✅ Bull analysis completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Bull analysis result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Finish reason: ${analysisResult.metadata.finishReason}, Avg logprobs: ${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
@@ -1576,29 +1545,17 @@ BEAR ANALYSIS PROPOSAL: **買入/持有/賣出**
             date: date,
         })) as LangChainResponse;
 
-        const finalContent = `Bear Analyst: ${String(result.content)}`;
+        // Prepend analyst identifier to content
+        result.content = `Bear Analyst: ${String(result.content)}`;
 
-        const duration = Date.now() - startTime;
-        console.log(`✅ Bear analysis completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Bear analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+        const analysisResult = enrichAnalysisResult(result, "bear", startTime);
 
-        const tokenUsage = extractTokenUsage(result);
-        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
-
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "bear"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-        };
+        console.log(`✅ Bear analysis completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Bear analysis result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Finish reason: ${analysisResult.metadata.finishReason}, Avg logprobs: ${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
@@ -1700,29 +1657,14 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
             date: date,
         })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        const analysisResult = enrichAnalysisResult(result, "research_manager", startTime);
 
-        const duration = Date.now() - startTime;
-        console.log(`✅ Research manager completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Research manager result (first 50 chars): ${finalContent.slice(0, 50)}...`);
-
-        const tokenUsage = extractTokenUsage(result);
-        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
-
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "research_manager"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-        };
+        console.log(`✅ Research manager completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Research manager result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Response metadata: finish_reason=${analysisResult.metadata.finishReason}, avg_logprobs=${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
@@ -1836,29 +1778,14 @@ TRADER ANALYSIS PROPOSAL: **買入/持有/賣出**
             date: date,
         })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        const analysisResult = enrichAnalysisResult(result, "trader", startTime);
 
-        const duration = Date.now() - startTime;
-        console.log(`✅ Trader completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Trader result (first 50 chars): ${finalContent.slice(0, 50)}...`);
-
-        const tokenUsage = extractTokenUsage(result);
-        console.log(`📊 Token usage: ${tokenUsage.inputTokens} input, ${tokenUsage.outputTokens} output, ${tokenUsage.totalTokens} total`);
-
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-        console.log(`📋 Response metadata: finish_reason=${finishReason}, avg_logprobs=${avgLogprobs}`);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "trader"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-        };
+        console.log(`✅ Trader completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Trader result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Response metadata: finish_reason=${analysisResult.metadata.finishReason}, avg_logprobs=${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
@@ -1966,26 +1893,17 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
             date: date,
         })) as LangChainResponse;
 
-        const finalContent = `Risky Analyst: ${String(result.content)}`;
+        // Prepend analyst identifier to content
+        result.content = `Risky Analyst: ${String(result.content)}`;
 
-        const duration = Date.now() - startTime;
-        console.log(`✅ Risky analysis completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Risky analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+        const analysisResult = enrichAnalysisResult(result, "risky", startTime);
 
-        const tokenUsage = extractTokenUsage(result);
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "risky"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-        };
+        console.log(`✅ Risky analysis completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Risky analysis result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Finish reason: ${analysisResult.metadata.finishReason}, Avg logprobs: ${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
@@ -2093,26 +2011,17 @@ SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
             date: date,
         })) as LangChainResponse;
 
-        const finalContent = `Safe Analyst: ${String(result.content)}`;
+        // Prepend analyst identifier to content
+        result.content = `Safe Analyst: ${String(result.content)}`;
 
-        const duration = Date.now() - startTime;
-        console.log(`✅ Safe analysis completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Safe analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+        const analysisResult = enrichAnalysisResult(result, "safe", startTime);
 
-        const tokenUsage = extractTokenUsage(result);
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "safe"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-        };
+        console.log(`✅ Safe analysis completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Safe analysis result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Finish reason: ${analysisResult.metadata.finishReason}, Avg logprobs: ${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
@@ -2220,26 +2129,17 @@ NEUTRAL ANALYSIS PROPOSAL: **買入/持有/賣出**
             date: date,
         })) as LangChainResponse;
 
-        const finalContent = `Neutral Analyst: ${String(result.content)}`;
+        // Prepend analyst identifier to content
+        result.content = `Neutral Analyst: ${String(result.content)}`;
 
-        const duration = Date.now() - startTime;
-        console.log(`✅ Neutral analysis completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Neutral analysis result (first 50 chars): ${finalContent.slice(0, 50)}...`);
+        const analysisResult = enrichAnalysisResult(result, "neutral", startTime);
 
-        const tokenUsage = extractTokenUsage(result);
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "neutral"),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-        };
+        console.log(`✅ Neutral analysis completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Neutral analysis result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Finish reason: ${analysisResult.metadata.finishReason}, Avg logprobs: ${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
@@ -2346,27 +2246,14 @@ RISK LEVEL: **低/中/高**
             date: date,
         })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        const analysisResult = enrichAnalysisResult(result, "risk_judge", startTime);
 
-        const duration = Date.now() - startTime;
-        console.log(`✅ Risk judge completed for ${ticker} in ${duration}ms`);
-        console.log(`📝 Risk judge result (first 50 chars): ${finalContent.slice(0, 50)}...`);
-
-        const tokenUsage = extractTokenUsage(result);
-        const finishReason = extractFinishReason(result);
-        const avgLogprobs = extractAvgLogprobs(result);
-
-        const analysisResult = {
-            content: finalContent,
-            proposal: extractProposal(finalContent, "risk_judge"),
-            riskLevel: extractRiskLevel(finalContent),
-            metadata: {
-                duration,
-                tokenUsage,
-                finishReason,
-                avgLogprobs,
-            },
-        };
+        console.log(`✅ Risk judge completed for ${ticker} in ${analysisResult.metadata.duration}ms`);
+        console.log(`📝 Risk judge result (first 50 chars): ${analysisResult.content.slice(0, 50)}...`);
+        console.log(
+            `📊 Token usage: ${analysisResult.metadata.tokenUsage.inputTokens} input, ${analysisResult.metadata.tokenUsage.outputTokens} output, ${analysisResult.metadata.tokenUsage.totalTokens} total`
+        );
+        console.log(`📋 Response metadata: finish_reason=${analysisResult.metadata.finishReason}, avg_logprobs=${analysisResult.metadata.avgLogprobs}`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);

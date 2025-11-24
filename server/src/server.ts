@@ -34,7 +34,7 @@ interface AnalysisMetadata {
 interface AnalysisResult {
     content: string;
     proposal?: "買入" | "持有" | "賣出" | null;
-    riskLevel?: "低" | "中" | "高" | null;
+    riskLevel?: number | null; // 0-100
     metadata: AnalysisMetadata;
     rawData?: any;
 }
@@ -175,7 +175,7 @@ const ReportSchema = new mongoose.Schema(
         analysisType: { type: String, required: true },
         content: { type: String, required: true },
         proposal: { type: String, enum: ["買入", "持有", "賣出", null], default: null },
-        riskLevel: { type: String, enum: ["低", "中", "高", null], default: null },
+        riskLevel: { type: Number, min: 0, max: 100, default: null },
         metadata: {
             duration: { type: Number, required: true },
             tokenUsage: {
@@ -214,11 +214,13 @@ function extractProposal(content: string, analysisType: string): "買入" | "持
     return null;
 }
 
-function extractRiskLevel(content: string): "低" | "中" | "高" | null {
-    const regex = /RISK LEVEL: \*\*(低|中|高)\*\*/i;
+function extractRiskLevel(content: string): number | null {
+    const regex = /RISK LEVEL: \*\*(\d{1,3})\*\*/i;
     const match = content.match(regex);
     if (match && match[1]) {
-        return match[1] as "低" | "中" | "高";
+        const level = parseInt(match[1], 10);
+        // Validate range 0-100
+        return level >= 0 && level <= 100 ? level : null;
     }
     return null;
 }
@@ -478,7 +480,7 @@ async function getCachedAnalysis(marketType: string, ticker: string, date: strin
             return {
                 content: report.content,
                 proposal: report.proposal as "買入" | "持有" | "賣出" | null,
-                riskLevel: report.riskLevel as "低" | "中" | "高" | null,
+                riskLevel: report.riskLevel as number | null,
                 metadata: report.metadata,
                 rawData: report.rawData,
             } as AnalysisResult;
@@ -2197,16 +2199,44 @@ const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<Anal
 1. **總結關鍵論點**：從每位分析師中提取最有力的觀點，重點關注與當前情境的相關性。
 2. **提供理據**：用辯論中的直接引用和反駁論點支持您的建議。
 3. **調整交易員計劃**：從交易員的原始計劃開始：{traderDecisionContent}，並根據分析師的見解進行調整。
-4. **風險等級評估**：提供明確的風險等級（低/中/高）和具體建議。
+4. **風險等級評估**：提供 0-100 的數值風險等級和具體建議。
+
+**風險等級數值化評估（0-100）**：
+請根據以下標準評估風險等級，並以 0-100 的數值表示（數字越大風險越高）：
+
+風險等級量表：
+- 0-20：極低風險 - 穩定的藍籌股，財務健康，市場地位穩固
+- 21-40：低風險 - 成熟企業，穩定現金流，輕微波動
+- 41-60：中等風險 - 成長型企業，有一定不確定性但基本面尚可
+- 61-80：高風險 - 波動性大，財務壓力，市場競爭激烈
+- 81-100：極高風險 - 嚴重財務問題，重大不確定性，投機性質
+
+評估維度（綜合考慮）：
+1. **財務健康度（30%）**：負債率、現金流、盈利能力
+2. **市場波動性（25%）**：股價波動、Beta值、技術指標
+3. **行業風險（20%）**：行業競爭、監管風險、市場飽和度
+4. **基本面風險（25%）**：營收成長、市場地位、管理品質
+
+評分方法：
+1. 從 50 分（中性）開始
+2. 發現每個重大風險因素：+10 分
+3. 發現每個重大利好因素：-10 分
+4. 根據嚴重程度微調 ±5 分
+5. 最終分數必須在 0-100 之間的整數
 
 交付物：
 - 明確且可操作的建議：買入、賣出或持有。
 - 錨定於辯論中的詳細推理。
+- 精確的 0-100 風險分數。
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
 RISK JUDGE ANALYSIS PROPOSAL: **買入/持有/賣出**
-RISK LEVEL: **低/中/高**
+RISK LEVEL: **[0-100的整數]**
+
+範例：
+RISK LEVEL: **45**
+RISK LEVEL: **78**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。
 

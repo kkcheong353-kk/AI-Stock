@@ -1,15 +1,15 @@
 // Common utilities for Alpha Vantage API
 // Shared functions for API requests and data processing
 
-const API_BASE_URL = "https://www.alphavantage.co/query";
+import { ENV } from "@/config";
 
 // Configuration for data format (CSV or JSON)
-export const DATA_FORMAT_INDICATOR = process.env.DATA_FORMAT_INDICATOR || "csv";  // Default to CSV for indicators
-export const DATA_FORMAT_STOCK = process.env.DATA_FORMAT_STOCK || "csv";  // Default to CSV for stock data
+export const DATA_FORMAT_INDICATOR = ENV.DATA_FORMAT_INDICATOR;  // From centralized ENV config
+export const DATA_FORMAT_STOCK = ENV.DATA_FORMAT_STOCK;  // From centralized ENV config
 
 
 export function getApiKey(): string {
-    const apiKey = process.env.ALPHA_VANTAGE_API_KEY;
+    const apiKey = ENV.ALPHA_VANTAGE_API_KEY;
     if (!apiKey) {
         throw new Error("ALPHA_VANTAGE_API_KEY environment variable is not set.");
     }
@@ -68,7 +68,7 @@ export async function makeApiRequest(functionName: string, params: Record<string
     apiParams.function = functionName;
     apiParams.apikey = getApiKey();
 
-    const url = new URL(API_BASE_URL);
+    const url = new URL(ENV.ALPHA_API_BASE_URL);
     Object.entries(apiParams).forEach(([key, value]) => {
         url.searchParams.append(key, value);
     });

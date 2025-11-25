@@ -46,6 +46,8 @@ import { errorHandler } from "@/middlewares/errorHandler";
         console.log(`   Port: ${envSummary.port}`);
         console.log(`   Database: ${envSummary.mongoUri}`);
         console.log(`   LLM API: ${envSummary.googleApiKey}`);
+        console.log(`   Alpha Vantage API: ${envSummary.alphaVantageApiKey}`);
+        console.log(`   Alpha Vantage Base URL: ${envSummary.alphaApiBaseUrl}`);
         console.log(`   Virtual Modes: ${envSummary.virtualModes}`);
         console.log(`   Debate Rounds: max=${envSummary.debateRounds.max}, risk=${envSummary.debateRounds.riskMax}`);
         console.log("🔧 LLM will be initialized per request");

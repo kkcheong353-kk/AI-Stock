@@ -12,6 +12,10 @@ export const ENV = {
     // LLM Models
     GOOGLE_GENAI_API_KEY: process.env.GOOGLE_GENAI_API_KEY,
 
+    // Alpha Vantage API
+    ALPHA_VANTAGE_API_KEY: process.env.ALPHA_VANTAGE_API_KEY,
+    ALPHA_API_BASE_URL: process.env.ALPHA_API_BASE_URL || "https://www.alphavantage.co/query",
+
     // Virtual Modes (boolean) - default to true unless explicitly set to "false"
     VIRTUAL_MODE_MARKET: process.env.VIRTUAL_MODE_MARKET === "false" ? false : true,
     VIRTUAL_MODE_NEWS: process.env.VIRTUAL_MODE_NEWS === "false" ? false : true,
@@ -30,8 +34,8 @@ export const ENV = {
     MAX_RISK_DEBATE_ROUNDS: parseInt(process.env.MAX_RISK_DEBATE_ROUNDS || "1", 10),
 
     // Data Formats
-    DATA_FORMAT_STOCK: process.env.DATA_FORMAT_STOCK || "json",
-    DATA_FORMAT_INDICATOR: process.env.DATA_FORMAT_INDICATOR || "json",
+    DATA_FORMAT_STOCK: process.env.DATA_FORMAT_STOCK || "csv",
+    DATA_FORMAT_INDICATOR: process.env.DATA_FORMAT_INDICATOR || "csv",
     DATA_FORMAT_NEWS: process.env.DATA_FORMAT_NEWS || "json",
     DATA_FORMAT_FUNDAMENTALS: process.env.DATA_FORMAT_FUNDAMENTALS || "json",
 } as const;
@@ -45,20 +49,37 @@ export function validateEnv(): void {
     const missing = requiredVars.filter(key => !process.env[key]);
 
     if (missing.length > 0) {
+        console.warn(`⚠️  Warning: Missing required environment variables: ${missing.join(', ')}`);
         throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+    }
+
+    // Check optional Alpha Vantage API key (warning only, not required)
+    if (!ENV.ALPHA_VANTAGE_API_KEY) {
+        console.warn(`⚠️  Warning: ALPHA_VANTAGE_API_KEY is not set. Alpha Vantage features will not work.`);
+    }
+
+    // Validate Alpha Vantage base URL format (basic check)
+    try {
+        new URL(ENV.ALPHA_API_BASE_URL);
+    } catch (e) {
+        console.warn(`⚠️  Warning: ALPHA_API_BASE_URL is not a valid URL: "${ENV.ALPHA_API_BASE_URL}"`);
+        throw new Error('ALPHA_API_BASE_URL must be a valid URL');
     }
 
     // Validate port is within valid range
     if (ENV.PORT < 1 || ENV.PORT > 65535) {
+        console.warn(`⚠️  Warning: PORT must be between 1 and 65535, got ${ENV.PORT}`);
         throw new Error('PORT must be between 1 and 65535');
     }
 
     // Validate debate rounds are within reasonable bounds
     if (ENV.MAX_DEBATE_ROUNDS < 1 || ENV.MAX_DEBATE_ROUNDS > 10) {
+        console.warn(`⚠️  Warning: MAX_DEBATE_ROUNDS must be between 1 and 10, got ${ENV.MAX_DEBATE_ROUNDS}`);
         throw new Error('MAX_DEBATE_ROUNDS must be between 1 and 10');
     }
 
     if (ENV.MAX_RISK_DEBATE_ROUNDS < 1 || ENV.MAX_RISK_DEBATE_ROUNDS > 10) {
+        console.warn(`⚠️  Warning: MAX_RISK_DEBATE_ROUNDS must be between 1 and 10, got ${ENV.MAX_RISK_DEBATE_ROUNDS}`);
         throw new Error('MAX_RISK_DEBATE_ROUNDS must be between 1 and 10');
     }
 
@@ -69,12 +90,14 @@ export function validateEnv(): void {
     for (const key of dataFormatKeys) {
         const value = ENV[key];
         if (!validFormats.includes(value)) {
+            console.warn(`⚠️  Warning: ${key} must be one of: ${validFormats.join(', ')}, got "${value}"`);
             throw new Error(`${key} must be one of: ${validFormats.join(', ')}`);
         }
     }
 
     // Validate MongoDB URI format (basic check)
     if (!ENV.MONGODB_URI.startsWith('mongodb://') && !ENV.MONGODB_URI.startsWith('mongodb+srv://')) {
+        console.warn(`⚠️  Warning: MONGODB_URI must start with mongodb:// or mongodb+srv://, got "${ENV.MONGODB_URI}"`);
         throw new Error('MONGODB_URI must start with mongodb:// or mongodb+srv://');
     }
 }
@@ -86,6 +109,8 @@ export function getEnvSummary(): Record<string, any> {
         port: ENV.PORT,
         mongoUri: ENV.MONGODB_URI ? "[SET]" : "[NOT SET]",
         googleApiKey: ENV.GOOGLE_GENAI_API_KEY ? "[SET]" : "[NOT SET]",
+        alphaVantageApiKey: ENV.ALPHA_VANTAGE_API_KEY ? "[SET]" : "[NOT SET]",
+        alphaApiBaseUrl: ENV.ALPHA_API_BASE_URL,
         llmModels: {
             apiKeyConfigured: !!ENV.GOOGLE_GENAI_API_KEY,
         },

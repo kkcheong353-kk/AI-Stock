@@ -3,7 +3,7 @@ import * as crypto from "crypto";
 import { Request as RequestModel } from "@/models/Request";
 import { Report } from "@/models/Report";
 import { generateWorkflow, processAnalysis, statusEmitter } from "@/services/workflow";
-import { MarketType } from "@/types/market";
+import { MarketType } from "@/types";
 
 export const analyzeRequest = async (req: Request, res: Response) => {
     const { ticker, date, marketType } = req.body as {

@@ -1,15 +1,10 @@
 import { EventEmitter } from "events";
-import { AnalysisContext } from "@/types/analysis";
-import { WorkflowStep } from "@/types/workflow";
-import { TokenUsage } from "@/types/common";
-import { AnalysisResult } from "@/types/analysis";
+import { AnalysisContext, WorkflowStep, TokenUsage, AnalysisResult, MarketType } from "@/types";
 import { Request } from "@/models/Request";
 import { Report } from "@/models/Report";
-import { saveCachedAnalysis } from "@/utils/fileUtils";
+import { saveCachedAnalysis, TokenTracker } from "@/utils";
 import { MARKET_CONFIGS } from "@/config/marketConfigs";
 import { createQuickThinkingLLM, createDeepThinkingLLM } from "@/config/llmConfigs";
-import { MarketType } from "@/types/market";
-import { TokenTracker } from "@/utils/tokenTracker";
 
 // Debate configuration
 const MAX_DEBATE_ROUNDS = parseInt(process.env.MAX_DEBATE_ROUNDS || "1", 10);

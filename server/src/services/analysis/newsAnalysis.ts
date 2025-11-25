@@ -2,13 +2,9 @@ import * as path from "path";
 import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { routeToVendor } from "@/integrations";
-import { AnalysisContext } from "@/types/analysis";
-import { WorkflowStep } from "@/types/workflow";
-import { AnalysisResult } from "@/types/analysis";
-import { getCachedAnalysis, saveDataToFile } from "@/utils/fileUtils";
-import { createAnalysisMetadata, enrichAnalysisResult } from "@/utils/helpers";
+import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
+import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
-import { LangChainResponse } from "@/types/common";
 
 // Import virtual mode flags from server config
 const VIRTUAL_MODE_NEWS = process.env.VIRTUAL_MODE_NEWS === "true" || false;

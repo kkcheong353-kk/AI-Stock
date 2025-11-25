@@ -1,6 +1,6 @@
 import * as path from "path";
 import * as fs from "fs";
-import { AnalysisResult } from "@/types/analysis";
+import { AnalysisResult } from "@/types";
 import { Report } from "@/models/Report";
 
 // 通用函數：保存數據到檔案

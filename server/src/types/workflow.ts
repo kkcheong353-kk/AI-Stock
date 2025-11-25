@@ -1,5 +1,4 @@
-import { AnalysisResult } from "@/types/analysis";
-import { AnalysisContext } from "@/types/analysis";
+import { AnalysisResult, AnalysisContext } from "@/types";
 
 export interface WorkflowStep {
     id: string;

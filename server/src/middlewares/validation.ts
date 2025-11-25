@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { MarketType } from "@/types/market";
+import { MarketType } from "@/types";
 
 export const validateAnalyzeRequest = (req: Request, res: Response, next: NextFunction) => {
     const { ticker, date, marketType } = req.body;

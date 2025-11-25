@@ -1,4 +1,4 @@
-import { MarketType, MarketConfig } from "@/types/market";
+import { MarketType, MarketConfig } from "@/types";
 
 // Market configurations
 export const MARKET_CONFIGS: Record<MarketType, MarketConfig> = {

@@ -1,0 +1,300 @@
+import * as path from "path";
+import * as fs from "fs";
+import { ChatPromptTemplate } from "@langchain/core/prompts";
+import { getStockDataTool } from "../../agents/utils/core_stock_tools";
+import { getIndicatorsTool } from "../../agents/utils/technical_indicators_tools";
+import { AnalysisContext } from "../../types/analysis";
+import { WorkflowStep } from "../../types/workflow";
+import { AnalysisResult } from "../../types/analysis";
+import { getCachedAnalysis, saveDataToFile } from "../../utils/fileUtils";
+import { createAnalysisMetadata, enrichAnalysisResult } from "../../utils/helpers";
+import { saveReportDual } from "../workflow";
+import { LangChainResponse } from "../../types/common";
+
+// Import virtual mode flags from server config
+const VIRTUAL_MODE_MARKET = process.env.VIRTUAL_MODE_MARKET === "true" || false;
+
+// Helper functions (extracted from original server.ts)
+function normalizeLineEndings(text: string): string {
+    return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+}
+
+function cleanJsonString(jsonString: string): string {
+    try {
+        // Try to parse and re-stringify to clean up formatting
+        const parsed = JSON.parse(jsonString);
+        return JSON.stringify(parsed, null, 2);
+    } catch {
+        // If it's not valid JSON, return as-is
+        return jsonString;
+    }
+}
+
+export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const analysisType = step.analysisType || "market";
+    const modelType = step.params?.modelType || "quick";
+    const selectedLlm = llm[modelType];
+
+    // 檢查快取
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    if (cachedResult) {
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        return cachedResult;
+    }
+
+    if (VIRTUAL_MODE_MARKET) {
+        console.log(`📈 Starting market analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        const startTime = Date.now();
+
+        // 模擬處理時間
+        await new Promise((resolve) => setTimeout(resolve, 200));
+
+        const duration = Date.now() - startTime;
+        console.log(`✅ Market analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+
+        return {
+            content:
+                `市場分析報告 (${ticker}, ${date})：\n\n技術指標顯示市場趨勢向上，RSI 指標顯示適度買入信號。移動平均線呈現金叉形態，預計短期內有上漲機會。` +
+                `\n\n| 指標 | 值 | 分析 |\n|------|-----|------|\n| RSI | 65 | 適度買入 |\n| MACD | 上升 | 動能增強 |\n| 移動平均 | 金叉 | 趨勢向上 |`,
+            metadata: {
+                duration,
+                tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                finishReason: "virtual",
+                avgLogprobs: 0,
+            },
+            rawData: {
+                stockData: `模擬股票數據 (${ticker})：\n- 日期範圍：過去3個月\n- 平均價格：150美元\n- 波動性：中度\n- 成交量：每日100萬股`,
+                indicators: `模擬技術指標數據 (${ticker})：\n- RSI: 65 (適度買入)\n- MACD: 上升趨勢\n- 移動平均: 金叉形態\n- 布林帶: 價格在中間線附近\n- ATR: 適中波動性`,
+            },
+        };
+    }
+
+    console.log(`📈 Starting market analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    const startTime = Date.now();
+
+    try {
+        // 檢查是否存在緩存的指標數據
+        const indicatorsFolderPath = path.join(__dirname, "..", "..", "logs", ticker, date);
+        const indicatorsFilePath = path.join(indicatorsFolderPath, "indicators.json");
+
+        let stockData: any = undefined;
+        let indicators: string | undefined = undefined;
+        let dataSource = "api"; // 默認為從API獲取
+
+        if (fs.existsSync(indicatorsFilePath)) {
+            try {
+                console.log(`📂 Found cached indicators data at ${indicatorsFilePath}, loading from file...`);
+                const cachedData = JSON.parse(fs.readFileSync(indicatorsFilePath, "utf-8"));
+                stockData = cachedData.stockData;
+                indicators = cachedData.indicators;
+                dataSource = "cache";
+                console.log(`✅ Successfully loaded indicators data from cache`);
+            } catch (error) {
+                console.warn(`⚠️ Failed to load cached indicators data:`, error);
+                console.log(`🔄 Falling back to API fetch`);
+            }
+        }
+
+        // 如果沒有緩存數據，從API獲取
+        let saveToDataFile = false;
+        if (!stockData || !indicators) {
+            // 預先獲取所有需要的數據
+            const dataFetchStartTime = Date.now();
+            console.log(`📊 Starting data fetch for ${ticker} on ${date}`);
+
+            // 計算往前三個月的開始日期
+            const startDate = new Date(date);
+            startDate.setMonth(startDate.getMonth() - 3);
+            const startDateStr = startDate.toISOString().split("T")[0];
+
+            console.log(`📊 Fetching stock data for ${ticker} from ${startDateStr} to ${date}`);
+            stockData = await getStockDataTool.invoke({
+                symbol: ticker,
+                start_date: startDateStr,
+                end_date: date,
+                marketConfig: marketConfig,
+            });
+            stockData = normalizeLineEndings(stockData);
+            console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
+
+            console.log(`📊 Fetching technical indicators for ${ticker}`);
+            // 解析指標列表並並行獲取
+            // 輔助函數：獲取單個指標
+            const fetchIndicator = async (indicator: string, ticker: string, date: string) => {
+                const trimmedIndicator = indicator.trim();
+                console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
+                try {
+                    const result = await getIndicatorsTool.invoke({
+                        symbol: ticker,
+                        indicator: trimmedIndicator,
+                        curr_date: date,
+                        look_back_days: 30 * 3,
+                    });
+                    console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
+                    return result;
+                } catch (error) {
+                    console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
+                    return `Error fetching ${trimmedIndicator}: ${error}`;
+                }
+            };
+
+            // 分離指標列表：普通指標並行，BBANDS 相關順序
+            // 根據市場類別調整指標列表
+            let normalIndicators: string[];
+            let bbandsIndicators: string[];
+
+            if (marketConfig.category === "stock") {
+                // 股票市場指標
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            } else if (marketConfig.category === "commodity") {
+                // 商品市場指標 - 可能更關注波動性和趨勢
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr"];
+                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            } else if (marketConfig.category === "crypto") {
+                // 加密貨幣市場指標 - 可能更關注波動性和成交量
+                normalIndicators = ["close_50_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            } else {
+                // 默認使用股票指標
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+            }
+
+            // 動態生成指標列表，基於 normalIndicators 和 bbandsIndicators 的順序
+            const indicatorList = [...normalIndicators, ...bbandsIndicators];
+
+            // 並行執行普通指標
+            const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, date));
+
+            // 順序執行 BBANDS 相關指標（實際上只調用一次，但返回三個結果）
+            const bbandsResults = [];
+            for (const indicator of bbandsIndicators) {
+                const result = await fetchIndicator(indicator, ticker, date);
+                bbandsResults.push(result);
+            }
+
+            // 合併所有結果
+            const indicatorResults = await Promise.all(normalPromises);
+            indicatorResults.push(...bbandsResults);
+
+            // 檢查 indicators 是否為 CSV 格式（基於環境變數）
+            const isCsvIndicatorData = process.env.DATA_FORMAT_INDICATOR === "csv";
+            console.info("isCsvIndicatorData", isCsvIndicatorData, process.env.DATA_FORMAT_INDICATOR);
+
+            indicators = indicatorResults
+                .map((result, index) => {
+                    const processedResult = typeof result === "string" ? result : JSON.stringify(result);
+                    return `${indicatorList[index].trim()}:\n${isCsvIndicatorData ? processedResult : cleanJsonString(processedResult)}`;
+                })
+                .join("\n\n---\n\n");
+            indicators = normalizeLineEndings(indicators);
+
+            console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
+            console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);
+
+            const dataFetchDuration = Date.now() - dataFetchStartTime;
+            console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
+            saveToDataFile = true;
+        } else {
+            console.log(`📂 Using cached indicators data (data source: ${dataSource})`);
+        }
+
+        // 統一處理數據類型（只做一次檢查）
+        const marketData = {
+            ticker,
+            date,
+            timestamp: new Date().toISOString(),
+            stockData: typeof stockData === "string" ? stockData : JSON.stringify(stockData),
+            indicators: typeof indicators === "string" ? indicators : indicators,
+        };
+
+        // 檢查 stockData 是否為 CSV 格式（基於環境變數）
+        const isCsvStockData = process.env.DATA_FORMAT_STOCK === "csv";
+
+        // 立即清理市場數據以減少 token 使用量
+        // 對於 CSV 數據，保持換行符以維持格式
+        if (!isCsvStockData) {
+            marketData.stockData = cleanJsonString(marketData.stockData);
+        }
+
+        console.log(`🧹 Cleaned stock data length: ${marketData.stockData.length}`);
+        console.log(`🧹 Cleaned indicators length: ${marketData.indicators.length}`);
+
+        if (saveToDataFile) {
+            saveDataToFile(indicatorsFilePath, marketData, indicatorsFolderPath);
+        }
+
+        const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。
+
+專注於技術指標和市場趨勢分析，提供詳細的市場洞察。以下是 ${ticker} 的${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據和技術指標數據：
+
+${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據：
+{stockData}
+
+技術指標數據：
+{indicators}
+
+您的角色是從以下列表中為給定的市場狀況或交易策略選擇**最相關的指標**。目標是選擇最多**8個指標**，提供互補見解而不重複。類別和每個類別的指標如下：
+
+移動平均線：
+- close_50_sma：50 SMA：中期趨勢指標。用法：識別趨勢方向，並作為動態支撐阻力。提示：它滯後價格；與較快指標結合以獲得及時信號。
+- close_200_sma：200 SMA：長期趨勢基準。用法：確認整體市場趨勢，並識別金叉/死叉設置。提示：它反應緩慢；最適合戰略趨勢確認而非頻繁交易入場。
+- close_10_ema：10 EMA：響應靈敏的短期平均。用法：捕捉動量快速轉移和潛在入場點。提示：在波段市場中容易受噪音影響；與較長平均線結合以過濾假信號。
+
+MACD 相關：
+- macd：MACD：通過 EMA 差異計算動量。用法：尋找交叉和背離作為趨勢變化信號。提示：在低波動或橫盤市場中與其他指標確認。
+- macds：MACD 信號：MACD 線的 EMA 平滑。用法：與 MACD 線交叉以觸發交易。提示：應作為更廣泛策略的一部分以避免假陽性。
+- macdh：MACD 直方圖：顯示 MACD 線與其信號之間的差距。用法：視覺化動量強度和及早發現背離。提示：可能波動；在大波動市場中補充額外過濾器。
+
+動量指標：
+- rsi：RSI：測量動量以標記超買超賣狀況。用法：應用 70/30 閾值，並觀察背離以信號反轉。提示：在強趨勢中，RSI 可能保持極端；始終與趨勢分析交叉檢查。
+
+波動性指標：
+- boll：布林帶中間：20 SMA 作為布林帶基礎。用法：作為價格變動的動態基準。提示：與上、下帶結合以有效發現突破或反轉。
+- boll_ub：布林帶上帶：通常在中間線上方 2 個標準差。用法：信號潛在超買狀況和突破區。提示：用其他工具確認信號；價格可能在強趨勢中騎乘帶子。
+- boll_lb：布林帶下帶：通常在中間線下方 2 個標準差。用法：指示潛在超賣狀況。提示：使用額外分析以避免假反轉信號。
+- atr：ATR：平均真實範圍以測量波動性。用法：根據當前市場波動性設置止損水平和調整倉位大小。提示：它是反應性測量，因此作為更廣泛風險管理策略的一部分使用。
+
+基於成交量的指標：
+- vwma：VWMA：按成交量加權的移動平均。用法：通過整合價格行為與成交量數據確認趨勢。提示：注意成交量峰值可能導致結果偏差；與其他成交量分析結合使用。
+
+- 選擇提供多樣且互補信息的指標。避免冗餘（例如，不要同時選擇 rsi 和 stochrsi）。並簡要解釋為什麼它們適合給定的市場背景。寫一個非常詳細且細緻的趨勢報告。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵趨勢、風險評估和交易建議。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            ["human", "請基於提供的數據生成市場分析報告。"],
+        ]);
+
+        // 一次性生成報告（不需要工具調用）
+        const chain = prompt.pipe(selectedLlm);
+        const result = (await chain.invoke({ stockData: marketData.stockData, indicators: marketData.indicators })) as LangChainResponse;
+
+        const finalContent = String(result.content);
+        const metadata = createAnalysisMetadata(startTime, result);
+        tokenTracker.add(metadata.tokenUsage);
+
+        const analysisResult = enrichAnalysisResult(finalContent, "market", ticker, metadata, {
+            stockData: marketData.stockData,
+            indicators: marketData.indicators,
+        });
+
+        console.log(`📝 Market analysis generated using pre-fetched data`);
+        console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
+
+        // 保存快取
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+
+        return analysisResult;
+    } catch (error) {
+        console.error(`❌ Market analysis failed for ${ticker}:`, (error as Error).message);
+        throw error;
+    }
+};

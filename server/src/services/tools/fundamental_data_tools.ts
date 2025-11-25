@@ -1,8 +1,5 @@
 import { tool } from "@langchain/core/tools";
 import { routeToVendor } from "@/integrations";
-// Import vendors to register them
-import "@/integrations/alpha_vantage";
-import "@/integrations/yfinance";
 
 export const getFundamentalsTool = tool(
     async (args: unknown) => {

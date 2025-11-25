@@ -1,8 +1,6 @@
 // Yahoo Finance fallback implementation
 // Provides basic fallback data when Alpha Vantage is unavailable
 
-import { registerVendor } from "@/integrations";
-
 // Simple Yahoo Finance simulation (in real implementation, use yahoo-finance2 or similar)
 async function getStockData(symbol: string, startDate: string, endDate: string): Promise<string> {
     console.log(`📡 Fallback: Simulating Yahoo Finance data for ${symbol}`);
@@ -29,9 +27,6 @@ async function getStockData(symbol: string, startDate: string, endDate: string):
 
     return mockData;
 }
-
-// Register Yahoo Finance as fallback
-registerVendor("yfinance", "get_stock_data", getStockData);
 
 // Export for direct use if needed
 export { getStockData };

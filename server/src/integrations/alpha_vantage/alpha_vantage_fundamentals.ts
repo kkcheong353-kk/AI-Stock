@@ -1,4 +1,4 @@
-import { makeApiRequest, AlphaVantageRateLimitError } from '@/integrations/alpha_vantage_common';
+import { makeApiRequest, AlphaVantageRateLimitError } from './alpha_vantage_common';
 
 /**
  * Retrieve comprehensive fundamental data for a given ticker symbol using Alpha Vantage.

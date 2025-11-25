@@ -1,11 +1,11 @@
 // Import functions from specialized modules
-import { registerVendor } from "@/integrations/interface";
-import { getStock } from "@/integrations/alpha_vantage_stock";
-import { getIndicator } from "@/integrations/alpha_vantage_indicator";
-import { getFundamentals, getBalanceSheet, getCashflow, getIncomeStatement } from "@/integrations/alpha_vantage_fundamentals";
-import { getNews, getGlobalNews, getInsiderTransactions } from "@/integrations/alpha_vantage_news";
+import { registerVendor } from "../interface";
+import { getStock } from "./alpha_vantage_stock";
+import { getIndicator } from "./alpha_vantage_indicator";
+import { getFundamentals, getBalanceSheet, getCashflow, getIncomeStatement } from "./alpha_vantage_fundamentals";
+import { getNews, getGlobalNews, getInsiderTransactions } from "./alpha_vantage_news";
 
-// Register Alpha Vantage implementations - directly use getStock like Python
+// Register Alpha Vantage implementations
 registerVendor("alpha_vantage", "get_stock_data", getStock);
 registerVendor("alpha_vantage", "get_indicators", getIndicator);
 registerVendor("alpha_vantage", "get_fundamentals", getFundamentals);

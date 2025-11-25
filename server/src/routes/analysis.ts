@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { analysisController } from "../controllers/analysisController";
+import { analysisController } from "@/controllers";
 import { validateAnalyzeRequest } from "../middlewares/validation";
 
 const router = Router();

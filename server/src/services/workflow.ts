@@ -2,8 +2,7 @@ import { EventEmitter } from "events";
 import { AnalysisContext, WorkflowStep, TokenUsage, AnalysisResult, MarketType } from "@/types";
 import { Request, Report } from "@/models";
 import { saveCachedAnalysis, TokenTracker } from "@/utils";
-import { MARKET_CONFIGS } from "@/config/marketConfigs";
-import { createQuickThinkingLLM, createDeepThinkingLLM } from "@/config/llmConfigs";
+import { MARKET_CONFIGS, createQuickThinkingLLM, createDeepThinkingLLM } from "@/config";
 
 // Debate configuration
 const MAX_DEBATE_ROUNDS = parseInt(process.env.MAX_DEBATE_ROUNDS || "1", 10);

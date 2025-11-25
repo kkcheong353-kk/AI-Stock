@@ -4,8 +4,7 @@ import morgan from "morgan";
 import * as dotenv from "dotenv";
 
 // Import configurations
-import { connectDatabase } from "@/config/database";
-import { morganStream } from "@/config/logger";
+import { connectDatabase, morganStream } from "@/config";
 import routes from "@/routes/index";
 import { errorHandler } from "@/middlewares/errorHandler";
 

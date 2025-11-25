@@ -4,8 +4,6 @@ import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from 
 import { saveReportDual } from "@/services/workflow";
 import { ENV } from "@/config";
 
-// Import virtual mode flags from server config
-
 export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "trader";

@@ -3,27 +3,9 @@ import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { routeToVendor } from "@/integrations";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
 import { ENV } from "@/config";
-
-// Import virtual mode flags from server config
-
-// Helper functions (extracted from original server.ts)
-function normalizeLineEndings(text: string): string {
-    return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
-}
-
-function cleanJsonString(jsonString: string): string {
-    try {
-        // Try to parse and re-stringify to clean up formatting
-        const parsed = JSON.parse(jsonString);
-        return JSON.stringify(parsed, null, 2);
-    } catch {
-        // If it's not valid JSON, return as-is
-        return jsonString;
-    }
-}
 
 export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;

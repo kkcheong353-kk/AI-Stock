@@ -1,16 +1,14 @@
 import mongoose from "mongoose";
-import * as dotenv from "dotenv";
-
-dotenv.config();
+import { ENV } from "./env";
 
 export const connectDatabase = async (): Promise<void> => {
     try {
-        await mongoose.connect(process.env.MONGODB_URI || "mongodb://localhost:27017/tradingagent", {
+        await mongoose.connect(ENV.MONGODB_URI, {
             // Mongoose 6+ doesn't need these options, but keeping for compatibility
         });
         console.log("📊 Connected to MongoDB");
     } catch (error) {
         console.error("❌ MongoDB connection error:", error);
-        process.exit(1);
+        throw new Error(`Failed to connect to MongoDB: ${error}`);
     }
 };

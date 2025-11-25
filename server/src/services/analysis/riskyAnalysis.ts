@@ -2,7 +2,7 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
-import { VIRTUAL_MODES } from "@/config";
+import { ENV } from "@/config";
 
 // Import virtual mode flags from server config
 
@@ -19,7 +19,7 @@ export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Pr
         return cachedResult;
     }
 
-    if (VIRTUAL_MODES.RISKY) {
+    if (ENV.VIRTUAL_MODE_RISKY) {
         console.log(`⚠️ Starting risky analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

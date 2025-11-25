@@ -5,7 +5,7 @@ import { getStockDataTool, getIndicatorsTool } from "@/services/tools";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
-import { VIRTUAL_MODES } from "@/config";
+import { ENV } from "@/config";
 
 // Import virtual mode flags from server config
 
@@ -38,7 +38,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         return cachedResult;
     }
 
-    if (VIRTUAL_MODES.MARKET) {
+    if (ENV.VIRTUAL_MODE_MARKET) {
         console.log(`📈 Starting market analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
@@ -175,8 +175,8 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             indicatorResults.push(...bbandsResults);
 
             // 檢查 indicators 是否為 CSV 格式（基於環境變數）
-            const isCsvIndicatorData = process.env.DATA_FORMAT_INDICATOR === "csv";
-            console.info("isCsvIndicatorData", isCsvIndicatorData, process.env.DATA_FORMAT_INDICATOR);
+            const isCsvIndicatorData = ENV.DATA_FORMAT_INDICATOR === "csv";
+            console.info("isCsvIndicatorData", isCsvIndicatorData, ENV.DATA_FORMAT_INDICATOR);
 
             indicators = indicatorResults
                 .map((result, index) => {
@@ -206,7 +206,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         };
 
         // 檢查 stockData 是否為 CSV 格式（基於環境變數）
-        const isCsvStockData = process.env.DATA_FORMAT_STOCK === "csv";
+        const isCsvStockData = ENV.DATA_FORMAT_STOCK === "csv";
 
         // 立即清理市場數據以減少 token 使用量
         // 對於 CSV 數據，保持換行符以維持格式

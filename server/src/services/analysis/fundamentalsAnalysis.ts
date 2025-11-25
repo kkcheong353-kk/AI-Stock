@@ -5,7 +5,7 @@ import { routeToVendor } from "@/integrations";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
-import { VIRTUAL_MODES } from "@/config";
+import { ENV } from "@/config";
 
 // Import virtual mode flags from server config
 
@@ -38,7 +38,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         return cachedResult;
     }
 
-    if (VIRTUAL_MODES.FUNDAMENTALS) {
+    if (ENV.VIRTUAL_MODE_FUNDAMENTALS) {
         console.log(`📊 Starting fundamentals analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
@@ -128,7 +128,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         };
 
         // 檢查 fundamentalsData 是否為 CSV 格式（基於環境變數）
-        const isCsvFundamentalsData = process.env.DATA_FORMAT_FUNDAMENTALS === "csv";
+        const isCsvFundamentalsData = ENV.DATA_FORMAT_FUNDAMENTALS === "csv";
 
         // 清理基本面數據以減少 token 使用量
         // 對於 CSV 數據，保持換行符以維持格式

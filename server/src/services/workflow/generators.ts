@@ -12,10 +12,7 @@ import {
     analyzeNeutral,
     riskJudge,
 } from "@/services/analysis";
-import { DEBATE_CONFIG } from "@/config";
-
-// Debate configuration
-const { MAX_DEBATE_ROUNDS, MAX_RISK_DEBATE_ROUNDS } = DEBATE_CONFIG;
+import { ENV } from "@/config";
 
 // Helper to generate workflow steps
 export function generateWorkflow(marketType: string): WorkflowStep[] {
@@ -67,7 +64,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
     });
 
     // Step 4: Bull/Bear Debate (multiple rounds)
-    for (let round = 1; round <= MAX_DEBATE_ROUNDS; round++) {
+    for (let round = 1; round <= ENV.MAX_DEBATE_ROUNDS; round++) {
         steps.push({
             id: `bull_round_${round}`,
             label: `Bull Analysis Round ${round}`,
@@ -107,7 +104,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
     });
 
     // Step 7: Risk Analysis Debate (multiple rounds)
-    for (let round = 1; round <= MAX_RISK_DEBATE_ROUNDS; round++) {
+    for (let round = 1; round <= ENV.MAX_RISK_DEBATE_ROUNDS; round++) {
         steps.push({
             id: `risky_round_${round}`,
             label: `Risky Analyst Round ${round}`,

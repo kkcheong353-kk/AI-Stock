@@ -71,6 +71,11 @@ export const morganStream = {
     },
 };
 
+// Get Morgan format based on environment
+export function getMorganFormat(nodeEnv: string): string {
+    return nodeEnv === "production" ? "combined" : "dev";
+}
+
 // Override console methods to use Winston
 const originalConsoleLog = console.log;
 const originalConsoleError = console.error;

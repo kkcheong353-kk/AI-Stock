@@ -3,46 +3,60 @@ import cors from "cors";
 import morgan from "morgan";
 import * as dotenv from "dotenv";
 
-// Import configurations
-import { connectDatabase, morganStream, getVirtualModesSummary } from "@/config";
-import routes from "@/routes/index";
-import { errorHandler } from "@/middlewares/errorHandler";
-
 // Load environment variables
 dotenv.config();
 
-const app = express();
-
-// Middleware setup
-app.use(cors());
-app.use(express.json());
-
-// Morgan logging
-const morganFormat = process.env.NODE_ENV === "production" ? "combined" : "dev";
-app.use(morgan(morganFormat, { stream: morganStream }));
-
-// Routes
-app.use(routes);
-
-// Error handling
-app.use(errorHandler);
+// Import configurations
+import { connectDatabase, morganStream, getMorganFormat, getEnvSummary, ENV, validateEnv } from "@/config";
+import routes from "@/routes/index";
+import { errorHandler } from "@/middlewares/errorHandler";
 
 // Initialize and start server
 (async () => {
-    // Connect to database
-    await connectDatabase();
+    try {
+        // Create Express app instance
+        const app = express();
 
-    // Log startup info
-    console.log("=".repeat(50));
-    console.log("🚀 Server starting...");
-    console.log("🔧 LLM will be initialized per request");
-    console.log(
-        `🔧 Virtual modes: ${getVirtualModesSummary()}`
-    );
+        // Middleware setup
+        app.use(cors());
+        app.use(express.json());
 
-    // Start server
-    app.listen(3000, () => {
-        console.log("🌟 Server running on port 3000");
-        console.log("📡 Ready to accept requests at http://localhost:3000");
-    });
+        // Morgan logging
+        const morganFormat = getMorganFormat(ENV.NODE_ENV);
+        app.use(morgan(morganFormat, { stream: morganStream }));
+
+        // Routes
+        app.use(routes);
+
+        // Error handling
+        app.use(errorHandler);
+
+        // Validate environment variables
+        validateEnv();
+
+        // Connect to database
+        await connectDatabase();
+
+        // Log startup info
+        console.log("=".repeat(50));
+        console.log("🚀 Server starting...");
+        console.log("🔧 Environment Summary:");
+        const envSummary = getEnvSummary();
+        console.log(`   Mode: ${envSummary.nodeEnv.toUpperCase()}`);
+        console.log(`   Port: ${envSummary.port}`);
+        console.log(`   Database: ${envSummary.mongoUri}`);
+        console.log(`   LLM API: ${envSummary.googleApiKey}`);
+        console.log(`   Virtual Modes: ${envSummary.virtualModes}`);
+        console.log(`   Debate Rounds: max=${envSummary.debateRounds.max}, risk=${envSummary.debateRounds.riskMax}`);
+        console.log("🔧 LLM will be initialized per request");
+
+        // Start server
+        app.listen(ENV.PORT, () => {
+            console.log(`🌟 Server running on port ${ENV.PORT}`);
+            console.log(`📡 Ready to accept requests at http://localhost:${ENV.PORT}`);
+        });
+    } catch (error) {
+        console.error("❌ Failed to start server:", error);
+        process.exit(1);
+    }
 })();

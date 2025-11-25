@@ -5,7 +5,7 @@ import { routeToVendor } from "@/integrations";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
-import { VIRTUAL_MODES } from "@/config";
+import { ENV } from "@/config";
 
 // Import virtual mode flags from server config
 
@@ -38,7 +38,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         return cachedResult;
     }
 
-    if (VIRTUAL_MODES.NEWS) {
+    if (ENV.VIRTUAL_MODE_NEWS) {
         console.log(`📰 Starting news analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
@@ -122,7 +122,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         };
 
         // 檢查 newsData 是否為 CSV 格式（基於環境變數）
-        const isCsvNewsData = process.env.DATA_FORMAT_NEWS === "csv";
+        const isCsvNewsData = ENV.DATA_FORMAT_NEWS === "csv";
 
         // 清理新聞數據以減少 token 使用量
         // 對於 CSV 數據，保持換行符以維持格式

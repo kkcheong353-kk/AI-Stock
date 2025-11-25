@@ -80,10 +80,15 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             const dataFetchStartTime = Date.now();
             console.log(`📊 Starting data fetch for ${ticker} on ${date}`);
 
-            // 計算往前三個月的開始日期
+            // 計算往前 N 個月的開始日期
             const startDate = new Date(date);
-            startDate.setMonth(startDate.getMonth() - 3);
+            startDate.setMonth(startDate.getMonth() - ENV.MARKET_DATA_LOOKBACK_MONTHS);
             const startDateStr = startDate.toISOString().split("T")[0];
+
+            // 精準計算實際的天數差（考慮月份天數變化）
+            const lookBackDays = Math.floor((new Date(date).getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+
+            console.log(`📊 Calculated look_back_days: ${lookBackDays} (based on ${ENV.MARKET_DATA_LOOKBACK_MONTHS} months)`);
 
             console.log(`📊 Fetching stock data for ${ticker} from ${startDateStr} to ${date}`);
             stockData = await getStockDataTool.invoke({
@@ -98,7 +103,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             console.log(`📊 Fetching technical indicators for ${ticker}`);
             // 解析指標列表並並行獲取
             // 輔助函數：獲取單個指標
-            const fetchIndicator = async (indicator: string, ticker: string, date: string) => {
+            const fetchIndicator = async (indicator: string, ticker: string, date: string, lookBackDays: number) => {
                 const trimmedIndicator = indicator.trim();
                 console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
                 try {
@@ -106,7 +111,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                         symbol: ticker,
                         indicator: trimmedIndicator,
                         curr_date: date,
-                        look_back_days: 30 * 3,
+                        look_back_days: lookBackDays,
                     });
                     console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
                     return result;
@@ -143,12 +148,12 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             const indicatorList = [...normalIndicators, ...bbandsIndicators];
 
             // 並行執行普通指標
-            const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, date));
+            const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, date, lookBackDays));
 
             // 順序執行 BBANDS 相關指標（實際上只調用一次，但返回三個結果）
             const bbandsResults = [];
             for (const indicator of bbandsIndicators) {
-                const result = await fetchIndicator(indicator, ticker, date);
+                const result = await fetchIndicator(indicator, ticker, date, lookBackDays);
                 bbandsResults.push(result);
             }
 

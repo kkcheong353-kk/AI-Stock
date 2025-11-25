@@ -33,6 +33,9 @@ export const ENV = {
     MAX_DEBATE_ROUNDS: parseInt(process.env.MAX_DEBATE_ROUNDS || "1", 10),
     MAX_RISK_DEBATE_ROUNDS: parseInt(process.env.MAX_RISK_DEBATE_ROUNDS || "1", 10),
 
+    // Market Data Lookback (months)
+    MARKET_DATA_LOOKBACK_MONTHS: parseInt(process.env.MARKET_DATA_LOOKBACK_MONTHS || "3", 10),
+
     // Data Formats
     DATA_FORMAT_STOCK: process.env.DATA_FORMAT_STOCK || "csv",
     DATA_FORMAT_INDICATOR: process.env.DATA_FORMAT_INDICATOR || "csv",
@@ -81,6 +84,12 @@ export function validateEnv(): void {
     if (ENV.MAX_RISK_DEBATE_ROUNDS < 1 || ENV.MAX_RISK_DEBATE_ROUNDS > 10) {
         console.warn(`⚠️  Warning: MAX_RISK_DEBATE_ROUNDS must be between 1 and 10, got ${ENV.MAX_RISK_DEBATE_ROUNDS}`);
         throw new Error('MAX_RISK_DEBATE_ROUNDS must be between 1 and 10');
+    }
+
+    // Validate market data lookback months
+    if (ENV.MARKET_DATA_LOOKBACK_MONTHS < 1 || ENV.MARKET_DATA_LOOKBACK_MONTHS > 24) {
+        console.warn(`⚠️  Warning: MARKET_DATA_LOOKBACK_MONTHS must be between 1 and 24, got ${ENV.MARKET_DATA_LOOKBACK_MONTHS}`);
+        throw new Error('MARKET_DATA_LOOKBACK_MONTHS must be between 1 and 24');
     }
 
     // Validate data formats

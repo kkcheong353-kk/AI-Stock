@@ -1,7 +1,6 @@
 import { EventEmitter } from "events";
 import { AnalysisContext, WorkflowStep, TokenUsage, AnalysisResult, MarketType } from "@/types";
-import { Request } from "@/models/Request";
-import { Report } from "@/models/Report";
+import { Request, Report } from "@/models";
 import { saveCachedAnalysis, TokenTracker } from "@/utils";
 import { MARKET_CONFIGS } from "@/config/marketConfigs";
 import { createQuickThinkingLLM, createDeepThinkingLLM } from "@/config/llmConfigs";

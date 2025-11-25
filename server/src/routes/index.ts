@@ -1,12 +1,9 @@
 import express from "express";
-import { analysisController } from "../controllers/analysisController";
-import { validateAnalyzeRequest } from "../middlewares/validation";
+import analysisRoutes from "./analysis";
 
 const router = express.Router();
 
-// Analysis routes
-router.post("/analyze", validateAnalyzeRequest, analysisController.analyzeRequest);
-router.get("/status/:requestId/stream", analysisController.getStatusStream);
-router.get("/status/:requestId", analysisController.getStatus);
+// Mount analysis routes
+router.use("/", analysisRoutes);
 
 export default router;

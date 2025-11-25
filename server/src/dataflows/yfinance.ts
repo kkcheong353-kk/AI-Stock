@@ -1,7 +1,7 @@
 // Yahoo Finance fallback implementation
 // Provides basic fallback data when Alpha Vantage is unavailable
 
-import { registerVendor } from "./interface";
+import { registerVendor } from "@/dataflows/interface";
 
 // Simple Yahoo Finance simulation (in real implementation, use yahoo-finance2 or similar)
 async function getStockData(symbol: string, startDate: string, endDate: string): Promise<string> {

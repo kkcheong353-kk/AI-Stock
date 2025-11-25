@@ -1,6 +1,6 @@
-import { AnalysisMetadata } from "./common";
-import { MarketConfig } from "./market";
-import { WorkflowStep } from "./workflow";
+import { AnalysisMetadata } from "@/types/common";
+import { MarketConfig } from "@/types/market";
+import { WorkflowStep } from "@/types/workflow";
 
 export interface AnalysisResult {
     content: string;

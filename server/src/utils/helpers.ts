@@ -1,5 +1,5 @@
-import { LangChainResponse, TokenUsage, AnalysisMetadata } from "../types/common";
-import { AnalysisResult } from "../types/analysis";
+import { LangChainResponse, TokenUsage, AnalysisMetadata } from "@/types/common";
+import { AnalysisResult } from "@/types/analysis";
 
 // Helper function to safely extract token usage from LangChain response
 export function extractTokenUsage(result: LangChainResponse): TokenUsage {

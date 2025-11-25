@@ -1,7 +1,7 @@
 import * as path from "path";
 import * as fs from "fs";
-import { AnalysisResult } from "../types/analysis";
-import { Report } from "../models/Report";
+import { AnalysisResult } from "@/types/analysis";
+import { Report } from "@/models/Report";
 
 // 通用函數：保存數據到檔案
 export function saveDataToFile(filePath: string, data: any, folderPath?: string): void {

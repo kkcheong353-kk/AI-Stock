@@ -1,7 +1,7 @@
 // Alpha Vantage stock data functions
 // Provides stock data through Alpha Vantage API
 
-import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_STOCK } from "./alpha_vantage_common";
+import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_STOCK } from "@/dataflows/alpha_vantage_common";
 
 /**
  * Retrieves daily stock data from Alpha Vantage API.

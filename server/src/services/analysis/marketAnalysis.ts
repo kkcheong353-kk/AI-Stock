@@ -1,15 +1,15 @@
 import * as path from "path";
 import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { getStockDataTool } from "../../agents/utils/core_stock_tools";
-import { getIndicatorsTool } from "../../agents/utils/technical_indicators_tools";
-import { AnalysisContext } from "../../types/analysis";
-import { WorkflowStep } from "../../types/workflow";
-import { AnalysisResult } from "../../types/analysis";
-import { getCachedAnalysis, saveDataToFile } from "../../utils/fileUtils";
-import { createAnalysisMetadata, enrichAnalysisResult } from "../../utils/helpers";
-import { saveReportDual } from "../workflow";
-import { LangChainResponse } from "../../types/common";
+import { getStockDataTool } from "@/agents/utils/core_stock_tools";
+import { getIndicatorsTool } from "@/agents/utils/technical_indicators_tools";
+import { AnalysisContext } from "@/types/analysis";
+import { WorkflowStep } from "@/types/workflow";
+import { AnalysisResult } from "@/types/analysis";
+import { getCachedAnalysis, saveDataToFile } from "@/utils/fileUtils";
+import { createAnalysisMetadata, enrichAnalysisResult } from "@/utils/helpers";
+import { saveReportDual } from "@/services/workflow";
+import { LangChainResponse } from "@/types/common";
 
 // Import virtual mode flags from server config
 const VIRTUAL_MODE_MARKET = process.env.VIRTUAL_MODE_MARKET === "true" || false;

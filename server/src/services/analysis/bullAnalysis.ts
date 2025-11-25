@@ -1,11 +1,11 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { AnalysisContext } from "../../types/analysis";
-import { WorkflowStep } from "../../types/workflow";
-import { AnalysisResult } from "../../types/analysis";
-import { getCachedAnalysis } from "../../utils/fileUtils";
-import { createAnalysisMetadata, enrichAnalysisResult } from "../../utils/helpers";
-import { saveReportDual } from "../workflow";
-import { LangChainResponse } from "../../types/common";
+import { AnalysisContext } from "@/types/analysis";
+import { WorkflowStep } from "@/types/workflow";
+import { AnalysisResult } from "@/types/analysis";
+import { getCachedAnalysis } from "@/utils/fileUtils";
+import { createAnalysisMetadata, enrichAnalysisResult } from "@/utils/helpers";
+import { saveReportDual } from "@/services/workflow";
+import { LangChainResponse } from "@/types/common";
 
 // Import virtual mode flags from server config
 const VIRTUAL_MODE_BULL = process.env.VIRTUAL_MODE_BULL === "true" || false;

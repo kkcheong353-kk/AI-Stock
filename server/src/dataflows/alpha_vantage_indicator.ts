@@ -1,4 +1,4 @@
-import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_INDICATOR } from "./alpha_vantage_common";
+import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_INDICATOR } from "@/dataflows/alpha_vantage_common";
 
 /**
  * Retrieves technical indicator data from Alpha Vantage API.

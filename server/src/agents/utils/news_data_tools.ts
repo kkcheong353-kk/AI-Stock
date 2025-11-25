@@ -1,8 +1,8 @@
 import { tool } from "@langchain/core/tools";
-import { routeToVendor } from "../../dataflows/interface";
+import { routeToVendor } from "@/dataflows/interface";
 // Import vendors to register them
-import "../../dataflows/alpha_vantage";
-import "../../dataflows/yfinance";
+import "@/dataflows/alpha_vantage";
+import "@/dataflows/yfinance";
 
 export const getNewsTool = tool(
     async (args: unknown) => {

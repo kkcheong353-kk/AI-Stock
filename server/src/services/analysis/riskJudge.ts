@@ -1,124 +1,130 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
-import { saveReportDual } from "@/services/workflow";
+import { saveReportDual, getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risk_judge";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
+    const traderDecision = getReportFromWorkflow(workflow, "trader");
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
+
     // 檢查快取
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_RISK_JUDGE) {
-        console.log(`⚖️ Starting risk judge analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`⚖️ Starting risk judge for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
-        // 模擬處理時間
         await new Promise((resolve) => setTimeout(resolve, 200));
 
         const duration = Date.now() - startTime;
-        console.log(`✅ Risk judge analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+        console.log(`✅ Risk judge completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
         return {
-            content:
-                `風險評判報告 (${ticker}, ${date})：\n\n綜合評估投資風險，提供風險等級和控制建議。` +
-                `\n\n風險評估總結：\n- 總體風險等級：中等風險 (5/10)\n- 市場風險：4/10 (市場波動適中)\n- 公司風險：3/10 (基本面穩健)\n- 流動性風險：2/10 (成交活躍)\n- 系統性風險：6/10 (宏觀環境影響較大)` +
-                `\n\n風險控制建議：\n- 倉位控制：建議單票倉位不超過總資金的15%\n- 止損設置：跌破5%立即止損，跌破10%強制平倉\n- 分散投資：至少分散到5-8個相關標的\n- 定期檢視：每週檢視一次投資組合，每月調整一次` +
-                `\n\n風險指標監控：\n- 技術指標：關注布林帶、RSI、MACD異常波動\n- 基本面指標：關注業績變臉、行業政策變化\n- 市場指標：關注大盤指數、行業指數波動\n- 資金指標：關注大資金流向和市場情緒變化` +
-                `\n\n應急預案：\n- 輕度風險：調整倉位比例，適度減倉\n- 中度風險：執行止損計劃，控制損失\n- 重度風險：全面平倉，觀望市場恢復\n- 黑天鵝事件：立即執行風險隔離，保護本金`,
+            content: `Risk Judge: 綜合風險分析後，建議買入。風險等級：MEDIUM。`,
             metadata: {
                 duration,
                 tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
                 finishReason: "virtual",
                 avgLogprobs: 0,
             },
-            rawData: {
-                riskAssessment: `模擬風險評估數據 (${ticker})：\n- 總體風險等級：中等 (5/10)\n- 最大承受損失：15%\n- 建議倉位：10-15%\n- 監控頻率：每週檢視\n- 應急預案：完善`,
-            },
         };
     }
 
-    console.log(`⚖️ Starting risk judge analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`⚖️ Starting risk judge for ${ticker} on ${date}`);
     const startTime = Date.now();
 
     try {
-        // 獲取所有分析結果進行風險評估
-        const marketAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "market");
-        const fundamentalsAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "fundamentals");
-        const newsAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "news");
-        const bullAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "bull");
-        const bearAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "bear");
+        // 檢查必要數據是否存在
+        const traderDecisionContent = traderDecision?.content || "無交易員決策";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
+        const riskDebateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
 
-        if (!marketAnalysis || !fundamentalsAnalysis || !newsAnalysis || !bullAnalysis || !bearAnalysis) {
-            throw new Error("Required analysis data not available for risk judge");
-        }
+        const systemMessage = `您是 Risk Management Judge and Debate Facilitator（風險管理法官和辯論主持人），您的目標是評估 Risky、Safe 和 Neutral 三個風險分析師之間的辯論，並決定交易員的最佳行動方案。
 
-        const combinedData = {
-            marketAnalysis: marketAnalysis.content,
-            fundamentalsAnalysis: fundamentalsAnalysis.content,
-            newsAnalysis: newsAnalysis.content,
-            bullAnalysis: bullAnalysis.content,
-            bearAnalysis: bearAnalysis.content,
-        };
+您的決策必須導致明確的建議：買入、賣出或持有。僅在有強烈理由支持時才選擇持有，不要因為各方觀點看似合理就作為後備選擇。力求清晰和果斷。
 
-        const systemMessage = `您是風險評判專家，負責綜合所有分析結果評估投資風險並制定風險控制策略。您需要從多個維度評估風險，提供專業的風險管理建議。
+決策指南：
+1. **總結關鍵論點**：從每位分析師中提取最有力的觀點，重點關注與當前情境的相關性。
+2. **提供理據**：用辯論中的直接引用和反駁論點支持您的建議。
+3. **調整交易員計劃**：從交易員的原始計劃開始：{traderDecisionContent}，並根據分析師的見解進行調整。
+4. **風險等級評估**：提供 0-100 的數值風險等級和具體建議。
 
-以下是 ${ticker} 的各項分析結果：
+**風險等級數值化評估（0-100）**：
+請根據以下標準評估風險等級，並以 0-100 的數值表示（數字越大風險越高）：
 
-市場分析：
-{marketAnalysis}
+風險等級量表：
+- 0-20：極低風險 - 穩定的藍籌股，財務健康，市場地位穩固
+- 21-40：低風險 - 成熟企業，穩定現金流，輕微波動
+- 41-60：中等風險 - 成長型企業，有一定不確定性但基本面尚可
+- 61-80：高風險 - 波動性大，財務壓力，市場競爭激烈
+- 81-100：極高風險 - 嚴重財務問題，重大不確定性，投機性質
 
-基本面分析：
-{fundamentalsAnalysis}
+評估維度（綜合考慮）：
+1. **財務健康度（30%）**：負債率、現金流、盈利能力
+2. **市場波動性（25%）**：股價波動、Beta值、技術指標
+3. **行業風險（20%）**：行業競爭、監管風險、市場飽和度
+4. **基本面風險（25%）**：營收成長、市場地位、管理品質
 
-新聞分析：
-{newsAnalysis}
-
-看漲分析：
-{bullAnalysis}
-
-看跌分析：
-{bearAnalysis}
-
-您的任務是進行全面風險評估：
-
-1. **風險等級評定**：從市場風險、公司風險、流動性風險、系統性風險等多個維度評估
-2. **風險量化分析**：為各項風險賦予量化評分和概率估計
-3. **風險控制策略**：制定倉位管理、止損設置、分散投資等具體措施
-4. **風險指標監控**：確定需要重點監控的風險指標和預警機制
-5. **應急預案制定**：為不同風險等級制定相應的應對措施
-6. **投資者適配**：根據風險評估結果建議適合的投資者類型
-
-請提供專業、全面的風險評估報告，幫助投資者做出明智的風險管理決策。
+交付物：
+- 明確且可操作的建議：買入、賣出或持有。
+- 錨定於辯論中的詳細推理。
+- 精確的 0-100 風險分數。
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-RISK JUDGE ASSESSMENT: **買入/持有/賣出**
+RISK JUDGE ANALYSIS PROPOSAL: **買入/持有/賣出**
+RISK LEVEL: **[0-100的整數]**
 
-**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
+範例：
+RISK LEVEL: **45**
+RISK LEVEL: **78**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。
+
+可用資源：
+投資計劃：{traderDecisionContent}
+市場分析報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
+風險辯論歷史：{riskDebateHistory}
+
+專注於可操作的見解，批判性評估所有觀點，確保每個決策都能帶來更好的結果。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請進行全面風險評估並制定風險控制策略。"],
+            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供最終風險評估和投資建議。`],
         ]);
 
-        // 生成報告
         const chain = prompt.pipe(selectedLlm);
-        const result = (await chain.invoke(combinedData)) as LangChainResponse;
+        const result = (await chain.invoke({
+            traderDecisionContent: traderDecisionContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            riskDebateHistory: riskDebateHistory,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = String(result.content);
         const metadata = createAnalysisMetadata(startTime, result);
         tokenTracker.add(metadata.tokenUsage);
 
-        const analysisResult = enrichAnalysisResult(finalContent, "risk_judge", ticker, metadata, combinedData);
+        const analysisResult = enrichAnalysisResult(finalContent, "risk_judge", ticker, metadata);
 
         console.log(`📝 Risk judge analysis generated`);
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
@@ -128,7 +134,7 @@ RISK JUDGE ASSESSMENT: **買入/持有/賣出**
 
         return analysisResult;
     } catch (error) {
-        console.error(`❌ Risk judge analysis failed for ${ticker}:`, (error as Error).message);
+        console.error(`❌ Risk judge failed for ${ticker}:`, (error as Error).message);
         throw error;
     }
 };

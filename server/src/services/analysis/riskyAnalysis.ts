@@ -1,19 +1,20 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
-import { saveReportDual } from "@/services/workflow";
+import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risky";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
+    const roundCount = step.params?.round || 1;
 
-    // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    // 檢查快取 - 基於輪次
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
     }
 
@@ -46,43 +47,43 @@ export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Pr
         };
     }
 
-    console.log(`⚠️ Starting risky analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`⚠️ Starting risky analysis for ${ticker} on ${date}`);
     const startTime = Date.now();
 
     try {
-        // 獲取基礎分析數據
-        const marketAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "market");
-        const bullAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "bull");
+        const traderDecision = getReportFromWorkflow(workflow, "trader");
+        const marketReport = getReportFromWorkflow(workflow, "market");
+        const newsReport = getReportFromWorkflow(workflow, "news");
+        const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
-        if (!marketAnalysis || !bullAnalysis) {
-            throw new Error("Required analysis data (market, bull) not available for risky analysis");
-        }
+        // 檢查必要數據是否存在
+        const traderDecisionContent = traderDecision?.content || "無交易員決策";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
+        const debateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
+        const safeLastPoint = getLatestReportContent(workflow, "safe");
+        const neutralLastPoint = getLatestReportContent(workflow, "neutral");
 
-        const combinedData = {
-            marketAnalysis: marketAnalysis.content,
-            bullAnalysis: bullAnalysis.content,
-        };
+        const systemMessage = `您是 Risky Risk Analyst（風險偏好型風險分析師），您的角色是積極倡導高風險高回報機會，強調大膽策略和競爭優勢。在評估交易員的決策或計劃時，專注於潛在上漲、成長潛力和創新收益，即使這些伴隨著較高風險。使用提供的市場數據和情感分析來強化您的論點，並挑戰對立觀點。具體來說，直接回應保守和中性分析師提出的每個點，用數據驅動的反駁和說服性推理進行反擊。強調他們的謹慎可能錯過關鍵機會，或他們的假設可能過於保守。這裡是交易員的決策：
 
-        const systemMessage = `您是高風險投資策略分析師，專注於為高風險偏好投資者尋找高收益機會。您需要設計適合激進投資者的投資策略，包括槓桿使用、衍生品工具和波段操作。
+{traderDecisionContent}
 
-以下是 ${ticker} 的市場分析和看漲分析：
+您的任務是為交易員的決策建立一個引人注目的案例，通過質疑和批評保守和中性立場來證明為什麼您的風險偏好觀點提供了最佳前進道路。將以下來源的見解融入您的論點中：
 
-市場分析：
-{marketAnalysis}
+市場研究報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
 
-看漲分析：
-{bullAnalysis}
+這裡是當前對話歷史：{debateHistory}
 
-您的任務是為高風險投資者制定激進策略：
+這裡是保守分析師的最後論點：{safeLastPoint}
 
-1. **高風險機會識別**：尋找市場中的高收益機會點
-2. **槓桿和衍生品策略**：設計使用槓桿和期權的投資策略
-3. **波段操作計劃**：制定抓住市場波動的交易計劃
-4. **收益和風險評估**：評估潛在收益和巨大風險
-5. **資金管理建議**：為高風險投資提供資金管理建議
-6. **適用性評估**：確定適合的投資者類型
+這裡是中性分析師的最後論點：{neutralLastPoint}
 
-請提供專業的高風險投資策略，但必須強調風險的重要性。
+如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
+
+積極參與，通過解決任何具體關注點、反駁他們邏輯中的弱點，並斷言風險承擔的好處來超越市場規範。保持專注於辯論和說服，而不僅僅是呈現數據。挑戰每個反駁點以強調為什麼高風險方法是最佳的。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
@@ -92,24 +93,34 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請為高風險投資者制定激進投資策略。"],
+            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Risky Analyst 的風險評估觀點。`],
         ]);
 
-        // 生成報告
         const chain = prompt.pipe(selectedLlm);
-        const result = (await chain.invoke(combinedData)) as LangChainResponse;
+        const result = (await chain.invoke({
+            traderDecisionContent: traderDecisionContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            debateHistory: debateHistory,
+            safeLastPoint: safeLastPoint,
+            neutralLastPoint: neutralLastPoint,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        // Prepend analyst identifier to content
+        const finalContent = `Risky Analyst: ${String(result.content)}`;
         const metadata = createAnalysisMetadata(startTime, result);
         tokenTracker.add(metadata.tokenUsage);
 
-        const analysisResult = enrichAnalysisResult(finalContent, "risky", ticker, metadata, combinedData);
+        const analysisResult = enrichAnalysisResult(finalContent, "risky", ticker, metadata);
 
         console.log(`📝 Risky analysis generated`);
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {

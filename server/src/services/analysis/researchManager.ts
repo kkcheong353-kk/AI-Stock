@@ -1,124 +1,104 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
-import { saveReportDual } from "@/services/workflow";
+import { saveReportDual, getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
-    const analysisType = step.analysisType || "research";
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const analysisType = step.analysisType || "research_manager";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
+    const marketReport = getReportFromWorkflow(workflow, "market");
+    const newsReport = getReportFromWorkflow(workflow, "news");
+    const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
     // 檢查快取
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_RESEARCH_MANAGER) {
-        console.log(`🔬 Starting research manager analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`🤖 Starting research manager for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
-        // 模擬處理時間
-        await new Promise((resolve) => setTimeout(resolve, 300));
+        await new Promise((resolve) => setTimeout(resolve, 200));
 
         const duration = Date.now() - startTime;
-        console.log(`✅ Research manager analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+        console.log(`✅ Research manager completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
         return {
             content:
-                `研究經理分析報告 (${ticker}, ${date})：\n\n綜合各項分析結果，制定最終投資決策建議。` +
-                `\n\n分析總結：\n- 市場分析：技術指標顯示中性偏多趨勢\n- 新聞分析：整體情緒正面，利好消息佔優\n- 基本面分析：財務狀況健康，估值合理\n- 看漲分析：上漲機會存在但需謹慎\n- 看跌分析：下跌風險可控，支撐位堅實` +
-                `\n\n決策依據：\n- 多空平衡：看漲因素55%，看跌因素45%\n- 信心指數：7.2/10 (中等偏高信心)\n- 風險評估：中等風險，適合積極型投資者\n- 時間框架：建議持有3-6個月觀察` +
-                `\n\n投資建議：\n- 主要建議：持有現有倉位，適度關注上漲機會\n- 替代方案：如市場環境惡化，可考慮減倉\n- 止損點位：跌破關鍵支撐位時止損\n- 目標價位：基於合理估值計算的目標價` +
-                `\n\n後續跟蹤：\n- 關鍵指標：關注業績報告和行業動態\n- 風險監控：定期評估系統性風險變化\n- 調整時機：重大事件發生時重新評估`,
+                `研究經理評估 (${ticker}, ${date})：\n\n基於 Bull/Bear 辯論的綜合分析，建議 **買入** 該股票。\n\n辯論總結：\n- Bull 觀點：市場趨勢向上，基本面強勁\n- Bear 觀點：存在風險但論點較弱\n\n投資計劃：\n- 推薦：買入\n- 理由：Bull 論點更具說服力\n- 行動：立即執行買入策略` +
+                `\n\n| 辯論階段 | 評估 | 結論 |\n|----------|------|------|\n| Bull 分析 | 強勁 | 支持買入 |\n| Bear 分析 | 謹慎 | 風險可控 |\n| **最終建議** | **買入** | **積極** |`,
             metadata: {
                 duration,
                 tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
                 finishReason: "virtual",
                 avgLogprobs: 0,
             },
-            rawData: {
-                researchSummary: `模擬研究總結數據 (${ticker})：\n- 各分析權重：市場40%、新聞20%、基本面30%、情緒10%\n- 綜合評分：7.2分 (滿分10分)\n- 決策信心：中等偏高\n- 建議類型：持有觀望`,
-            },
         };
     }
 
-    console.log(`🔬 Starting research manager analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`🤖 Starting research manager for ${ticker} on ${date}`);
     const startTime = Date.now();
 
     try {
-        // 獲取所有分析結果
-        const marketAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "market");
-        const newsAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "news");
-        const fundamentalsAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "fundamentals");
-        const bullAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "bull");
-        const bearAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "bear");
+        // 檢查必要數據是否存在並且不為空
+        const debateHistory = getDebateHistory(workflow, ["bull", "bear"]);
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
 
-        if (!marketAnalysis || !newsAnalysis || !fundamentalsAnalysis || !bullAnalysis || !bearAnalysis) {
-            throw new Error("Required analysis data not available for research manager");
+        // 強制檢查：確保所有內容都不為空
+        if (!debateHistory.trim() || !marketContent.trim() || !newsContent.trim() || !fundamentalsContent.trim()) {
+            throw new Error(
+                `Research manager data is empty: debateHistory=${!!debateHistory.trim()}, market=${!!marketContent.trim()}, news=${!!newsContent.trim()}, fundamentals=${!!fundamentalsContent.trim()}`
+            );
         }
 
-        const combinedData = {
-            marketAnalysis: marketAnalysis.content,
-            newsAnalysis: newsAnalysis.content,
-            fundamentalsAnalysis: fundamentalsAnalysis.content,
-            bullAnalysis: bullAnalysis.content,
-            bearAnalysis: bearAnalysis.content,
-        };
+        const systemMessage = `作為投資組合經理和辯論主持人，您的角色是批判性地評估這輪辯論並做出明確決定：與空頭分析師一致、與多頭分析師一致，或僅在強烈理由的情況下選擇持有。
 
-        const systemMessage = `您是研究經理，負責整合所有分析結果並制定最終投資決策。您是交易決策團隊的核心決策者，需要基於團隊成員的分析結果做出綜合判斷。
+簡潔總結雙方的關鍵點，重點關注最有說服力的證據或推理。您的推薦——買入、賣出或持有——必須清晰且可操作。避免僅僅因為雙方都有有效觀點就默認選擇持有；基於辯論的最強論點做出立場。
 
-以下是 ${ticker} 的各項分析結果：
+此外，為交易者制定詳細的投資計劃。這應該包括：
 
-市場分析：
-{marketAnalysis}
-
-新聞分析：
-{newsAnalysis}
-
-基本面分析：
-{fundamentalsAnalysis}
-
-看漲分析：
-{bullAnalysis}
-
-看跌分析：
-{bearAnalysis}
-
-您的任務是整合所有分析結果，制定最終投資決策：
-
-1. **分析總結**：總結各項分析的核心發現和結論
-2. **多空平衡評估**：權衡看漲和看跌因素，給出綜合評分
-3. **風險評估**：評估整體投資風險和不確定性
-4. **投資建議**：基於綜合分析給出明確的投資建議
-5. **執行策略**：提供具體的買賣時機和倉位管理建議
-6. **後續跟蹤**：制定後續監控和調整計劃
-
-請提供專業、平衡的投資決策建議，充分考慮風險管理原則。
+您的推薦：一個由最有說服力的論點支持的明確立場。
+理由：解釋這些論點如何導致您的結論。
+戰略行動：實施推薦的具體步驟。
+考慮您在類似情況下的過去錯誤。使用這些見解來完善您的決策制定，確保您正在學習和改進。以對話方式呈現您的分析，就像自然說話一樣，沒有特殊格式。
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-RESEARCH MANAGER PROPOSAL: **買入/持有/賣出**
+RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請整合所有分析結果並制定最終投資決策。"],
+            [
+                "human",
+                `這是辯論歷史：\n{debateHistory}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於公司 {ticker} 在 {date} 的投資決策和計劃是什麼？`,
+            ],
         ]);
 
-        // 生成報告
         const chain = prompt.pipe(selectedLlm);
-        const result = (await chain.invoke(combinedData)) as LangChainResponse;
+        const result = (await chain.invoke({
+            debateHistory: debateHistory,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = String(result.content);
         const metadata = createAnalysisMetadata(startTime, result);
         tokenTracker.add(metadata.tokenUsage);
 
-        const analysisResult = enrichAnalysisResult(finalContent, "research", ticker, metadata, combinedData);
+        const analysisResult = enrichAnalysisResult(finalContent, "research_manager", ticker, metadata);
 
         console.log(`📝 Research manager analysis generated`);
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
@@ -128,7 +108,7 @@ RESEARCH MANAGER PROPOSAL: **買入/持有/賣出**
 
         return analysisResult;
     } catch (error) {
-        console.error(`❌ Research manager analysis failed for ${ticker}:`, (error as Error).message);
+        console.error(`❌ Research manager failed for ${ticker}:`, (error as Error).message);
         throw error;
     }
 };

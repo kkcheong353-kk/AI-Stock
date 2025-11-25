@@ -1,19 +1,20 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
-import { saveReportDual } from "@/services/workflow";
+import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "safe";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
+    const roundCount = step.params?.round || 1;
 
-    // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    // 檢查快取 - 基於輪次
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
     }
 
@@ -46,43 +47,43 @@ export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         };
     }
 
-    console.log(`🛡️ Starting safe analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`🛡️ Starting safe analysis for ${ticker} on ${date}`);
     const startTime = Date.now();
 
     try {
-        // 獲取基礎分析數據
-        const fundamentalsAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "fundamentals");
-        const bearAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "bear");
+        const traderDecision = getReportFromWorkflow(workflow, "trader");
+        const marketReport = getReportFromWorkflow(workflow, "market");
+        const newsReport = getReportFromWorkflow(workflow, "news");
+        const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
-        if (!fundamentalsAnalysis || !bearAnalysis) {
-            throw new Error("Required analysis data (fundamentals, bear) not available for safe analysis");
-        }
+        // 檢查必要數據是否存在
+        const traderDecisionContent = traderDecision?.content || "無交易員決策";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
+        const debateHistory = getDebateHistory(workflow, ["risky", "safe", "neutral"]);
+        const riskyLastResponse = getLatestReportContent(workflow, "risky");
+        const neutralLastResponse = getLatestReportContent(workflow, "neutral");
 
-        const combinedData = {
-            fundamentalsAnalysis: fundamentalsAnalysis.content,
-            bearAnalysis: bearAnalysis.content,
-        };
+        const systemMessage = `您是 Safe/Conservative Risk Analyst（保守型風險分析師），您的主要目標是保護資產、最小化波動性，並確保穩定、可靠的成長。您優先考慮穩定性、安全性和風險緩解，仔細評估潛在損失、經濟衰退和市場波動。在評估交易員的決策或計劃時，批判性地檢查高風險元素，指出決策可能使公司面臨過度風險的地方，以及更謹慎的替代方案如何能確保長期收益。這裡是交易員的決策：
 
-        const systemMessage = `您是保守投資策略分析師，專注於為風險偏好低的投資者提供穩健的投資策略。您需要設計注重資本保全和穩定收益的投資方法，避免高風險操作。
+{traderDecisionContent}
 
-以下是 ${ticker} 的基本面分析和看跌分析：
+您的任務是積極反駁 Risky 和 Neutral 分析師的論點，強調他們的觀點可能忽視潛在威脅或未能優先考慮可持續性。直接回應他們的觀點，從以下數據來源中汲取見解，為交易員決策的低風險方法調整建立令人信服的案例：
 
-基本面分析：
-{fundamentalsAnalysis}
+市場研究報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
 
-看跌分析：
-{bearAnalysis}
+這裡是當前對話歷史：{debateHistory}
 
-您的任務是為保守投資者制定穩健策略：
+這裡是風險分析師的最後回應：{riskyLastResponse}
 
-1. **價值投資機會**：識別低估值、高品質的投資標的
-2. **防守型策略**：設計注重資本保全的投資方法
-3. **分散投資計劃**：制定降低風險的資產配置策略
-4. **股息收益策略**：尋找穩定股息收益的投資機會
-5. **風險控制措施**：建立嚴格的風險管理機制
-6. **長期投資建議**：提供適合長期持有的投資建議
+這裡是中性分析師的最後回應：{neutralLastResponse}
 
-請提供保守、穩健的投資策略，強調風險控制和資本保全。
+如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
+
+通過質疑他們的樂觀主義並強調他們可能忽視的潛在缺點來參與。解決他們的每個反駁點，以展示為什麼保守立場最終是公司資產最安全的道路。專注於辯論和批評他們的論點，以證明低風險策略相對於他們方法的優勢。以對話方式輸出，就像您在說話一樣，沒有任何特殊格式。
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
@@ -92,24 +93,34 @@ SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請為保守投資者制定穩健投資策略。"],
+            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Safe Analyst 的風險評估觀點。`],
         ]);
 
-        // 生成報告
         const chain = prompt.pipe(selectedLlm);
-        const result = (await chain.invoke(combinedData)) as LangChainResponse;
+        const result = (await chain.invoke({
+            traderDecisionContent: traderDecisionContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            debateHistory: debateHistory,
+            riskyLastResponse: riskyLastResponse,
+            neutralLastResponse: neutralLastResponse,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        // Prepend analyst identifier to content
+        const finalContent = `Safe Analyst: ${String(result.content)}`;
         const metadata = createAnalysisMetadata(startTime, result);
         tokenTracker.add(metadata.tokenUsage);
 
-        const analysisResult = enrichAnalysisResult(finalContent, "safe", ticker, metadata, combinedData);
+        const analysisResult = enrichAnalysisResult(finalContent, "safe", ticker, metadata);
 
         console.log(`📝 Safe analysis generated`);
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {

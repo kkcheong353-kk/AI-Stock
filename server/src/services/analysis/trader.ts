@@ -1,19 +1,19 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
-import { saveReportDual } from "@/services/workflow";
+import { saveReportDual, getReportFromWorkflow } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "trader";
-    const modelType = step.params?.modelType || "quick";
+    const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
     // 檢查快取
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} decision for ${ticker} on ${date}`);
         return cachedResult;
     }
 
@@ -50,60 +50,77 @@ export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
     const startTime = Date.now();
 
     try {
-        // 獲取研究經理的決策作為基礎
-        const researchResult = await getCachedAnalysis(marketConfig.type, ticker, date, "research");
-        const marketAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "market");
+        const investmentPlan = getReportFromWorkflow(workflow, "research_manager");
+        const marketReport = getReportFromWorkflow(workflow, "market");
+        const newsReport = getReportFromWorkflow(workflow, "news");
+        const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
-        if (!researchResult || !marketAnalysis) {
-            throw new Error("Required analysis data (research, market) not available for trader");
+        // 檢查必要數據是否存在
+        const investmentPlanContent = investmentPlan?.content || "無投資計劃";
+        const marketContent = marketReport?.content || "無市場分析報告";
+        const newsContent = newsReport?.content || "無新聞分析報告";
+        const fundamentalsContent = fundamentalsReport?.content || "無基本面分析報告";
+
+        // 添加數據完整性檢查
+        console.log(`📊 Trader input data validation:`);
+        console.log(`   Investment plan length: ${investmentPlanContent.length} chars`);
+        console.log(`   Market content length: ${marketContent.length} chars`);
+        console.log(`   News content length: ${newsContent.length} chars`);
+        console.log(`   Fundamentals content length: ${fundamentalsContent.length} chars`);
+
+        // 檢查是否有足夠的數據進行分析
+        const totalContentLength = investmentPlanContent.length + marketContent.length + newsContent.length + fundamentalsContent.length;
+        if (totalContentLength < 200) {
+            console.warn(`⚠️ Warning: Total input content is very short (${totalContentLength} chars). Analysis may be limited.`);
         }
 
-        const combinedData = {
-            researchDecision: researchResult.content,
-            marketAnalysis: marketAnalysis.content,
-        };
+        const systemMessage = `您是專業交易員，負責將投資計劃轉化為具體、可執行的交易決策。
 
-        const systemMessage = `您是專業交易員，負責將研究決策轉化為具體可執行的交易策略。您需要制定詳細的交易計劃，包括入場時機、止損位置、目標價位和風險管理。
+**核心分析要求**：
+1. **投資計劃評估**：總結研究經理的建議，解釋關鍵投資理由和核心觀點
+2. **市場與基本面分析**：評估技術指標、財務健康狀況和成長前景，提供具體數據支持
+3. **風險與機會評估**：識別主要風險因素和潛在機會，量化風險等級和影響程度
+4. **交易策略制定**：
+   - **建議行動**：明確說明買入/賣出/持有的理由
+   - **倉位規模**：建議具體的倉位百分比 (例如：20-30% 倉位)
+   - **止損設置**：具體的止損價格或百分比 (例如：5-10% 止損)
+   - **止盈設置**：具體的止盈目標
+   - **時間框架**：短期/中期/長期投資建議
+5. **最終建議**：基於以上分析的明確結論
 
-以下是 ${ticker} 的研究決策和市場分析：
+**重要**：必須提供至少 800 字的詳細分析。不要只輸出結尾格式，分析內容必須豐富且具體，包含數據驅動的推理和具體數字。
 
-研究決策：
-{researchDecision}
-
-市場分析：
-{marketAnalysis}
-
-您的任務是制定具體的交易策略：
-
-1. **策略制定**：基於研究決策確定交易方向和策略類型
-2. **入場條件**：設定具體的入場時機和確認條件
-3. **止損設置**：確定止損位置和止損規則
-4. **目標管理**：設定盈利目標和分批出場計劃
-5. **風險控制**：制定資金管理和風險控制措施
-6. **執行計劃**：提供階段性執行建議和調整機制
-
-請提供專業、實用的交易策略，確保策略的可操作性和風險可控性。
+使用數據驅動的推理，包含具體數字和邏輯鏈。確保建議基於數據驅動的分析。
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
-TRADER EXECUTION PLAN: **買入/持有/賣出**
+TRADER ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請制定具體的交易策略和執行計劃。"],
+            [
+                "human",
+                `投資計劃：\n{investmentPlanContent}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於 {ticker} 在 {date} 的具體交易決策是什麼？`,
+            ],
         ]);
 
-        // 生成報告
         const chain = prompt.pipe(selectedLlm);
-        const result = (await chain.invoke(combinedData)) as LangChainResponse;
+        const result = (await chain.invoke({
+            investmentPlanContent: investmentPlanContent,
+            marketContent: marketContent,
+            newsContent: newsContent,
+            fundamentalsContent: fundamentalsContent,
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
         const finalContent = String(result.content);
         const metadata = createAnalysisMetadata(startTime, result);
         tokenTracker.add(metadata.tokenUsage);
 
-        const analysisResult = enrichAnalysisResult(finalContent, "trader", ticker, metadata, combinedData);
+        const analysisResult = enrichAnalysisResult(finalContent, "trader", ticker, metadata);
 
         console.log(`📝 Trader analysis generated`);
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
@@ -113,7 +130,7 @@ TRADER EXECUTION PLAN: **買入/持有/賣出**
 
         return analysisResult;
     } catch (error) {
-        console.error(`❌ Trader analysis failed for ${ticker}:`, (error as Error).message);
+        console.error(`❌ Trader failed for ${ticker}:`, (error as Error).message);
         throw error;
     }
 };

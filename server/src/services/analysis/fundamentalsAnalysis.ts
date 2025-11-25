@@ -5,6 +5,7 @@ import { routeToVendor } from "@/integrations";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
+import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/services/tools";
 import { ENV } from "@/config";
 
 export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
@@ -56,14 +57,20 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         const fundamentalsFolderPath = path.join(__dirname, "..", "..", "logs", ticker, date);
         const fundamentalsFilePath = path.join(fundamentalsFolderPath, "fundamentals.json");
 
-        let fundamentalsData: any = undefined;
+        let fundamentals: any;
+        let balanceSheet: any;
+        let cashflow: any;
+        let incomeStatement: any;
         let dataSource = "api"; // 默認為從API獲取
 
         if (fs.existsSync(fundamentalsFilePath)) {
             try {
                 console.log(`📂 Found cached fundamentals data at ${fundamentalsFilePath}, loading from file...`);
                 const cachedData = JSON.parse(fs.readFileSync(fundamentalsFilePath, "utf-8"));
-                fundamentalsData = cachedData.fundamentalsData;
+                fundamentals = cachedData.fundamentals;
+                balanceSheet = cachedData.balanceSheet;
+                cashflow = cachedData.cashflow;
+                incomeStatement = cachedData.incomeStatement;
                 dataSource = "cache";
                 console.log(`✅ Successfully loaded fundamentals data from cache`);
             } catch (error) {
@@ -74,72 +81,84 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
 
         // 如果沒有緩存數據，從API獲取
         let saveToDataFile = false;
-        if (!fundamentalsData) {
-            // 獲取基本面數據
+        if (!fundamentals || !balanceSheet || !cashflow || !incomeStatement) {
+            // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
-            console.log(`📊 Starting fundamentals data fetch for ${ticker} on ${date}`);
+            console.log(`📊 Starting data fetch for ${ticker}`);
 
-            // 獲取財務報表數據
-            const balanceSheet = await routeToVendor("get_balance_sheet", ticker, marketConfig);
-            const incomeStatement = await routeToVendor("get_income_statement", ticker, marketConfig);
-            const cashFlow = await routeToVendor("get_cashflow", ticker, marketConfig);
+            console.log(`📊 Fetching fundamentals for ${ticker}`);
+            fundamentals = await getFundamentalsTool.invoke({
+                ticker: ticker,
+                marketConfig: marketConfig,
+            });
+            console.log(`📊 Fundamentals result (first 50 chars): ${String(fundamentals).slice(0, 50)}...`);
 
-            // 合併基本面數據
-            fundamentalsData = {
-                balanceSheet: normalizeLineEndings(balanceSheet),
-                incomeStatement: normalizeLineEndings(incomeStatement),
-                cashFlow: normalizeLineEndings(cashFlow),
-                timestamp: new Date().toISOString(),
-            };
+            console.log(`📊 Fetching balance sheet for ${ticker}`);
+            balanceSheet = await getBalanceSheetTool.invoke({
+                ticker: ticker,
+            });
+            console.log(`📊 Balance sheet result (first 50 chars): ${String(balanceSheet).slice(0, 50)}...`);
 
-            console.log(`📊 Fundamentals data fetched for ${ticker}`);
+            console.log(`📊 Fetching cash flow for ${ticker}`);
+            cashflow = await getCashflowTool.invoke({
+                ticker: ticker,
+            });
+            console.log(`📊 Cash flow result (first 50 chars): ${String(cashflow).slice(0, 50)}...`);
+
+            console.log(`📊 Fetching income statement for ${ticker}`);
+            incomeStatement = await getIncomeStatementTool.invoke({
+                ticker: ticker,
+            });
+            console.log(`📊 Income statement result (first 50 chars): ${String(incomeStatement).slice(0, 50)}...`);
 
             const dataFetchDuration = Date.now() - dataFetchStartTime;
-            console.log(`📊 Fundamentals data fetch completed in ${dataFetchDuration}ms`);
+            console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
             saveToDataFile = true;
         } else {
             console.log(`📂 Using cached fundamentals data (data source: ${dataSource})`);
         }
 
-        // 統一處理數據類型
-        const processedFundamentalsData = {
+        // 統一處理數據類型（只做一次檢查）
+        const fundamentalsData = {
             ticker,
-            date,
             timestamp: new Date().toISOString(),
-            fundamentalsData: typeof fundamentalsData === "string" ? fundamentalsData : JSON.stringify(fundamentalsData),
+            fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals),
+            balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
+            cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
+            incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
         };
 
-        // 檢查 fundamentalsData 是否為 CSV 格式（基於環境變數）
-        const isCsvFundamentalsData = ENV.DATA_FORMAT_FUNDAMENTALS === "csv";
+        // 立即清理基本面數據以減少 token 使用量
+        fundamentalsData.fundamentals = cleanJsonString(fundamentalsData.fundamentals);
+        fundamentalsData.balanceSheet = cleanJsonString(fundamentalsData.balanceSheet);
+        fundamentalsData.cashflow = cleanJsonString(fundamentalsData.cashflow);
+        fundamentalsData.incomeStatement = cleanJsonString(fundamentalsData.incomeStatement);
 
-        // 清理基本面數據以減少 token 使用量
-        // 對於 CSV 數據，保持換行符以維持格式
-        if (!isCsvFundamentalsData) {
-            processedFundamentalsData.fundamentalsData = cleanJsonString(processedFundamentalsData.fundamentalsData);
-        }
-
-        console.log(`🧹 Cleaned fundamentals data length: ${processedFundamentalsData.fundamentalsData.length}`);
+        console.log(`🧹 Cleaned fundamentals data lengths:`);
+        console.log(`   Fundamentals: ${fundamentalsData.fundamentals.length}`);
+        console.log(`   Balance sheet: ${fundamentalsData.balanceSheet.length}`);
+        console.log(`   Cash flow: ${fundamentalsData.cashflow.length}`);
+        console.log(`   Income statement: ${fundamentalsData.incomeStatement.length}`);
 
         if (saveToDataFile) {
-            saveDataToFile(fundamentalsFilePath, processedFundamentalsData, fundamentalsFolderPath);
+            saveDataToFile(fundamentalsFilePath, fundamentalsData, fundamentalsFolderPath);
         }
 
-        const systemMessage = `您是一位基本面分析助理，是交易決策團隊的一員。您的分析將被市場分析助理和新聞分析助理用於綜合評估，最終由決策經理做出投資建議。
-
-專注於財務報表分析和公司價值評估，提供對公司基本面的深入洞察。以下是 ${ticker} 的基本面數據：
+        const systemMessage = `您是一位研究員，負責分析${marketConfig.category === "stock" ? "一家公司的基本面信息" : marketConfig.category === "commodity" ? "一種商品的基本面信息" : "一種加密貨幣的基本面信息"}。請寫一份關於${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的綜合報告，例如財務文件、${marketConfig.category === "stock" ? "公司概況" : marketConfig.category === "commodity" ? "供應需求動態" : "區塊鏈技術和採用情況"}、基本${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}財務和${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}財務歷史，以獲得${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 在 ${date} 的基本面數據：
 
 基本面數據：
-{fundamentalsData}
+{fundamentals}
 
-您的任務是分析基本面數據並提供以下內容：
+${marketConfig.category === "stock" ? "資產負債表：" : marketConfig.category === "commodity" ? "供應數據：" : "網路統計："}
+{balanceSheet}
 
-1. **財務狀況分析**：評估公司的資產負債結構、流動性和償債能力
-2. **盈利能力分析**：分析公司的營收結構、毛利率、淨利率等指標
-3. **成長能力分析**：評估公司的營收增長、盈利增長和業務擴張能力
-4. **估值分析**：計算關鍵估值指標（PE、PB、PEG、EV/EBITDA等）並評估是否合理
-5. **投資建議**：基於基本面分析提供投資建議
+${marketConfig.category === "stock" ? "現金流量表：" : marketConfig.category === "commodity" ? "需求數據：" : "交易數據："}
+{cashflow}
 
-請提供詳細且數據驅動的基本面分析，幫助交易決策團隊做出明智的投資決定。
+${marketConfig.category === "stock" ? "損益表：" : marketConfig.category === "commodity" ? "價格歷史：" : "市值數據："}
+{incomeStatement}
+
+您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵財務指標、風險評估和交易建議。
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
@@ -152,16 +171,24 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
             ["human", "請基於提供的財務數據生成基本面分析報告。"],
         ]);
 
-        // 生成報告
+        // 一次性生成報告（不需要工具調用）
         const chain = prompt.pipe(selectedLlm);
-        const result = (await chain.invoke({ fundamentalsData: processedFundamentalsData.fundamentalsData })) as LangChainResponse;
+        const result = (await chain.invoke({
+            fundamentals: fundamentalsData.fundamentals,
+            balanceSheet: fundamentalsData.balanceSheet,
+            cashflow: fundamentalsData.cashflow,
+            incomeStatement: fundamentalsData.incomeStatement,
+        })) as LangChainResponse;
 
         const finalContent = String(result.content);
         const metadata = createAnalysisMetadata(startTime, result);
         tokenTracker.add(metadata.tokenUsage);
 
         const analysisResult = enrichAnalysisResult(finalContent, "fundamentals", ticker, metadata, {
-            fundamentalsData: processedFundamentalsData.fundamentalsData,
+            fundamentals: fundamentalsData.fundamentals,
+            balanceSheet: fundamentalsData.balanceSheet,
+            cashflow: fundamentalsData.cashflow,
+            incomeStatement: fundamentalsData.incomeStatement,
         });
 
         console.log(`📝 Fundamentals analysis generated`);

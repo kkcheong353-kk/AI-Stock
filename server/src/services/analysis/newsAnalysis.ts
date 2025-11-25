@@ -3,7 +3,7 @@ import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { routeToVendor } from "@/integrations";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString } from "@/utils";
+import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, extractResponseMetadata } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
 import { getNewsTool, getGlobalNewsTool } from "@/services/tools";
 import { ENV } from "@/config";
@@ -13,7 +13,6 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
     const analysisType = step.analysisType || "news";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
-
     // 檢查快取
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
     if (cachedResult) {
@@ -26,16 +25,15 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         const startTime = Date.now();
 
         // 模擬處理時間
-        await new Promise((resolve) => setTimeout(resolve, 150));
+        await new Promise((resolve) => setTimeout(resolve, 100));
 
         const duration = Date.now() - startTime;
         console.log(`✅ News analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
         return {
             content:
-                `新聞分析報告 (${ticker}, ${date})：\n\n近期新聞顯示公司業績穩健增長，市場對其前景保持樂觀態度。主要新聞焦點包括季度業績超預期、新產品發布以及行業合作協議。` +
-                `\n\n新聞摘要：\n- 業績新聞：季度營收增長15%，超出市場預期\n- 產品新聞：新產品線獲得市場好評\n- 行業新聞：與主要合作夥伴簽署戰略協議\n- 市場新聞：行業整體趨勢向好，競爭格局穩定` +
-                `\n\n新聞情緒：正面新聞佔比75%，中性新聞佔比20%，負面新聞佔比5%。整體市場情緒偏向樂觀。`,
+                `新聞分析報告 (${ticker}, ${date})：\n\n公司近期新聞顯示市場信心良好，預計對股價有正面影響。新聞情緒分析顯示 70% 為正面消息。` +
+                `\n\n| 新聞類型 | 數量 | 情緒 |\n|----------|------|------|\n| 正面新聞 | 7 | 積極 |\n| 中性新聞 | 2 | 中立 |\n| 負面新聞 | 1 | 謹慎 |`,
             metadata: {
                 duration,
                 tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
@@ -43,17 +41,18 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 avgLogprobs: 0,
             },
             rawData: {
-                newsData: `模擬新聞數據 (${ticker})：\n- 新聞來源：10個主要財經媒體\n- 時間範圍：過去7天\n- 正面新聞：7篇\n- 中性新聞：2篇\n- 負面新聞：1篇\n- 總字數：約5000字`,
+                companyNews: `模擬公司新聞數據 (${ticker}, ${date})：\n- 公司宣布季度業績優於預期\n- 市場分析師上調目標價\n- 新產品發布獲得積極反響`,
+                globalNews: `模擬全球新聞數據 (${date})：\n- 全球經濟數據顯示復甦跡象\n- 央行政策會議關注點\n- 科技股表現強勁`,
             },
         };
     }
 
-    console.log(`📰 Starting news analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`📰 Starting news analysis for ${ticker} on ${date}`);
     const startTime = Date.now();
 
     try {
         // 檢查是否存在緩存的新聞數據
-        const newsFolderPath = path.join(__dirname, "..", "..", "logs", ticker, date);
+        const newsFolderPath = path.join(__dirname, "..", "logs", ticker, date);
         const newsFilePath = path.join(newsFolderPath, "news.json");
 
         let companyNews: any;
@@ -94,6 +93,8 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 marketConfig: marketConfig,
             });
             console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
+            //logger.info(companyNews)
+            //logger.info(String(companyNews))
 
             console.log(`📰 Fetching global news for ${date}, look_back: 7 days, limit: 10`);
             globalNews = await getGlobalNewsTool.invoke({
@@ -102,6 +103,8 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 limit: 10,
             });
             console.log(`📰 Global news result (first 50 chars): ${String(globalNews).slice(0, 50)}...`);
+            //logger.info(globalNews)
+            //logger.info(String(globalNews))
 
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📰 Data fetch completed in ${dataFetchDuration}ms`);
@@ -146,9 +149,11 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
+        //logger.info(systemMessage);
+
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請基於提供的新聞數據生成新聞分析報告。"],
+            ["human", "請基於提供的數據生成新聞分析報告。"],
         ]);
 
         // 一次性生成報告（不需要工具調用）
@@ -156,16 +161,24 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         const result = (await chain.invoke({ companyNews: newsData.companyNews, globalNews: newsData.globalNews })) as LangChainResponse;
 
         const finalContent = String(result.content);
-        const metadata = createAnalysisMetadata(startTime, result);
-        tokenTracker.add(metadata.tokenUsage);
+        const duration = Date.now() - startTime;
+        const { tokenUsage, finishReason, avgLogprobs } = extractResponseMetadata(result);
+        tokenTracker.add(tokenUsage);
 
-        const analysisResult = enrichAnalysisResult(finalContent, "news", ticker, metadata, {
-            companyNews: newsData.companyNews,
-            globalNews: newsData.globalNews,
-        });
+        const analysisResult = enrichAnalysisResult(
+            finalContent,
+            "news",
+            ticker,
+            {
+                duration,
+                tokenUsage,
+                finishReason,
+                avgLogprobs,
+            },
+            { companyNews: newsData.companyNews, globalNews: newsData.globalNews }
+        );
 
-        console.log(`📝 News analysis generated`);
-        console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
+        console.log(`📝 News analysis generated using ${dataSource} data`);
 
         // 保存快取
         await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);

@@ -1,19 +1,20 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
-import { saveReportDual } from "@/services/workflow";
+import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "bear";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
+    const roundCount = step.params?.round || 1;
 
-    // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    // 檢查快取 - 基於輪次
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
         return cachedResult;
     }
 
@@ -49,44 +50,20 @@ export const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Pro
     const startTime = Date.now();
 
     try {
-        // 獲取市場分析結果作為基礎
-        const marketAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "market");
-        const newsAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "news");
-        const fundamentalsAnalysis = await getCachedAnalysis(marketConfig.type, ticker, date, "fundamentals");
+        const marketReport = getReportFromWorkflow(workflow, "market");
+        const newsReport = getReportFromWorkflow(workflow, "news");
+        const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
-        if (!marketAnalysis || !newsAnalysis || !fundamentalsAnalysis) {
-            throw new Error("Required analysis data (market, news, fundamentals) not available for bear analysis");
-        }
+        const systemMessage = `您是 Bear Analyst，反對投資該股票。您的任務是建立一個強有力的、以證據為基礎的案例，強調潛在風險、弱點和負面市場指標。利用提供的數據來解決疑慮並有效反駁牛市論點。
 
-        const combinedData = {
-            marketAnalysis: marketAnalysis.content,
-            newsAnalysis: newsAnalysis.content,
-            fundamentalsAnalysis: fundamentalsAnalysis.content,
-        };
+重點關注：
+- 潛在風險：突出公司的市場風險、收入不確定性和成長障礙。
+- 競爭劣勢：強調競爭對手的優勢、市場份額流失或技術落後等因素。
+- 負面指標：使用財務弱點、行業挑戰和近期負面新聞作為證據。
+- 牛市反駁：用具體數據和合理推理批判牛市論點，解決疑慮並顯示熊市觀點更具優勢。
+- 參與：以對話方式呈現論點，直接與牛市分析師的觀點互動並有效辯論，而不僅僅列出數據。
 
-        const systemMessage = `您是一位看跌分析助理，專注於識別市場的下跌風險和看跌信號。您是交易決策團隊的一員，您的分析將幫助團隊避免潛在的下跌風險。
-
-以下是 ${ticker} 的綜合分析數據：
-
-市場分析：
-{marketAnalysis}
-
-新聞分析：
-{newsAnalysis}
-
-基本面分析：
-{fundamentalsAnalysis}
-
-您的任務是從看跌的角度分析這些數據，識別下跌風險和消極信號：
-
-1. **技術面看跌信號**：識別價格走勢、技術指標、圖表形態等方面的看跌訊號
-2. **基本面消極因素**：分析財務數據、新聞事件等方面的負面因素
-3. **市場情緒和資金動向**：評估投資者情緒、資金流出情況
-4. **潛在催化劑**：識別可能觸發下跌的事件或消息
-5. **目標價位和時間框架**：設定合理的下跌目標和時間預期
-6. **風險評估**：評估下跌的可能性和嚴重程度
-
-請提供謹慎的看跌分析，幫助交易團隊避免重大損失。
+使用這些信息來提供一個引人注目的熊市論點，反駁牛市的樂觀，並參與動態辯論，展示避免投資該股票的理由。
 
 **輸出格式要求**：
 必須在分析結尾使用以下格式：
@@ -96,24 +73,42 @@ BEAR ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請從看跌角度分析這些數據並提供投資建議。"],
+            [
+                "human",
+                `可用資源：
+市場研究報告：{marketContent}
+新聞分析報告：{newsContent}
+基本面分析報告：{fundamentalsContent}
+辯論歷史：{debateHistory}
+最後牛市論點：{currentResponse}
+
+請基於提供的數據為 {ticker} 在 {date} 生成 Bear Analyst 的投資論點。`,
+            ],
         ]);
 
-        // 生成報告
         const chain = prompt.pipe(selectedLlm);
-        const result = (await chain.invoke(combinedData)) as LangChainResponse;
+        const result = (await chain.invoke({
+            marketContent: marketReport?.content || "無市場分析報告",
+            newsContent: newsReport?.content || "無新聞分析報告",
+            fundamentalsContent: fundamentalsReport?.content || "無基本面分析報告",
+            debateHistory: getDebateHistory(workflow, ["bull", "bear"]),
+            currentResponse: getLatestReportContent(workflow, "bull"),
+            ticker: ticker,
+            date: date,
+        })) as LangChainResponse;
 
-        const finalContent = String(result.content);
+        // Prepend analyst identifier to content
+        const finalContent = `Bear Analyst: ${String(result.content)}`;
         const metadata = createAnalysisMetadata(startTime, result);
         tokenTracker.add(metadata.tokenUsage);
 
-        const analysisResult = enrichAnalysisResult(finalContent, "bear", ticker, metadata, combinedData);
+        const analysisResult = enrichAnalysisResult(finalContent, "bear", ticker, metadata);
 
         console.log(`📝 Bear analysis generated`);
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {

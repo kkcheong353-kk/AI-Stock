@@ -1,0 +1,1 @@
+export { registerVendor, routeToVendor } from "./interface";

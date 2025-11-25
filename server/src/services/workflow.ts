@@ -14,17 +14,19 @@ import { TokenTracker } from "@/utils/tokenTracker";
 // Debate configuration
 const MAX_DEBATE_ROUNDS = parseInt(process.env.MAX_DEBATE_ROUNDS || "1", 10);
 const MAX_RISK_DEBATE_ROUNDS = parseInt(process.env.MAX_RISK_DEBATE_ROUNDS || "1", 10);
-import { analyzeMarket } from "@/services/analysis/marketAnalysis";
-import { analyzeNews } from "@/services/analysis/newsAnalysis";
-import { analyzeFundamentals } from "@/services/analysis/fundamentalsAnalysis";
-import { analyzeBull } from "@/services/analysis/bullAnalysis";
-import { analyzeBear } from "@/services/analysis/bearAnalysis";
-import { researchManager } from "@/services/analysis/researchManager";
-import { trader } from "@/services/analysis/trader";
-import { analyzeRisky } from "@/services/analysis/riskyAnalysis";
-import { analyzeSafe } from "@/services/analysis/safeAnalysis";
-import { analyzeNeutral } from "@/services/analysis/neutralAnalysis";
-import { riskJudge } from "@/services/analysis/riskJudge";
+import {
+    analyzeMarket,
+    analyzeNews,
+    analyzeFundamentals,
+    analyzeBull,
+    analyzeBear,
+    researchManager,
+    trader,
+    analyzeRisky,
+    analyzeSafe,
+    analyzeNeutral,
+    riskJudge,
+} from "@/services/analysis";
 
 // Event Emitter for real-time updates
 export const statusEmitter = new EventEmitter();

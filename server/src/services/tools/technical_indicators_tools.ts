@@ -1,5 +1,5 @@
 import { tool } from "@langchain/core/tools";
-import { routeToVendor } from "@/integrations/interface";
+import { routeToVendor } from "@/integrations";
 
 export const getIndicatorsTool = tool(
     async (args: unknown) => {

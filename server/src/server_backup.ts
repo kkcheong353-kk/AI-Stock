@@ -12,10 +12,10 @@ import * as dotenv from "dotenv";
 import mongoose from "mongoose";
 import * as crypto from "crypto";
 import { EventEmitter } from "events";
-import { getStockDataTool } from "@/agents/utils/core_stock_tools";
-import { getIndicatorsTool } from "@/agents/utils/technical_indicators_tools";
-import { getNewsTool, getGlobalNewsTool } from "@/agents/utils/news_data_tools";
-import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/agents/utils/fundamental_data_tools";
+import { getStockDataTool } from "@/services/tools/core_stock_tools";
+import { getIndicatorsTool } from "@/services/tools/technical_indicators_tools";
+import { getNewsTool, getGlobalNewsTool } from "@/services/tools/news_data_tools";
+import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/services/tools/fundamental_data_tools";
 
 // Type definitions
 interface TokenUsage {

@@ -1,8 +1,8 @@
 import * as path from "path";
 import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { getStockDataTool } from "@/agents/utils/core_stock_tools";
-import { getIndicatorsTool } from "@/agents/utils/technical_indicators_tools";
+import { getStockDataTool } from "@/services/tools/core_stock_tools";
+import { getIndicatorsTool } from "@/services/tools/technical_indicators_tools";
 import { AnalysisContext } from "@/types/analysis";
 import { WorkflowStep } from "@/types/workflow";
 import { AnalysisResult } from "@/types/analysis";

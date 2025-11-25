@@ -1,7 +1,7 @@
 import * as path from "path";
 import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { routeToVendor } from "@/dataflows/interface";
+import { routeToVendor } from "@/integrations/interface";
 import { AnalysisContext } from "@/types/analysis";
 import { WorkflowStep } from "@/types/workflow";
 import { AnalysisResult } from "@/types/analysis";

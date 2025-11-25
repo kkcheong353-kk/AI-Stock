@@ -2,9 +2,9 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
+import { VIRTUAL_MODES } from "@/config";
 
 // Import virtual mode flags from server config
-const VIRTUAL_MODE_NEUTRAL = process.env.VIRTUAL_MODE_NEUTRAL === "true" || false;
 
 export const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
@@ -19,7 +19,7 @@ export const analyzeNeutral = async (ctx: AnalysisContext, step: WorkflowStep): 
         return cachedResult;
     }
 
-    if (VIRTUAL_MODE_NEUTRAL) {
+    if (VIRTUAL_MODES.NEUTRAL) {
         console.log(`⚖️ Starting neutral analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

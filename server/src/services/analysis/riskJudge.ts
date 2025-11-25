@@ -2,9 +2,9 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
+import { VIRTUAL_MODES } from "@/config";
 
 // Import virtual mode flags from server config
-const VIRTUAL_MODE_RISK_JUDGE = process.env.VIRTUAL_MODE_RISK_JUDGE === "true" || false;
 
 export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
@@ -19,7 +19,7 @@ export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promi
         return cachedResult;
     }
 
-    if (VIRTUAL_MODE_RISK_JUDGE) {
+    if (VIRTUAL_MODES.RISK_JUDGE) {
         console.log(`⚖️ Starting risk judge analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

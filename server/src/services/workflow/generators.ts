@@ -12,10 +12,10 @@ import {
     analyzeNeutral,
     riskJudge,
 } from "@/services/analysis";
+import { DEBATE_CONFIG } from "@/config";
 
 // Debate configuration
-const MAX_DEBATE_ROUNDS = parseInt(process.env.MAX_DEBATE_ROUNDS || "1", 10);
-const MAX_RISK_DEBATE_ROUNDS = parseInt(process.env.MAX_RISK_DEBATE_ROUNDS || "1", 10);
+const { MAX_DEBATE_ROUNDS, MAX_RISK_DEBATE_ROUNDS } = DEBATE_CONFIG;
 
 // Helper to generate workflow steps
 export function generateWorkflow(marketType: string): WorkflowStep[] {

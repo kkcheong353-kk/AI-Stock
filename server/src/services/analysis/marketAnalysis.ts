@@ -5,9 +5,9 @@ import { getStockDataTool, getIndicatorsTool } from "@/services/tools";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
+import { VIRTUAL_MODES } from "@/config";
 
 // Import virtual mode flags from server config
-const VIRTUAL_MODE_MARKET = process.env.VIRTUAL_MODE_MARKET === "true" || false;
 
 // Helper functions (extracted from original server.ts)
 function normalizeLineEndings(text: string): string {
@@ -38,7 +38,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         return cachedResult;
     }
 
-    if (VIRTUAL_MODE_MARKET) {
+    if (VIRTUAL_MODES.MARKET) {
         console.log(`📈 Starting market analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

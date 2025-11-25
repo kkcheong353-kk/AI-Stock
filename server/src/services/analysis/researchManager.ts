@@ -2,9 +2,9 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
+import { VIRTUAL_MODES } from "@/config";
 
 // Import virtual mode flags from server config
-const VIRTUAL_MODE_RESEARCH = process.env.VIRTUAL_MODE_RESEARCH === "true" || false;
 
 export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
@@ -19,7 +19,7 @@ export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep):
         return cachedResult;
     }
 
-    if (VIRTUAL_MODE_RESEARCH) {
+    if (VIRTUAL_MODES.RESEARCH_MANAGER) {
         console.log(`🔬 Starting research manager analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

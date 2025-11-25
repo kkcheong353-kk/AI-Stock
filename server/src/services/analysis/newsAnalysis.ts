@@ -5,9 +5,9 @@ import { routeToVendor } from "@/integrations";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
+import { VIRTUAL_MODES } from "@/config";
 
 // Import virtual mode flags from server config
-const VIRTUAL_MODE_NEWS = process.env.VIRTUAL_MODE_NEWS === "true" || false;
 
 // Helper functions (extracted from original server.ts)
 function normalizeLineEndings(text: string): string {
@@ -38,7 +38,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         return cachedResult;
     }
 
-    if (VIRTUAL_MODE_NEWS) {
+    if (VIRTUAL_MODES.NEWS) {
         console.log(`📰 Starting news analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

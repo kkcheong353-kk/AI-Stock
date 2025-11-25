@@ -2,9 +2,9 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
+import { VIRTUAL_MODES } from "@/config";
 
 // Import virtual mode flags from server config
-const VIRTUAL_MODE_BEAR = process.env.VIRTUAL_MODE_BEAR === "true" || false;
 
 export const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
@@ -19,7 +19,7 @@ export const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         return cachedResult;
     }
 
-    if (VIRTUAL_MODE_BEAR) {
+    if (VIRTUAL_MODES.BEAR) {
         console.log(`🐻 Starting bear analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

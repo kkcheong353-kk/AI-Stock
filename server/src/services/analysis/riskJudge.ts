@@ -1,14 +1,16 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risk_judge";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
+
+    const dateStr = formatDateToString(analysisTime);
 
     const traderDecision = getReportFromWorkflow(workflow, "trader");
     const marketReport = getReportFromWorkflow(workflow, "market");
@@ -16,14 +18,14 @@ export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promi
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${dateStr}`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_RISK_JUDGE) {
-        console.log(`⚖️ Starting risk judge for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`⚖️ Starting risk judge for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         await new Promise((resolve) => setTimeout(resolve, 200));
@@ -42,7 +44,7 @@ export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promi
         };
     }
 
-    console.log(`⚖️ Starting risk judge for ${ticker} on ${date}`);
+    console.log(`⚖️ Starting risk judge for ${ticker} on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -60,7 +62,7 @@ export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promi
 決策指南：
 1. **總結關鍵論點**：從每位分析師中提取最有力的觀點，重點關注與當前情境的相關性。
 2. **提供理據**：用辯論中的直接引用和反駁論點支持您的建議。
-3. **調整交易員計劃**：從交易員的原始計劃開始：{traderDecisionContent}，並根據分析師的見解進行調整。
+3. **調整交易員計劃**：從交易員的原始計劃開始，並根據分析師的見解進行調整。
 4. **風險等級評估**：提供 0-100 的數值風險等級和具體建議。
 
 **風險等級數值化評估（0-100）**：
@@ -95,18 +97,31 @@ RISK LEVEL: **78**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。
 
-可用資源：
-投資計劃：{traderDecisionContent}
-市場分析報告：{marketContent}
-新聞分析報告：{newsContent}
-基本面分析報告：{fundamentalsContent}
-風險辯論歷史：{riskDebateHistory}
-
 專注於可操作的見解，批判性評估所有觀點，確保每個決策都能帶來更好的結果。`;
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供最終風險評估和投資建議。`],
+            [
+                "human",
+                `以下是相關的分析報告和決策：
+
+投資計劃：
+{traderDecisionContent}
+
+市場分析報告：
+{marketContent}
+
+新聞分析報告：
+{newsContent}
+
+基本面分析報告：
+{fundamentalsContent}
+
+風險辯論歷史：
+{riskDebateHistory}
+
+請基於提供的數據為 {ticker} 在 {dateStr} 提供最終風險評估和投資建議。`,
+            ],
         ]);
 
         const chain = prompt.pipe(selectedLlm);
@@ -117,7 +132,7 @@ RISK LEVEL: **78**
             fundamentalsContent: fundamentalsContent,
             riskDebateHistory: riskDebateHistory,
             ticker: ticker,
-            date: date,
+            dateStr: dateStr,
         })) as LangChainResponse;
 
         const finalContent = String(result.content);
@@ -130,7 +145,7 @@ RISK LEVEL: **78**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

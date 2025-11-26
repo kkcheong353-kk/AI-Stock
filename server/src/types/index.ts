@@ -2,7 +2,7 @@
 export { TokenUsage, AnalysisMetadata, LangChainTokenUsage, LangChainResponseMetadata, LangChainUsageMetadata, LangChainAdditionalKwargs, LangChainResponse } from "./common";
 
 // Market types
-export { MarketType, MarketConfig } from "./market";
+export { MarketType, MarketConfig, MarketPhase, MarketCharacteristics } from "./market";
 
 // Analysis types
 export { AnalysisResult, AnalysisContext } from "./analysis";

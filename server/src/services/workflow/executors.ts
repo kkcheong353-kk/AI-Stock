@@ -1,34 +1,36 @@
-import { AnalysisContext, TokenUsage, MarketType } from "@/types";
+import { AnalysisContext, TokenUsage, MarketType, WorkflowStep } from "@/types";
 import { TokenTracker } from "@/utils";
 import { MARKET_CONFIGS, createQuickThinkingLLM, createDeepThinkingLLM } from "@/config";
+
 import { generateWorkflow } from "./generators";
 import { updateRequestStatus } from "./managers";
 
 // Background analysis processing function
-export async function processAnalysis(requestId: string, ticker: string, date: string, marketType: string): Promise<void> {
+export async function processAnalysis(requestId: string, ticker: string, analysisTime: Date, marketType: MarketType, workflow: WorkflowStep[]): Promise<void> {
     const startTime = Date.now();
     const tokenTracker = new TokenTracker();
 
     try {
-        console.log(`🚀 [${requestId}] Starting background analysis for ${ticker} on ${date}`);
+        console.log(`🚀 [${requestId}] Starting background analysis for ${ticker} at ${analysisTime.toISOString()} (${marketType})`);
 
         // Update status to processing
-        await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { ticker, date, marketType } });
+        await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { ticker, date: analysisTime.toISOString(), marketType } });
 
         // Get market config
-        const marketConfig = MARKET_CONFIGS[marketType as MarketType];
+        const marketConfig = MARKET_CONFIGS[marketType];
 
-        // Create LLM instances
+        // Create LLM instances (using getLLM helper if available, or create directly)
+        // Assuming getLLM wraps createQuickThinkingLLM/createDeepThinkingLLM or similar logic
+        // If getLLM is not available, we use the create functions directly.
+        // Based on previous context, ctx.llm expects { quick: any, deep: any }
+
         const quickThinkingLLM = createQuickThinkingLLM();
         const deepThinkingLLM = createDeepThinkingLLM();
-
-        // Generate workflow
-        const workflow = generateWorkflow(marketType);
 
         // Initialize Context
         const context: AnalysisContext = {
             ticker,
-            date,
+            analysisTime,
             marketConfig,
             requestId,
             tokenTracker,
@@ -68,7 +70,7 @@ export async function processAnalysis(requestId: string, ticker: string, date: s
 
         // Complete
         const duration = Date.now() - startTime;
-        await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { duration, ticker, date } });
+        await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { duration, ticker, date: analysisTime.toISOString() } });
 
         console.log(`✅ [${requestId}] Analysis completed successfully in ${duration}ms`);
     } catch (error) {

@@ -1,27 +1,29 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "research_manager";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
+
+    const dateStr = formatDateToString(analysisTime);
 
     const marketReport = getReportFromWorkflow(workflow, "market");
     const newsReport = getReportFromWorkflow(workflow, "news");
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${dateStr}`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_RESEARCH_MANAGER) {
-        console.log(`🤖 Starting research manager for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`🤖 Starting research manager for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         await new Promise((resolve) => setTimeout(resolve, 200));
@@ -29,9 +31,9 @@ export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep):
         const duration = Date.now() - startTime;
         console.log(`✅ Research manager completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
-        return {
+        const virtualResult = {
             content:
-                `研究經理評估 (${ticker}, ${date})：\n\n基於 Bull/Bear 辯論的綜合分析，建議 **買入** 該股票。\n\n辯論總結：\n- Bull 觀點：市場趨勢向上，基本面強勁\n- Bear 觀點：存在風險但論點較弱\n\n投資計劃：\n- 推薦：買入\n- 理由：Bull 論點更具說服力\n- 行動：立即執行買入策略` +
+                `研究經理評估 (${ticker}, ${dateStr})：\n\n基於 Bull/Bear 辯論的綜合分析，建議 **買入** 該股票。\n\n辯論總結：\n- Bull 觀點：市場趨勢向上，基本面強勁\n- Bear 觀點：存在風險但論點較弱\n\n投資計劃：\n- 推薦：買入\n- 理由：Bull 論點更具說服力\n- 行動：立即執行買入策略` +
                 `\n\n| 辯論階段 | 評估 | 結論 |\n|----------|------|------|\n| Bull 分析 | 強勁 | 支持買入 |\n| Bear 分析 | 謹慎 | 風險可控 |\n| **最終建議** | **買入** | **積極** |`,
             metadata: {
                 duration,
@@ -39,10 +41,13 @@ export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep):
                 finishReason: "virtual",
                 avgLogprobs: 0,
             },
+            rawData: {},
         };
+
+        return virtualResult;
     }
 
-    console.log(`🤖 Starting research manager for ${ticker} on ${date}`);
+    console.log(`🤖 Starting research manager for ${ticker} on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -80,7 +85,19 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
             ["system", systemMessage],
             [
                 "human",
-                `這是辯論歷史：\n{debateHistory}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於公司 {ticker} 在 {date} 的投資決策和計劃是什麼？`,
+                `這是辯論歷史：
+{debateHistory}
+
+市場分析報告：
+{marketContent}
+
+新聞分析報告：
+{newsContent}
+
+基本面分析報告：
+{fundamentalsContent}
+
+對於公司 {ticker} 在 {date} 的投資決策和計劃是什麼？`,
             ],
         ]);
 
@@ -91,7 +108,7 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
             newsContent: newsContent,
             fundamentalsContent: fundamentalsContent,
             ticker: ticker,
-            date: date,
+            date: dateStr,
         })) as LangChainResponse;
 
         const finalContent = String(result.content);
@@ -104,7 +121,7 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

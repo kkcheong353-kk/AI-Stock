@@ -2,27 +2,30 @@ import * as path from "path";
 import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { routeToVendor } from "@/integrations";
+
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString } from "@/utils";
+import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
 import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/services/tools";
 import { ENV } from "@/config";
 
 export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "fundamentals";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
+    const dateStr = formatDateToString(analysisTime);
+
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_FUNDAMENTALS) {
-        console.log(`📊 Starting fundamentals analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`📊 Starting fundamentals analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -33,7 +36,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
 
         return {
             content:
-                `基本面分析報告 (${ticker}, ${date})：\n\n公司基本面分析顯示財務狀況健康，盈利能力穩定。主要指標表現良好，估值處於合理區間。` +
+                `基本面分析報告 (${ticker}, ${dateStr})：\n\n公司基本面分析顯示財務狀況健康，盈利能力穩定。主要指標表現良好，估值處於合理區間。` +
                 `\n\n財務指標：\n- ROE：18.5% (優於行業平均15%)\n- ROA：12.3% (優於行業平均10%)\n- 淨利率：22.1% (優於行業平均18%)\n- 負債比率：45.2% (優於行業平均55%)` +
                 `\n\n估值指標：\n- PE比率：16.8倍 (行業平均18倍)\n- PB比率：2.1倍 (行業平均2.3倍)\n- PEG比率：1.2 (合理區間)\n- EV/EBITDA：11.5倍 (合理估值)` +
                 `\n\n成長指標：\n- 營收增長：15.2% (YoY)\n- 淨利增長：18.7% (YoY)\n- EPS增長：16.9% (YoY)\n- 股東權益增長：12.4% (YoY)`,
@@ -49,12 +52,12 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         };
     }
 
-    console.log(`📊 Starting fundamentals analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`📊 Starting fundamentals analysis for ${ticker} (${marketConfig.type}) on ${dateStr}`);
     const startTime = Date.now();
 
     try {
         // 檢查是否存在緩存的基本面數據
-        const fundamentalsFolderPath = path.join(__dirname, "..", "..", "logs", ticker, date);
+        const fundamentalsFolderPath = path.join(__dirname, "..", "logs", ticker, dateStr);
         const fundamentalsFilePath = path.join(fundamentalsFolderPath, "fundamentals.json");
 
         let fundamentals: any;
@@ -121,7 +124,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         // 統一處理數據類型（只做一次檢查）
         const fundamentalsData = {
             ticker,
-            timestamp: new Date().toISOString(),
+            date: dateStr,
             fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals),
             balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
             cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
@@ -141,10 +144,30 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         console.log(`   Income statement: ${fundamentalsData.incomeStatement.length}`);
 
         if (saveToDataFile) {
-            saveDataToFile(fundamentalsFilePath, fundamentalsData, fundamentalsFolderPath);
+            saveDataToFile(fundamentalsData, fundamentalsFilePath);
         }
 
-        const systemMessage = `您是一位研究員，負責分析${marketConfig.category === "stock" ? "一家公司的基本面信息" : marketConfig.category === "commodity" ? "一種商品的基本面信息" : "一種加密貨幣的基本面信息"}。請寫一份關於${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的綜合報告，例如財務文件、${marketConfig.category === "stock" ? "公司概況" : marketConfig.category === "commodity" ? "供應需求動態" : "區塊鏈技術和採用情況"}、基本${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}財務和${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}財務歷史，以獲得${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的完整視圖來為交易者提供信息。以下是 ${ticker} 在 ${date} 的基本面數據：
+        const systemMessage = `您是一位研究員，負責分析${
+            marketConfig.category === "stock" ? "一家公司的基本面信息" : marketConfig.category === "commodity" ? "一種商品的基本面信息" : "一種加密貨幣的基本面信息"
+        }。請寫一份關於${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的綜合報告，例如財務文件、${
+            marketConfig.category === "stock" ? "公司概況" : marketConfig.category === "commodity" ? "供應需求動態" : "區塊鏈技術和採用情況"
+        }、基本${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}財務和${
+            marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"
+        }財務歷史，以獲得${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的完整視圖來為交易者提供信息。
+
+您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵財務指標、風險評估和交易建議。
+
+**輸出格式要求**：
+必須在分析結尾使用以下格式：
+FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
+
+**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
+
+        const prompt = ChatPromptTemplate.fromMessages([
+            ["system", systemMessage],
+            [
+                "human",
+                `以下是 ${ticker} 在 ${dateStr} 的基本面數據：
 
 基本面數據：
 {fundamentals}
@@ -158,17 +181,8 @@ ${marketConfig.category === "stock" ? "現金流量表：" : marketConfig.catego
 ${marketConfig.category === "stock" ? "損益表：" : marketConfig.category === "commodity" ? "價格歷史：" : "市值數據："}
 {incomeStatement}
 
-您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵財務指標、風險評估和交易建議。
-
-**輸出格式要求**：
-必須在分析結尾使用以下格式：
-FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
-
-**重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
-
-        const prompt = ChatPromptTemplate.fromMessages([
-            ["system", systemMessage],
-            ["human", "請基於提供的財務數據生成基本面分析報告。"],
+請基於提供的財務數據生成基本面分析報告。`,
+            ],
         ]);
 
         // 一次性生成報告（不需要工具調用）
@@ -195,7 +209,7 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

@@ -1,25 +1,27 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "bull";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
+    const dateStr = formatDateToString(analysisTime);
+
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType, roundCount);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr} (round ${roundCount})`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_BULL) {
-        console.log(`🐂 Starting bull analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`🐂 Starting bull analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -28,9 +30,9 @@ export const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         const duration = Date.now() - startTime;
         console.log(`✅ Bull analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
-        return {
+        const virtualResult = {
             content:
-                `看漲分析報告 (${ticker}, ${date})：\n\n市場走勢顯示強勁上漲動能，多項指標支持繼續看漲立場。` +
+                `看漲分析報告 (${ticker}, ${dateStr})：\n\n市場走勢顯示強勁上漲動能，多項指標支持繼續看漲立場。` +
                 `\n\n看漲依據：\n- 技術指標：MACD金叉，RSI未達超買區，布林帶上軌突破\n- 市場情緒：投資者信心高漲，成交量放大\n- 基本面：業績優於預期，成長前景良好\n- 資金動向：機構資金持續流入，散戶跟進` +
                 `\n\n潛在上漲目標：\n- 短期目標：突破前高，漲幅10-15%\n- 中期目標：測試長期趨勢線，漲幅20-30%\n- 催化劑：業績報告、行業利好消息` +
                 `\n\n風險提示：\n- 技術面：上方壓力位密集，需關注成交量配合\n- 基本面：估值已偏高，需謹慎應對業績變臉風險\n- 市場面：整體市場波動加大，系統性風險上升`,
@@ -44,9 +46,11 @@ export const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 bullAnalysis: `模擬看漲分析數據 (${ticker})：\n- 技術指標：金叉形態，動能指標向上\n- 市場數據：成交量放大，價格突破\n- 情緒指標：看漲情緒佔比75%\n- 資金流向：機構資金淨流入增加`,
             },
         };
+
+        return virtualResult;
     }
 
-    console.log(`🐂 Starting bull analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`🐂 Starting bull analysis for ${ticker} (${marketConfig.type}) on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -98,7 +102,7 @@ BULL ANALYSIS PROPOSAL: **買入/持有/賣出**
         const result = (await chain.invoke({
             ...combinedData,
             ticker: ticker,
-            date: date,
+            date: dateStr,
         })) as LangChainResponse;
 
         // Prepend analyst identifier to content
@@ -112,7 +116,7 @@ BULL ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {

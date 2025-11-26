@@ -1,67 +1,55 @@
-import * as path from "path";
-import * as fs from "fs";
-import { AnalysisResult } from "@/types";
-import { Report } from "@/models";
+import fs from "fs";
+import path from "path";
+import { AnalysisResult, MarketType } from "@/types";
+import { getMarketPhase } from "@/utils/helpers";
 
-// 通用函數：保存數據到檔案
-export function saveDataToFile(filePath: string, data: any, folderPath?: string): void {
-    try {
-        // 確保資料夾存在（如果提供）
-        if (folderPath && !fs.existsSync(folderPath)) {
-            fs.mkdirSync(folderPath, { recursive: true });
-        }
-
-        // 將數據序列化為 JSON 並寫入檔案
-        fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
-        console.log(`💾 Data saved to ${filePath}`);
-    } catch (error) {
-        console.error(`❌ Failed to save data to file:`, error);
+export function saveDataToFile(data: any, filePath: string): void {
+    const dir = path.dirname(filePath);
+    if (!fs.existsSync(dir)) {
+        fs.mkdirSync(dir, { recursive: true });
     }
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
 }
 
-// 通用函數：獲取快取的分析報告
-export async function getCachedAnalysis(marketType: string, ticker: string, date: string, analysisType: string, round?: number): Promise<AnalysisResult | null> {
+export async function getCachedAnalysis(marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, round?: number): Promise<AnalysisResult | null> {
     try {
-        // 1. Try file cache first
+        const { phase, tradingDate, cacheTTL } = getMarketPhase(marketType, analysisTime);
         const roundSuffix = round !== undefined ? `_round${round}` : "";
-        const cacheFilePath = path.join(__dirname, "..", "logs", marketType || "unknown", ticker, date, `${analysisType}_report${roundSuffix}.json`);
+
+        // Construct cache path: logs/{marketType}/{ticker}/{tradingDate}/{phase}/{analysisType}_report{round}.json
+        const cacheFilePath = path.join(__dirname, "..", "logs", marketType, ticker, tradingDate, phase, `${analysisType}_report${roundSuffix}.json`);
+
         if (fs.existsSync(cacheFilePath)) {
-            const cachedData = JSON.parse(fs.readFileSync(cacheFilePath, "utf-8"));
-            console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${date}${round !== undefined ? ` (round ${round})` : ""}${marketType ? ` (${marketType})` : ""}`);
-            return cachedData;
+            const stats = fs.statSync(cacheFilePath);
+            const age = Date.now() - stats.mtimeMs;
+
+            // Check TTL
+            if (age < cacheTTL) {
+                const cachedData = JSON.parse(fs.readFileSync(cacheFilePath, "utf-8"));
+                console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDate} (${phase})`);
+                return cachedData;
+            } else {
+                console.log(`⌛ Cache expired for ${analysisType} analysis for ${ticker} on ${tradingDate} (${phase})`);
+            }
         }
 
-        // 2. Try MongoDB if file cache missing
-        const query: any = { ticker, date, analysisType, round: round || null };
-        const report = await Report.findOne(query).sort({ createdAt: -1 });
-        if (report) {
-            console.log(`📂 Found cached ${analysisType} analysis in MongoDB for ${ticker} on ${date}`);
-            return {
-                content: report.content,
-                proposal: report.proposal as "買入" | "持有" | "賣出" | null,
-                riskLevel: report.riskLevel as number | null,
-                metadata: report.metadata,
-                rawData: report.rawData,
-            } as AnalysisResult;
-        }
+        return null;
     } catch (error) {
         console.warn(`⚠️ Failed to load cached ${analysisType} analysis:`, error);
+        return null;
     }
-    return null;
 }
 
-// 通用函數：保存分析報告到快取
-export function saveCachedAnalysis(marketType: string, ticker: string, date: string, analysisType: string, result: AnalysisResult, round?: number): void {
+export function saveCachedAnalysis(marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, result: any, round?: number): void {
     try {
+        const { phase, tradingDate } = getMarketPhase(marketType, analysisTime);
         const roundSuffix = round !== undefined ? `_round${round}` : "";
-        const cacheFilePath = path.join(__dirname, "..", "logs", marketType || "unknown", ticker, date, `${analysisType}_report${roundSuffix}.json`);
-        const cacheDir = path.dirname(cacheFilePath);
-        if (!fs.existsSync(cacheDir)) {
-            fs.mkdirSync(cacheDir, { recursive: true });
-        }
-        fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), "utf-8");
-        console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${date}${round !== undefined ? ` (round ${round})` : ""}${marketType ? ` (${marketType})` : ""}`);
+
+        const cacheFilePath = path.join(__dirname, "..", "logs", marketType, ticker, tradingDate, phase, `${analysisType}_report${roundSuffix}.json`);
+
+        saveDataToFile(result, cacheFilePath);
+        console.log(`💾 Saved ${analysisType} analysis to file cache: ${cacheFilePath}`);
     } catch (error) {
-        console.error(`❌ Failed to cache ${analysisType} analysis:`, error);
+        console.error(`❌ Failed to save file cache for ${analysisType}:`, error);
     }
 }

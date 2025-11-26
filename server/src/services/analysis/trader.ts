@@ -1,24 +1,26 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
 import { saveReportDual, getReportFromWorkflow } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "trader";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
+    const dateStr = formatDateToString(analysisTime);
+
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} decision for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} decision for ${ticker} on ${dateStr}`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_TRADER) {
-        console.log(`📈 Starting trader analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`📈 Starting trader analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -27,9 +29,9 @@ export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
         const duration = Date.now() - startTime;
         console.log(`✅ Trader analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
-        return {
+        const virtualResult = {
             content:
-                `交易員分析報告 (${ticker}, ${date})：\n\n基於技術分析和市場動態，制定具體交易策略。` +
+                `交易員分析報告 (${ticker}, ${dateStr})：\n\n基於技術分析和市場動態，制定具體交易策略。` +
                 `\n\n交易策略：\n- 主要策略：突破策略，等待價格突破關鍵阻力位\n- 入場時機：價格站上20日均線且成交量放大時\n- 止損位置：跌破10日均線下方2%\n- 目標價位：阻力位1 (漲幅8%)，阻力位2 (漲幅15%)` +
                 `\n\n風險管理：\n- 單筆倉位：總資金的5-10%\n- 總風險敞口：不超過總資金的20%\n- 止損規則：技術止損+時間止損\n- 資金管理：金字塔式加倉，階梯式減倉` +
                 `\n\n執行計劃：\n- 第一階段：建立基礎倉位 (30%)\n- 第二階段：突破確認後加倉 (50%)\n- 第三階段：目標價位1處減倉 (20%)\n- 第四階段：目標價位2處清倉` +
@@ -44,9 +46,11 @@ export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
                 tradingStrategy: `模擬交易策略數據 (${ticker})：\n- 策略類型：趨勢跟隨策略\n- 入場條件：技術指標金叉+成交量放大\n- 風險控制：止損5%，目標收益15%\n- 勝率估計：60%\n- 盈虧比：1:2.5`,
             },
         };
+
+        return virtualResult;
     }
 
-    console.log(`📈 Starting trader analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`📈 Starting trader analysis for ${ticker} (${marketConfig.type}) on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -102,7 +106,19 @@ TRADER ANALYSIS PROPOSAL: **買入/持有/賣出**
             ["system", systemMessage],
             [
                 "human",
-                `投資計劃：\n{investmentPlanContent}\n\n市場分析報告：\n{marketContent}\n\n新聞分析報告：\n{newsContent}\n\n基本面分析報告：\n{fundamentalsContent}\n\n對於 {ticker} 在 {date} 的具體交易決策是什麼？`,
+                `投資計劃：
+{investmentPlanContent}
+
+市場分析報告：
+{marketContent}
+
+新聞分析報告：
+{newsContent}
+
+基本面分析報告：
+{fundamentalsContent}
+
+對於 {ticker} 在 {dateStr} 的具體交易決策是什麼？`,
             ],
         ]);
 
@@ -113,7 +129,7 @@ TRADER ANALYSIS PROPOSAL: **買入/持有/賣出**
             newsContent: newsContent,
             fundamentalsContent: fundamentalsContent,
             ticker: ticker,
-            date: date,
+            dateStr: dateStr,
         })) as LangChainResponse;
 
         const finalContent = String(result.content);
@@ -126,7 +142,7 @@ TRADER ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

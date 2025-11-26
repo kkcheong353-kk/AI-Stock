@@ -1,25 +1,27 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "bear";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
+    const dateStr = formatDateToString(analysisTime);
+
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType, roundCount);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr} (round ${roundCount})`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_BEAR) {
-        console.log(`🐻 Starting bear analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`🐻 Starting bear analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -28,9 +30,9 @@ export const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         const duration = Date.now() - startTime;
         console.log(`✅ Bear analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
-        return {
+        const virtualResult = {
             content:
-                `看跌分析報告 (${ticker}, ${date})：\n\n市場走勢顯示疲弱跡象，多項指標暗示下跌風險增加。` +
+                `看跌分析報告 (${ticker}, ${dateStr})：\n\n市場走勢顯示疲弱跡象，多項指標暗示下跌風險增加。` +
                 `\n\n看跌依據：\n- 技術指標：MACD死叉，RSI進入超賣區，布林帶下軌跌破\n- 市場情緒：投資者信心下降，成交量萎縮\n- 基本面：業績低於預期，成長動能減弱\n- 資金動向：機構資金持續流出，市場拋售壓力大` +
                 `\n\n潛在下跌風險：\n- 短期風險：跌破支撐位，下跌幅度10-15%\n- 中期風險：測試長期趨勢線，下跌幅度20-30%\n- 催化劑：業績失望、行業利空消息、宏觀經濟數據惡化` +
                 `\n\n風險提示：\n- 技術面：下方支撐位薄弱，可能加速下跌\n- 基本面：公司面臨結構性問題，短期難以改善\n- 市場面：系統性風險上升，建議謹慎應對`,
@@ -44,15 +46,25 @@ export const analyzeBear = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 bearAnalysis: `模擬看跌分析數據 (${ticker})：\n- 技術指標：死叉形態，動能指標向下\n- 市場數據：成交量萎縮，價格跌破\n- 情緒指標：看跌情緒佔比70%\n- 資金流向：機構資金淨流出增加`,
             },
         };
+
+        return virtualResult;
     }
 
-    console.log(`🐻 Starting bear analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`🐻 Starting bear analysis for ${ticker} (${marketConfig.type}) on ${dateStr}`);
     const startTime = Date.now();
 
     try {
         const marketReport = getReportFromWorkflow(workflow, "market");
         const newsReport = getReportFromWorkflow(workflow, "news");
         const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
+
+        const combinedData = {
+            marketContent: marketReport?.content || "無市場分析報告",
+            newsContent: newsReport?.content || "無新聞分析報告",
+            fundamentalsContent: fundamentalsReport?.content || "無基本面分析報告",
+            debateHistory: getDebateHistory(workflow, ["bull", "bear"]),
+            currentResponse: getLatestReportContent(workflow, "bull"),
+        };
 
         const systemMessage = `您是 Bear Analyst，反對投資該股票。您的任務是建立一個強有力的、以證據為基礎的案例，強調潛在風險、弱點和負面市場指標。利用提供的數據來解決疑慮並有效反駁牛市論點。
 
@@ -88,13 +100,9 @@ BEAR ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const chain = prompt.pipe(selectedLlm);
         const result = (await chain.invoke({
-            marketContent: marketReport?.content || "無市場分析報告",
-            newsContent: newsReport?.content || "無新聞分析報告",
-            fundamentalsContent: fundamentalsReport?.content || "無基本面分析報告",
-            debateHistory: getDebateHistory(workflow, ["bull", "bear"]),
-            currentResponse: getLatestReportContent(workflow, "bull"),
+            ...combinedData,
             ticker: ticker,
-            date: date,
+            date: dateStr,
         })) as LangChainResponse;
 
         // Prepend analyst identifier to content
@@ -108,7 +116,7 @@ BEAR ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {

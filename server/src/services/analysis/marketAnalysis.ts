@@ -3,25 +3,27 @@ import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { getStockDataTool, getIndicatorsTool } from "@/services/tools";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString } from "@/utils";
+import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "market";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
 
+    const dateStr = formatDateToString(analysisTime);
+
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_MARKET) {
-        console.log(`📈 Starting market analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`📈 Starting market analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -30,9 +32,9 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         const duration = Date.now() - startTime;
         console.log(`✅ Market analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
-        return {
+        const virtualResult = {
             content:
-                `市場分析報告 (${ticker}, ${date})：\n\n技術指標顯示市場趨勢向上，RSI 指標顯示適度買入信號。移動平均線呈現金叉形態，預計短期內有上漲機會。` +
+                `市場分析報告 (${ticker}, ${dateStr})：\n\n技術指標顯示市場趨勢向上，RSI 指標顯示適度買入信號。移動平均線呈現金叉形態，預計短期內有上漲機會。` +
                 `\n\n| 指標 | 值 | 分析 |\n|------|-----|------|\n| RSI | 65 | 適度買入 |\n| MACD | 上升 | 動能增強 |\n| 移動平均 | 金叉 | 趨勢向上 |`,
             metadata: {
                 duration,
@@ -45,14 +47,16 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 indicators: `模擬技術指標數據 (${ticker})：\n- RSI: 65 (適度買入)\n- MACD: 上升趨勢\n- 移動平均: 金叉形態\n- 布林帶: 價格在中間線附近\n- ATR: 適中波動性`,
             },
         };
+
+        return virtualResult;
     }
 
-    console.log(`📈 Starting market analysis for ${ticker} (${marketConfig.type}) on ${date}`);
+    console.log(`📈 Starting market analysis for ${ticker} (${marketConfig.type}) on ${dateStr}`);
     const startTime = Date.now();
 
     try {
         // 檢查是否存在緩存的指標數據
-        const indicatorsFolderPath = path.join(__dirname, "..", "..", "logs", ticker, date);
+        const indicatorsFolderPath = path.join(__dirname, "..", "logs", ticker, dateStr);
         const indicatorsFilePath = path.join(indicatorsFolderPath, "indicators.json");
 
         let stockData: any = undefined;
@@ -78,23 +82,23 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         if (!stockData || !indicators) {
             // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
-            console.log(`📊 Starting data fetch for ${ticker} on ${date}`);
+            console.log(`📊 Starting data fetch for ${ticker} on ${dateStr}`);
 
             // 計算往前 N 個月的開始日期
-            const startDate = new Date(date);
+            const startDate = new Date(analysisTime);
             startDate.setMonth(startDate.getMonth() - ENV.MARKET_DATA_LOOKBACK_MONTHS);
-            const startDateStr = startDate.toISOString().split("T")[0];
+            const startDateStr = formatDateToString(startDate);
 
             // 精準計算實際的天數差（考慮月份天數變化）
-            const lookBackDays = Math.floor((new Date(date).getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+            const lookBackDays = Math.floor((analysisTime.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
 
             console.log(`📊 Calculated look_back_days: ${lookBackDays} (based on ${ENV.MARKET_DATA_LOOKBACK_MONTHS} months)`);
 
-            console.log(`📊 Fetching stock data for ${ticker} from ${startDateStr} to ${date}`);
+            console.log(`📊 Fetching stock data for ${ticker} from ${startDateStr} to ${dateStr}`);
             stockData = await getStockDataTool.invoke({
                 symbol: ticker,
                 start_date: startDateStr,
-                end_date: date,
+                end_date: dateStr,
                 marketConfig: marketConfig,
             });
             stockData = normalizeLineEndings(stockData);
@@ -148,12 +152,12 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             const indicatorList = [...normalIndicators, ...bbandsIndicators];
 
             // 並行執行普通指標
-            const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, date, lookBackDays));
+            const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, dateStr, lookBackDays));
 
             // 順序執行 BBANDS 相關指標（實際上只調用一次，但返回三個結果）
             const bbandsResults = [];
             for (const indicator of bbandsIndicators) {
-                const result = await fetchIndicator(indicator, ticker, date, lookBackDays);
+                const result = await fetchIndicator(indicator, ticker, dateStr, lookBackDays);
                 bbandsResults.push(result);
             }
 
@@ -186,7 +190,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         // 統一處理數據類型（只做一次檢查）
         const marketData = {
             ticker,
-            date,
+            date: dateStr,
             timestamp: new Date().toISOString(),
             stockData: typeof stockData === "string" ? stockData : JSON.stringify(stockData),
             indicators: typeof indicators === "string" ? indicators : indicators,
@@ -205,18 +209,12 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         console.log(`🧹 Cleaned indicators length: ${marketData.indicators.length}`);
 
         if (saveToDataFile) {
-            saveDataToFile(indicatorsFilePath, marketData, indicatorsFolderPath);
+            saveDataToFile(marketData, indicatorsFilePath);
         }
 
         const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。
 
-專注於技術指標和市場趨勢分析，提供詳細的市場洞察。以下是 ${ticker} 的${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據和技術指標數據：
-
-${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據：
-{stockData}
-
-技術指標數據：
-{indicators}
+專注於技術指標和市場趨勢分析，提供詳細的市場洞察。
 
 您的角色是從以下列表中為給定的市場狀況或交易策略選擇**最相關的指標**。目標是選擇最多**8個指標**，提供互補見解而不重複。類別和每個類別的指標如下：
 
@@ -252,7 +250,18 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請基於提供的數據生成市場分析報告。"],
+            [
+                "human",
+                `以下是 ${ticker} 的${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據和技術指標數據：
+
+${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據：
+{stockData}
+
+技術指標數據：
+{indicators}
+
+請基於提供的數據生成市場分析報告。`,
+            ],
         ]);
 
         // 一次性生成報告（不需要工具調用）
@@ -272,7 +281,7 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

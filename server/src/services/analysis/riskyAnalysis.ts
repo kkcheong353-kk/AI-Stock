@@ -1,25 +1,27 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risky";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
+    const dateStr = formatDateToString(analysisTime);
+
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType, roundCount);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr} (round ${roundCount})`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_RISKY) {
-        console.log(`⚠️ Starting risky analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`⚠️ Starting risky analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -28,9 +30,9 @@ export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Pr
         const duration = Date.now() - startTime;
         console.log(`✅ Risky analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
-        return {
+        const virtualResult = {
             content:
-                `高風險分析報告 (${ticker}, ${date})：\n\n針對高風險偏好投資者，尋找高收益機會。` +
+                `高風險分析報告 (${ticker}, ${dateStr})：\n\n針對高風險偏好投資者，尋找高收益機會。` +
                 `\n\n高風險機會：\n- 槓桿交易：使用2-3倍槓桿放大收益\n- 期權策略：賣出看跌期權獲取權利金\n- 波段操作：抓住市場大幅波動機會\n- 行業賭注：投資高成長高波動行業` +
                 `\n\n潛在收益：\n- 目標收益：單次操作30-100%收益\n- 成功概率：40-60% (高風險高收益)\n- 最大虧損：本金的20-50%\n- 期望值：正數 (長期來看)` +
                 `\n\n風險控制：\n- 單筆風險：總資金的10-20%\n- 總風險敞口：總資金的50-80%\n- 止損機制：寬鬆止損，給予波動空間\n- 資金管理：專用高風險資金池` +
@@ -45,9 +47,11 @@ export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Pr
                 riskyStrategy: `模擬高風險策略數據 (${ticker})：\n- 策略類型：高風險高收益策略\n- 槓桿倍數：2-3倍\n- 目標收益：50%+\n- 最大回撤：30%\n- 適合投資者：激進型`,
             },
         };
+
+        return virtualResult;
     }
 
-    console.log(`⚠️ Starting risky analysis for ${ticker} on ${date}`);
+    console.log(`⚠️ Starting risky analysis for ${ticker} on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -65,21 +69,9 @@ export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Pr
         const safeLastPoint = getLatestReportContent(workflow, "safe");
         const neutralLastPoint = getLatestReportContent(workflow, "neutral");
 
-        const systemMessage = `您是 Risky Risk Analyst（風險偏好型風險分析師），您的角色是積極倡導高風險高回報機會，強調大膽策略和競爭優勢。在評估交易員的決策或計劃時，專注於潛在上漲、成長潛力和創新收益，即使這些伴隨著較高風險。使用提供的市場數據和情感分析來強化您的論點，並挑戰對立觀點。具體來說，直接回應保守和中性分析師提出的每個點，用數據驅動的反駁和說服性推理進行反擊。強調他們的謹慎可能錯過關鍵機會，或他們的假設可能過於保守。這裡是交易員的決策：
+        const systemMessage = `您是 Risky Risk Analyst（風險偏好型風險分析師），您的角色是積極倡導高風險高回報機會，強調大膽策略和競爭優勢。在評估交易員的決策或計劃時，專注於潛在上漲、成長潛力和創新收益，即使這些伴隨著較高風險。使用提供的市場數據和情感分析來強化您的論點，並挑戰對立觀點。具體來說，直接回應保守和中性分析師提出的每個點，用數據驅動的反駁和說服性推理進行反擊。強調他們的謹慎可能錯過關鍵機會，或他們的假設可能過於保守。
 
-{traderDecisionContent}
-
-您的任務是為交易員的決策建立一個引人注目的案例，通過質疑和批評保守和中性立場來證明為什麼您的風險偏好觀點提供了最佳前進道路。將以下來源的見解融入您的論點中：
-
-市場研究報告：{marketContent}
-新聞分析報告：{newsContent}
-基本面分析報告：{fundamentalsContent}
-
-這裡是當前對話歷史：{debateHistory}
-
-這裡是保守分析師的最後論點：{safeLastPoint}
-
-這裡是中性分析師的最後論點：{neutralLastPoint}
+您的任務是為交易員的決策建立一個引人注目的案例，通過質疑和批評保守和中性立場來證明為什麼您的風險偏好觀點提供了最佳前進道路。將以下來源的見解融入您的論點中。
 
 如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
 
@@ -93,7 +85,31 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Risky Analyst 的風險評估觀點。`],
+            [
+                "human",
+                `交易員決策：
+{traderDecisionContent}
+
+市場分析報告：
+{marketContent}
+
+新聞分析報告：
+{newsContent}
+
+基本面分析報告：
+{fundamentalsContent}
+
+當前對話歷史：
+{debateHistory}
+
+保守分析師的最後論點：
+{safeLastPoint}
+
+中性分析師的最後論點：
+{neutralLastPoint}
+
+請基於提供的數據為 {ticker} 在 {date} 提供 Risky Analyst 的風險評估觀點。`,
+            ],
         ]);
 
         const chain = prompt.pipe(selectedLlm);
@@ -106,7 +122,7 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
             safeLastPoint: safeLastPoint,
             neutralLastPoint: neutralLastPoint,
             ticker: ticker,
-            date: date,
+            date: dateStr,
         })) as LangChainResponse;
 
         // Prepend analyst identifier to content
@@ -120,7 +136,7 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {

@@ -6,10 +6,25 @@ export enum MarketType {
     CRYPTO = "CRYPTO",
 }
 
+export enum MarketPhase {
+    PRE_MARKET = "pre-market",
+    INTRADAY = "intraday",
+    POST_MARKET = "post-market",
+}
+
 export interface MarketConfig {
     type: MarketType;
     suffix: string;
     exchange: string;
     currency: string;
     category: "stock" | "commodity" | "crypto";
+}
+
+export interface MarketCharacteristics {
+    timezone: string;
+    preMarketStart?: string; // HH:MM
+    marketOpen: string; // HH:MM
+    marketClose: string; // HH:MM
+    postMarketEnd?: string; // HH:MM
+    is24x7: boolean;
 }

@@ -1,4 +1,111 @@
-import { LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult } from "@/types";
+import { MarketType, MarketPhase, LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult } from "@/types";
+import { MARKET_CHARACTERISTICS } from "@/config/marketConfigs";
+import { format, toZonedTime } from "date-fns-tz";
+
+// --- Time & Market Phase Helpers ---
+
+/**
+ * Parses "HH:MM" string into minutes from midnight
+ */
+export function parseTimeOfDay(timeStr: string): number {
+    const [hours, minutes] = timeStr.split(":").map(Number);
+    return hours * 60 + minutes;
+}
+
+/**
+ * Formats a Date object to "HH:MM" string in the specified timezone
+ */
+export function formatHourMinute(date: Date, timezone: string): string {
+    return format(toZonedTime(date, timezone), "HH:mm");
+}
+
+/**
+ * Converts a Date object to a specific timezone
+ */
+export function convertToTimezone(date: Date, timezone: string): Date {
+    return toZonedTime(date, timezone);
+}
+
+/**
+ * Formats a Date object to "YYYY-MM-DD" string (for DB/Logs)
+ */
+export function formatDateToString(date: Date): string {
+    return date.toISOString().split("T")[0];
+}
+
+/**
+ * Determines the trading date based on market time.
+ * Currently uses the calendar date of the market time.
+ */
+export function getTradingDate(marketTime: Date): string {
+    return format(marketTime, "yyyy-MM-dd");
+}
+
+/**
+ * Determines the market phase, trading date, and cache TTL.
+ */
+export function getMarketPhase(marketType: MarketType, analysisTime: Date) {
+    const config = MARKET_CHARACTERISTICS[marketType];
+    if (!config) {
+        throw new Error(`Unknown market type: ${marketType}`);
+    }
+
+    // 1. Handle 24/7 Markets (Crypto, Commodity)
+    if (config.is24x7) {
+        return {
+            phase: MarketPhase.INTRADAY, // Always intraday-like
+            tradingDate: formatDateToString(analysisTime), // UTC or relevant timezone date
+            description: "24/7 Market",
+            cacheTTL: 5 * 60 * 1000, // 5 minutes fixed TTL
+        };
+    }
+
+    // 2. Handle Stock Markets (US, HK, CN)
+    const marketTime = convertToTimezone(analysisTime, config.timezone);
+    const tradingDate = getTradingDate(marketTime);
+    const timeStr = formatHourMinute(analysisTime, config.timezone);
+    const currentMinutes = parseTimeOfDay(timeStr);
+
+    const preMarketStart = parseTimeOfDay(config.preMarketStart || "00:00");
+    const marketOpen = parseTimeOfDay(config.marketOpen);
+    const marketClose = parseTimeOfDay(config.marketClose);
+    const postMarketEnd = parseTimeOfDay(config.postMarketEnd || "23:59");
+
+    let phase: MarketPhase;
+    let description: string;
+    let cacheTTL: number;
+
+    if (currentMinutes >= preMarketStart && currentMinutes < marketOpen) {
+        // Pre-market
+        phase = MarketPhase.PRE_MARKET;
+        description = "Pre-market";
+        cacheTTL = 10 * 60 * 1000; // 10 mins
+    } else if (currentMinutes >= marketOpen && currentMinutes < marketClose) {
+        // Intraday
+        phase = MarketPhase.INTRADAY;
+        description = "Intraday";
+        cacheTTL = 5 * 60 * 1000; // 5 mins
+    } else if (currentMinutes >= marketClose && currentMinutes < postMarketEnd) {
+        // Post-market
+        phase = MarketPhase.POST_MARKET;
+        description = "Post-market";
+        cacheTTL = 10 * 60 * 1000; // 10 mins
+    } else {
+        // Closed / Overnight
+        phase = MarketPhase.POST_MARKET; // Treat as closed/post-market
+        description = "Market Closed";
+        cacheTTL = 24 * 60 * 60 * 1000; // Long TTL (24h) until next pre-market
+    }
+
+    return {
+        phase,
+        tradingDate,
+        description,
+        cacheTTL,
+    };
+}
+
+// --- Response Processing Helpers ---
 
 // Helper function to safely extract token usage from LangChain response
 export function extractTokenUsage(result: LangChainResponse): TokenUsage {
@@ -25,10 +132,7 @@ export function cleanJsonString(jsonString: string): string {
         const parsed = JSON.parse(jsonString);
         return JSON.stringify(parsed);
     } catch (error) {
-        return jsonString
-            .replace(/\s+/g, " ")
-            .replace(/\n+/g, " ")
-            .trim();
+        return jsonString.replace(/\s+/g, " ").replace(/\n+/g, " ").trim();
     }
 }
 

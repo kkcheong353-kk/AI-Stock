@@ -1,27 +1,30 @@
 import * as path from "path";
 import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { routeToVendor } from "@/integrations";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, extractResponseMetadata } from "@/utils";
-import { saveReportDual } from "@/services/workflow";
+import { getCachedAnalysis, saveDataToFile } from "@/utils/fileUtils";
+import { createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, extractResponseMetadata, formatDateToString } from "@/utils/helpers";
+import { saveReportDual } from "@/services/workflow/managers";
 import { getNewsTool, getGlobalNewsTool } from "@/services/tools";
 import { ENV } from "@/config";
 
 export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "news";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
+
+    const dateStr = formatDateToString(analysisTime);
+
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date}`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_NEWS) {
-        console.log(`📰 Starting news analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`📰 Starting news analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -30,9 +33,9 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         const duration = Date.now() - startTime;
         console.log(`✅ News analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
-        return {
+        const virtualResult = {
             content:
-                `新聞分析報告 (${ticker}, ${date})：\n\n公司近期新聞顯示市場信心良好，預計對股價有正面影響。新聞情緒分析顯示 70% 為正面消息。` +
+                `新聞分析報告 (${ticker}, ${dateStr})：\n\n公司近期新聞顯示市場信心良好，預計對股價有正面影響。新聞情緒分析顯示 70% 為正面消息。` +
                 `\n\n| 新聞類型 | 數量 | 情緒 |\n|----------|------|------|\n| 正面新聞 | 7 | 積極 |\n| 中性新聞 | 2 | 中立 |\n| 負面新聞 | 1 | 謹慎 |`,
             metadata: {
                 duration,
@@ -41,18 +44,20 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 avgLogprobs: 0,
             },
             rawData: {
-                companyNews: `模擬公司新聞數據 (${ticker}, ${date})：\n- 公司宣布季度業績優於預期\n- 市場分析師上調目標價\n- 新產品發布獲得積極反響`,
-                globalNews: `模擬全球新聞數據 (${date})：\n- 全球經濟數據顯示復甦跡象\n- 央行政策會議關注點\n- 科技股表現強勁`,
+                companyNews: `模擬公司新聞數據 (${ticker}, ${dateStr})：\n- 公司宣布季度業績優於預期\n- 市場分析師上調目標價\n- 新產品發布獲得積極反響`,
+                globalNews: `模擬全球新聞數據 (${dateStr})：\n- 全球經濟數據顯示復甦跡象\n- 央行政策會議關注點\n- 科技股表現強勁`,
             },
         };
+
+        return virtualResult;
     }
 
-    console.log(`📰 Starting news analysis for ${ticker} on ${date}`);
+    console.log(`📰 Starting news analysis for ${ticker} on ${dateStr}`);
     const startTime = Date.now();
 
     try {
         // 檢查是否存在緩存的新聞數據
-        const newsFolderPath = path.join(__dirname, "..", "logs", ticker, date);
+        const newsFolderPath = path.join(__dirname, "..", "..", "..", "logs", marketConfig.type, ticker, dateStr);
         const newsFilePath = path.join(newsFolderPath, "news.json");
 
         let companyNews: any;
@@ -78,27 +83,27 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         if (!companyNews || !globalNews) {
             // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
-            console.log(`📰 Starting data fetch for ${ticker} on ${date}`);
+            console.log(`📰 Starting data fetch for ${ticker} on ${dateStr}`);
 
             // 計算往前一周的開始日期
-            const startDate = new Date(date);
+            const startDate = new Date(analysisTime);
             startDate.setDate(startDate.getDate() - 7);
-            const startDateStr = startDate.toISOString().split("T")[0];
+            const startDateStr = formatDateToString(startDate);
 
-            console.log(`📰 Fetching company news for ${ticker} from ${startDateStr} to ${date}`);
+            console.log(`📰 Fetching company news for ${ticker} from ${startDateStr} to ${dateStr}`);
             companyNews = await getNewsTool.invoke({
                 query: ticker,
                 start_date: startDateStr,
-                end_date: date,
+                end_date: dateStr,
                 marketConfig: marketConfig,
             });
             console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
             //logger.info(companyNews)
             //logger.info(String(companyNews))
 
-            console.log(`📰 Fetching global news for ${date}, look_back: 7 days, limit: 10`);
+            console.log(`📰 Fetching global news for ${dateStr}, look_back: 7 days, limit: 10`);
             globalNews = await getGlobalNewsTool.invoke({
-                curr_date: date,
+                curr_date: dateStr,
                 look_back_days: 7,
                 limit: 10,
             });
@@ -116,7 +121,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         // 統一處理數據類型（只做一次檢查）
         const newsData = {
             ticker,
-            date,
+            date: dateStr,
             timestamp: new Date().toISOString(),
             companyNews: typeof companyNews === "string" ? companyNews : JSON.stringify(companyNews),
             globalNews: typeof globalNews === "string" ? globalNews : JSON.stringify(globalNews),
@@ -126,20 +131,13 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         newsData.companyNews = cleanJsonString(newsData.companyNews);
         newsData.globalNews = cleanJsonString(newsData.globalNews);
 
-        console.log(`🧹 Cleaned company news length: ${newsData.companyNews.length}`);
         console.log(`🧹 Cleaned global news length: ${newsData.globalNews.length}`);
 
         if (saveToDataFile) {
-            saveDataToFile(newsFilePath, newsData, newsFolderPath);
+            saveDataToFile(newsData, newsFilePath);
         }
 
-        const systemMessage = `您是一位新聞研究員，負責分析過去一周的近期新聞和趨勢。請寫一份關於當前世界狀態的綜合報告，這些狀態與交易和宏觀經濟相關。以下是 ${ticker} 的公司新聞和全球新聞數據：
-
-公司新聞：
-{companyNews}
-
-全球新聞：
-{globalNews}
+        const systemMessage = `您是一位新聞研究員，負責分析過去一周的近期新聞和趨勢。請寫一份關於當前世界狀態的綜合報告，這些狀態與交易和宏觀經濟相關。
 
 您的角色是從新聞數據中提取關鍵見解，提供詳細的趨勢分析。重點關注可能影響交易決策的新聞事件、市場情緒和宏觀經濟指標。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵趨勢、風險評估和交易建議。
 
@@ -149,11 +147,20 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
 
 **重要指示**：請專注於分析內容，絕對不要添加任何免責聲明、法律聲明、投資建議免責聲明或其他不相關的內容。僅提供分析和建議。`;
 
-        //logger.info(systemMessage);
-
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", "請基於提供的數據生成新聞分析報告。"],
+            [
+                "human",
+                `以下是 ${ticker} 的公司新聞和全球新聞數據：
+
+公司新聞：
+{companyNews}
+
+全球新聞：
+{globalNews}
+
+請基於提供的數據生成新聞分析報告。`,
+            ],
         ]);
 
         // 一次性生成報告（不需要工具調用）
@@ -181,7 +188,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`📝 News analysis generated using ${dataSource} data`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

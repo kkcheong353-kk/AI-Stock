@@ -6,6 +6,8 @@ export const ReportSchema = new mongoose.Schema(
         ticker: { type: String, required: true },
         date: { type: String, required: true },
         marketType: { type: String, required: true },
+        marketPhase: { type: String, enum: ["pre-market", "intraday", "post-market"], default: null },
+        phaseTimestamp: { type: String, default: null }, // e.g., "09:45"
         analysisType: { type: String, required: true },
         content: { type: String, required: true },
         proposal: { type: String, enum: ["買入", "持有", "賣出", null], default: null },
@@ -25,5 +27,10 @@ export const ReportSchema = new mongoose.Schema(
     },
     { timestamps: true }
 );
+
+// 複合索引，加速查詢
+ReportSchema.index({ ticker: 1, date: 1, analysisType: 1, round: 1 });
+ReportSchema.index({ requestId: 1 });
+ReportSchema.index({ marketPhase: 1 }); // Useful for querying by phase
 
 export const Report = mongoose.model("Report", ReportSchema);

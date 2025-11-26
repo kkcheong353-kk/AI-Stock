@@ -13,7 +13,7 @@ export interface AnalysisResult {
 // Forward declare AnalysisContext for WorkflowStep handler
 export interface AnalysisContext {
     ticker: string;
-    date: string;
+    analysisTime: Date;
     marketConfig: MarketConfig;
     requestId: string;
     tokenTracker: any; // Import from utils

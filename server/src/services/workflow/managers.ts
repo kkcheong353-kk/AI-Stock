@@ -1,21 +1,28 @@
 import { EventEmitter } from "events";
 import { TokenUsage, MarketType } from "@/types";
 import { Request, Report } from "@/models";
-import { saveCachedAnalysis } from "@/utils";
+import { saveCachedAnalysis } from "@/utils/fileUtils";
+import { getMarketPhase, formatHourMinute, formatDateToString } from "@/utils/helpers";
+import { MARKET_CHARACTERISTICS } from "@/config/marketConfigs";
 
 // Event Emitter for real-time updates
 export const statusEmitter = new EventEmitter();
 statusEmitter.setMaxListeners(100);
 
-export async function saveReportDual(requestId: string | undefined, marketType: string, ticker: string, date: string, analysisType: string, result: any, round?: number): Promise<void> {
+export async function saveReportDual(requestId: string | undefined, marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, result: any, round?: number): Promise<void> {
     try {
+        const { phase, tradingDate } = getMarketPhase(marketType, analysisTime);
+        const phaseTimestamp = formatHourMinute(analysisTime, MARKET_CHARACTERISTICS[marketType].timezone);
+
         // 如果有 requestId，保存到 MongoDB
         if (requestId) {
             const reportData = {
                 requestId,
                 ticker,
-                date,
+                date: formatDateToString(analysisTime), // Store as YYYY-MM-DD string
                 marketType,
+                marketPhase: phase,
+                phaseTimestamp,
                 analysisType,
                 content: result.content,
                 proposal: result.proposal,
@@ -26,19 +33,19 @@ export async function saveReportDual(requestId: string | undefined, marketType: 
             };
 
             await Report.findOneAndUpdate({ requestId, analysisType, round: round || null }, reportData, { upsert: true, new: true });
-            console.log(`💾 Saved ${analysisType} report to MongoDB for request ${requestId}`);
+            console.log(`💾 Saved ${analysisType} report to MongoDB for request ${requestId} (Phase: ${phase})`);
         }
 
         // 總是保存到文件快取（包含 marketType）
-        saveCachedAnalysis(marketType, ticker, date, analysisType, result, round);
+        saveCachedAnalysis(marketType, ticker, analysisTime, analysisType, result, round);
     } catch (error) {
         console.error(`❌ Failed to save ${analysisType} report:`, error);
         // 即使失敗，也嘗試保存到文件作為備用
-        saveCachedAnalysis(marketType, ticker, date, analysisType, result, round);
+        saveCachedAnalysis(marketType, ticker, analysisTime, analysisType, result, round);
     }
 }
 
-async function updateRequestStatus(
+export async function updateRequestStatus(
     requestId: string,
     options: {
         stepId?: string; // workflow step ID to update
@@ -129,5 +136,3 @@ async function updateRequestStatus(
         console.error(`❌ Failed to update request status in MongoDB:`, error);
     }
 }
-
-export { updateRequestStatus };

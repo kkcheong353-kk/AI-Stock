@@ -3,6 +3,7 @@ import * as crypto from "crypto";
 import { Request as RequestModel, Report } from "@/models";
 import { generateWorkflow, processAnalysis, statusEmitter } from "@/services/workflow";
 import { MarketType } from "@/types";
+import { updateRequestStatus } from "@/services/workflow/managers";
 
 export const analyzeRequest = async (req: Request, res: Response) => {
     const { ticker, date, marketType } = req.body as {
@@ -25,33 +26,44 @@ export const analyzeRequest = async (req: Request, res: Response) => {
     // Generate unique request ID
     const requestId = crypto.randomUUID();
     console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date} (market: ${marketType})`);
-    try {
-        // Generate workflow
-        const workflow = generateWorkflow(marketType);
 
-        // Create request record in MongoDB with metadata and workflow
+    try {
+        // Parse date string to Date object
+        const analysisTime = new Date(date);
+        if (isNaN(analysisTime.getTime())) {
+            res.status(400).json({ error: "Invalid date format" });
+            return;
+        }
+
+        // 1. Generate Workflow
+        const workflow = generateWorkflow(marketType as MarketType);
+
+        // 2. Create Request Record
         await RequestModel.create({
             requestId,
             ticker,
-            date,
+            date, // Keep original string for record
             marketType,
             status: "pending",
             progress: 0,
             workflow,
         });
 
-        // Start background processing
-        processAnalysis(requestId, ticker, date, marketType);
+        // 3. Start Background Processing (fire and forget)
+        processAnalysis(requestId, ticker, analysisTime, marketType as MarketType, workflow).catch((err) => {
+            console.error(`❌ [${requestId}] Background processing failed:`, err);
+            updateRequestStatus(requestId, { error: err.message, stepStatus: "failed" });
+        });
 
-        // Return request ID and workflow immediately
+        // 4. Return Request ID immediately
         res.json({
             requestId,
-            status: "accepted",
             message: "Analysis started. Use GET /status/:requestId to check progress.",
+            status: "pending",
             workflow,
         });
     } catch (error) {
-        console.error(`❌ Failed to start analysis:`, error);
+        console.error(`❌ [${requestId}] Failed to start analysis:`, error);
         res.status(500).json({ error: "Failed to start analysis" });
     }
 };

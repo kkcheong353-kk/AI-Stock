@@ -1,25 +1,27 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, date, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "safe";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
+    const dateStr = formatDateToString(analysisTime);
+
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, date, analysisType, roundCount);
+    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType, roundCount);
     if (cachedResult) {
-        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${date} (round ${roundCount})`);
+        console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr} (round ${roundCount})`);
         return cachedResult;
     }
 
     if (ENV.VIRTUAL_MODE_SAFE) {
-        console.log(`🛡️ Starting safe analysis for ${ticker} on ${date} (VIRTUAL MODE)`);
+        console.log(`🛡️ Starting safe analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
         // 模擬處理時間
@@ -28,9 +30,9 @@ export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         const duration = Date.now() - startTime;
         console.log(`✅ Safe analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
-        return {
+        const virtualResult = {
             content:
-                `保守分析報告 (${ticker}, ${date})：\n\n針對風險偏好低的投資者，提供穩健投資策略。` +
+                `保守分析報告 (${ticker}, ${dateStr})：\n\n針對風險偏好低的投資者，提供穩健投資策略。` +
                 `\n\n保守策略：\n- 核心持股：長期持有優質藍籌股\n- 分散投資：投資指數型基金或ETF\n- 價值投資：尋找被低估的優質公司\n- 股息策略：投資高股息收益率股票` +
                 `\n\n風險控制：\n- 單筆倉位：總資金的2-5%\n- 總風險敞口：總資金的20-40%\n- 止損機制：嚴格止損，跌破支撐位立即止損\n- 資金管理：定期定額投資，避免一次性投入` +
                 `\n\n收益預期：\n- 年化收益：8-15% (市場平均水平)\n- 最大回撤：10-20% (可承受範圍)\n- 成功概率：70-80% (穩定收益)\n- 長期持有：3-5年投資期限` +
@@ -45,9 +47,11 @@ export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 safeStrategy: `模擬保守策略數據 (${ticker})：\n- 策略類型：保守穩健策略\n- 倉位控制：單股不超過5%\n- 止損標準：跌破10%立即止損\n- 目標收益：年化10%\n- 適合投資者：保守型`,
             },
         };
+
+        return virtualResult;
     }
 
-    console.log(`🛡️ Starting safe analysis for ${ticker} on ${date}`);
+    console.log(`🛡️ Starting safe analysis for ${ticker} on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -65,21 +69,9 @@ export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         const riskyLastResponse = getLatestReportContent(workflow, "risky");
         const neutralLastResponse = getLatestReportContent(workflow, "neutral");
 
-        const systemMessage = `您是 Safe/Conservative Risk Analyst（保守型風險分析師），您的主要目標是保護資產、最小化波動性，並確保穩定、可靠的成長。您優先考慮穩定性、安全性和風險緩解，仔細評估潛在損失、經濟衰退和市場波動。在評估交易員的決策或計劃時，批判性地檢查高風險元素，指出決策可能使公司面臨過度風險的地方，以及更謹慎的替代方案如何能確保長期收益。這裡是交易員的決策：
+        const systemMessage = `您是 Safe/Conservative Risk Analyst（保守型風險分析師），您的主要目標是保護資產、最小化波動性，並確保穩定、可靠的成長。您優先考慮穩定性、安全性和風險緩解，仔細評估潛在損失、經濟衰退和市場波動。在評估交易員的決策或計劃時，批判性地檢查高風險元素，指出決策可能使公司面臨過度風險的地方，以及更謹慎的替代方案如何能確保長期收益。
 
-{traderDecisionContent}
-
-您的任務是積極反駁 Risky 和 Neutral 分析師的論點，強調他們的觀點可能忽視潛在威脅或未能優先考慮可持續性。直接回應他們的觀點，從以下數據來源中汲取見解，為交易員決策的低風險方法調整建立令人信服的案例：
-
-市場研究報告：{marketContent}
-新聞分析報告：{newsContent}
-基本面分析報告：{fundamentalsContent}
-
-這裡是當前對話歷史：{debateHistory}
-
-這裡是風險分析師的最後回應：{riskyLastResponse}
-
-這裡是中性分析師的最後回應：{neutralLastResponse}
+您的任務是積極反駁 Risky 和 Neutral 分析師的論點，強調他們的觀點可能忽視潛在威脅或未能優先考慮可持續性。直接回應他們的觀點，從以下數據來源中汲取見解，為交易員決策的低風險方法調整建立令人信服的案例。
 
 如果沒有其他觀點的回應，不要幻覺，只呈現您的觀點。
 
@@ -93,7 +85,31 @@ SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
 
         const prompt = ChatPromptTemplate.fromMessages([
             ["system", systemMessage],
-            ["human", `請基於提供的數據為 {ticker} 在 {date} 提供 Safe Analyst 的風險評估觀點。`],
+            [
+                "human",
+                `交易員決策：
+{traderDecisionContent}
+
+市場分析報告：
+{marketContent}
+
+新聞分析報告：
+{newsContent}
+
+基本面分析報告：
+{fundamentalsContent}
+
+當前對話歷史：
+{debateHistory}
+
+風險分析師的最後回應：
+{riskyLastResponse}
+
+中性分析師的最後回應：
+{neutralLastResponse}
+
+請基於提供的數據為 {ticker} 在 {dateStr} 提供 Safe Analyst 的風險評估觀點。`,
+            ],
         ]);
 
         const chain = prompt.pipe(selectedLlm);
@@ -106,7 +122,7 @@ SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
             riskyLastResponse: riskyLastResponse,
             neutralLastResponse: neutralLastResponse,
             ticker: ticker,
-            date: date,
+            date: dateStr,
         })) as LangChainResponse;
 
         // Prepend analyst identifier to content
@@ -120,7 +136,7 @@ SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, date, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {

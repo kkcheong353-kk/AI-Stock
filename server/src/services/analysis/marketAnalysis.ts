@@ -1,10 +1,7 @@
-import * as path from "path";
-import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
-import { Report } from "@/models";
 import { getStockDataTool, getIndicatorsTool } from "@/services/tools";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
+import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
 import { ENV } from "@/config";
 
@@ -16,11 +13,23 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
 
     const dateStr = market.marketDateStr;
 
-    // 檢查快取
+    // 檢查快取 (包含完整分析和 Early Save)
     const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
-    if (cachedResult) {
+    const { isComplete, rawData } = validateCachedResult(cachedResult, ["stockData", "indicators"]);
+
+    let stockData: any = undefined;
+    let indicators: string | undefined = undefined;
+
+    if (isComplete) {
+        // ✅ 完整的分析結果,直接返回
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
-        return cachedResult;
+        return cachedResult!;
+    } else if (rawData) {
+        // ⚠️ Early Save: 重用原始數據
+        console.log(`📂 Found Early Save cache for ${ticker} on ${dateStr}`);
+        console.log(`📊 Reusing cached raw data, will perform LLM analysis...`);
+        stockData = rawData.stockData;
+        indicators = rawData.indicators;
     }
 
     if (ENV.VIRTUAL_MODE_MARKET) {
@@ -56,47 +65,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
     const startTime = Date.now();
 
     try {
-        // 檢查是否存在緩存的指標數據
-        const marketFolderPath = path.join(__dirname, "..", "logs", ticker, dateStr);
-        const marketFilePath = path.join(marketFolderPath, "market.json");
-
-        let stockData: any = undefined;
-        let indicators: string | undefined = undefined;
-        let dataSource = "api"; // 默認為從API獲取
-
-        // 1. Check MongoDB for raw data (New)
-        const reportWithData = await Report.findOne({
-            ticker,
-            tradingDateStr: market.tradingDateStr,
-            marketPhase: market.phase,
-            analysisType: "market",
-            "rawData.stockData": { $exists: true, $ne: null },
-        }).sort({ createdAt: -1 });
-
-        if (reportWithData && reportWithData.rawData) {
-            console.log(`📂 Found cached market data in MongoDB`);
-            stockData = reportWithData.rawData.stockData;
-            indicators = reportWithData.rawData.indicators;
-            dataSource = "mongodb_cache";
-        }
-
-        // 2. Check File Cache (Fallback)
-        if ((!stockData || !indicators) && fs.existsSync(marketFilePath)) {
-            try {
-                console.log(`📂 Found cached market data at ${marketFilePath}, loading from file...`);
-                const cachedData = JSON.parse(fs.readFileSync(marketFilePath, "utf-8"));
-                stockData = cachedData.stockData;
-                indicators = cachedData.indicators;
-                dataSource = "cache";
-                console.log(`✅ Successfully loaded market data from cache`);
-            } catch (error) {
-                console.warn(`⚠️ Failed to load cached market data:`, error);
-                console.log(`🔄 Falling back to API fetch`);
-            }
-        }
-
-        // 如果沒有緩存數據，從API獲取
-        let saveToDataFile = false;
+        // 如果沒有數據（既不是完整快取，也不是 Early Save），從 API 獲取
         if (!stockData || !indicators) {
             // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
@@ -200,7 +169,6 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
 
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
-            saveToDataFile = true;
 
             // Early Save to DB and Report File
             const partialResult = {
@@ -219,9 +187,9 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 },
             };
             await saveReportDual(requestId, market, ticker, analysisType, partialResult);
-            console.log(`💾 Saved raw data to MongoDB and File Cache (Early Save)`);
+            console.log(`💾 Saved raw data via Early Save (MongoDB + Local File)`);
         } else {
-            console.log(`📂 Using cached indicators data (data source: ${dataSource})`);
+            console.log(`📂 Using cached raw data from Early Save`);
         }
 
         // 統一處理數據類型（只做一次檢查）
@@ -244,10 +212,6 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
 
         console.log(`🧹 Cleaned stock data length: ${marketData.stockData.length}`);
         console.log(`🧹 Cleaned indicators length: ${marketData.indicators.length}`);
-
-        if (saveToDataFile) {
-            saveDataToFile(marketData, marketFilePath);
-        }
 
         const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。
 

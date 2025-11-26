@@ -15,6 +15,7 @@ export {
     enrichAnalysisResult,
     getMarketPhase,
     getTradingDate,
+    validateCachedResult,
     parseTimeOfDay,
     formatHourMinute,
     convertToTimezone,

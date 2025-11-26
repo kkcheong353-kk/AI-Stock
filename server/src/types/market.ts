@@ -36,6 +36,7 @@ export interface MarketContext {
     tradingDateStr: string;
     marketDate: Date;
     marketDateStr: string;
+    phaseTimestamp: string; // Market time in "HH:mm" format (e.g., "09:45")
     cacheTTL: number;
     description?: string;
     config: MarketConfig; // Market configuration (suffix, exchange, currency, category)

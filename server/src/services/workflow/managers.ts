@@ -3,7 +3,6 @@ import { TokenUsage, MarketType, MarketContext } from "@/types";
 import { Request, Report } from "@/models";
 import { saveCachedAnalysis } from "@/utils/fileUtils";
 import { formatHourMinute } from "@/utils/helpers";
-import { MARKET_CHARACTERISTICS } from "@/config/marketConfigs";
 
 // Event Emitter for real-time updates
 export const statusEmitter = new EventEmitter();
@@ -11,9 +10,13 @@ statusEmitter.setMaxListeners(100);
 
 export async function saveReportDual(requestId: string | undefined, market: MarketContext, ticker: string, analysisType: string, result: any, round?: number): Promise<void> {
     try {
-        const { phase, tradingDate, tradingDateStr, marketDate, marketDateStr, marketType } = market;
-        const phaseTimestamp = formatHourMinute(market.marketDate, MARKET_CHARACTERISTICS[marketType].timezone);
+        const { phase, tradingDate, tradingDateStr, marketDate, marketDateStr, marketType, phaseTimestamp } = market;
 
+        // 1. Local File Cache (First)
+        // 總是優先保存到文件快取
+        saveCachedAnalysis(market, ticker, analysisType, result, round);
+
+        // 2. MongoDB (Second)
         // 如果有 requestId，保存到 MongoDB
         if (requestId) {
             const reportData = {
@@ -38,13 +41,8 @@ export async function saveReportDual(requestId: string | undefined, market: Mark
             await Report.findOneAndUpdate({ requestId, analysisType, round: round || null }, reportData, { upsert: true, new: true });
             console.log(`💾 Saved ${analysisType} report to MongoDB for request ${requestId} (Phase: ${phase})`);
         }
-
-        // 總是保存到文件快取（包含 marketType）
-        saveCachedAnalysis(market, ticker, analysisType, result, round);
     } catch (error) {
         console.error(`❌ Failed to save ${analysisType} report:`, error);
-        // 即使失敗，也嘗試保存到文件作為備用
-        saveCachedAnalysis(market, ticker, analysisType, result, round);
     }
 }
 

@@ -53,6 +53,7 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
     const marketTime = convertToTimezone(analysisTime, characteristics.timezone);
     const marketDateStr = format(marketTime, "yyyy-MM-dd"); // Local market date only (consistent with marketDate)
     const marketDate = new Date(marketDateStr); // Normalized to midnight (UTC 00:00:00)
+    const timeStr = format(marketTime, "HH:mm");
 
     // 1. Handle 24/7 Markets (Crypto, Commodity)
     if (characteristics.is24x7) {
@@ -64,6 +65,7 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
             tradingDateStr,
             marketDate,
             marketDateStr,
+            phaseTimestamp: timeStr,
             description: "24/7 Market",
             cacheTTL: 5 * 60 * 1000, // 5 minutes fixed TTL
             config: MARKET_CONFIGS[marketType],
@@ -72,7 +74,6 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
     }
 
     // 2. Handle Stock Markets (US, HK, CN)
-    const timeStr = format(marketTime, "HH:mm");
     const currentMinutes = parseTimeOfDay(timeStr);
     const dayOfWeek = marketTime.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
 
@@ -146,11 +147,60 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
         tradingDateStr,
         marketDate,
         marketDateStr,
+        phaseTimestamp: timeStr,
         description,
         cacheTTL,
         config: MARKET_CONFIGS[marketType],
         characteristics: characteristics,
     };
+}
+
+// --- Cache Validation Helpers ---
+
+/**
+ * 驗證快取結果的完整性,區分完整分析和 Early Save
+ *
+ * @param cachedResult - getCachedAnalysis 返回的結果
+ * @param requiredFields - rawData 中必須存在的欄位名稱陣列 (用於 Early Save 驗證)
+ * @returns { isComplete: boolean, rawData?: any }
+ *
+ * @example
+ * // Market Analysis
+ * const { isComplete, rawData } = validateCachedResult(cachedResult, ['stockData', 'indicators']);
+ * if (isComplete) return cachedResult;
+ * if (rawData) { stockData = rawData.stockData; indicators = rawData.indicators; }
+ *
+ * // Fundamentals Analysis
+ * const { isComplete, rawData } = validateCachedResult(cachedResult, ['fundamentals', 'balanceSheet', 'cashflow', 'incomeStatement']);
+ *
+ * // News Analysis
+ * const { isComplete, rawData } = validateCachedResult(cachedResult, ['companyNews', 'globalNews']);
+ */
+export function validateCachedResult(cachedResult: AnalysisResult | null, requiredFields?: string[]): { isComplete: boolean; rawData?: any } {
+    if (!cachedResult) {
+        return { isComplete: false };
+    }
+
+    // 判斷是否為完整且有效的分析結果
+    const isCompleteAnalysis =
+        cachedResult.content && // 有內容
+        cachedResult.content.trim() !== "" && // 內容不是空字串
+        cachedResult.metadata?.finishReason !== "data_fetch_only"; // 不是 Early Save
+
+    if (isCompleteAnalysis) {
+        return { isComplete: true };
+    }
+
+    // Early Save: 檢查是否有所有必需的 rawData 欄位
+    if (requiredFields && cachedResult.rawData) {
+        const hasAllFields = requiredFields.every((field) => cachedResult.rawData?.[field]);
+
+        if (hasAllFields) {
+            return { isComplete: false, rawData: cachedResult.rawData };
+        }
+    }
+
+    return { isComplete: false };
 }
 
 // Helper function to safely extract token usage from LangChain response

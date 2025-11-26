@@ -67,46 +67,77 @@ export async function saveAnalysisCache(
 // ============================================================================
 
 function _getFromFile(market: MarketContext, ticker: string, analysisType: string, round?: number): AnalysisResult | null {
-    const { phase, tradingDateStr, cacheTTL, marketType } = market;
-    const cacheFilePath = _buildCacheFilePath(marketType, ticker, tradingDateStr, phase, analysisType, round);
+    const { tradingDateStr, cacheTTL, marketType } = market;
+    const dirPath = path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr);
 
-    if (!fs.existsSync(cacheFilePath)) {
+    if (!fs.existsSync(dirPath)) {
         return null;
     }
 
-    const stats = fs.statSync(cacheFilePath);
+    // Find all matching files for this analysis type and round
+    const roundSuffix = round !== undefined ? `_round${round}` : "";
+    const filePattern = `${analysisType}_report${roundSuffix}_`;
+
+    const files = fs
+        .readdirSync(dirPath)
+        .filter((f) => f.startsWith(filePattern) && f.endsWith(".json"))
+        .sort()
+        .reverse(); // Sort descending, latest timestamp first
+
+    if (files.length === 0) {
+        return null;
+    }
+
+    // Read the latest file
+    const latestFile = path.join(dirPath, files[0]);
+    const stats = fs.statSync(latestFile);
     const age = Date.now() - stats.mtimeMs;
 
     // Check TTL
+    // NOTE: Future consideration - may want to make TTL phase-dependent again
+    // e.g., different TTL for pre-market, market, post-market, weekend
     if (age >= cacheTTL) {
-        console.log(`⌛ File cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase})`);
+        console.log(`⌛ File cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr}`);
         return null;
     }
 
-    const cachedData = JSON.parse(fs.readFileSync(cacheFilePath, "utf-8"));
-    console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase}) from file`);
+    const cachedData = JSON.parse(fs.readFileSync(latestFile, "utf-8"));
+    console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} from file: ${files[0]}`);
     return cachedData;
 }
 
 async function _getFromMongoDB(market: MarketContext, ticker: string, analysisType: string, round?: number): Promise<AnalysisResult | null> {
-    const { phase, tradingDateStr, cacheTTL } = market;
+    const { tradingDateStr, cacheTTL } = market;
 
     console.log(`🔍 Checking MongoDB for cached ${analysisType} analysis...`);
 
-    const query = _buildMongoQuery(ticker, tradingDateStr, phase, analysisType, round);
-    const report = await Report.findOne(query).sort({ createdAt: -1 });
+    const query: any = {
+        ticker,
+        tradingDateStr,
+        analysisType,
+    };
+
+    if (round !== undefined) {
+        query.round = round;
+    }
+
+    // Sort by phaseTimestamp (descending) to get the latest version first
+    // Then by createdAt as a secondary sort
+    const report = await Report.findOne(query).sort({ phaseTimestamp: -1, createdAt: -1 });
 
     if (!report) {
         return null;
     }
 
     const age = Date.now() - report.createdAt.getTime();
+    // NOTE: Future consideration - may want to make TTL phase-dependent again
+    // e.g., different TTL for pre-market, market, post-market, weekend
     if (age >= cacheTTL) {
-        console.log(`⌛ MongoDB cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase})`);
+        console.log(`⌛ MongoDB cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr}`);
         return null;
     }
 
-    console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase}) from MongoDB`);
+    console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (phaseTimestamp: ${report.phaseTimestamp}) from MongoDB`);
     return {
         content: report.content,
         proposal: report.proposal as ProposalType | null,
@@ -121,8 +152,8 @@ async function _getFromMongoDB(market: MarketContext, ticker: string, analysisTy
 // ============================================================================
 
 function _saveToFile(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, round?: number): void {
-    const { phase, tradingDateStr, marketType } = market;
-    const cacheFilePath = _buildCacheFilePath(marketType, ticker, tradingDateStr, phase, analysisType, round);
+    const { tradingDateStr, marketType, phaseTimestamp } = market;
+    const cacheFilePath = _buildCacheFilePath(marketType, ticker, tradingDateStr, phaseTimestamp, analysisType, round);
     const cacheDir = path.dirname(cacheFilePath);
 
     if (!fs.existsSync(cacheDir)) {
@@ -130,11 +161,11 @@ function _saveToFile(market: MarketContext, ticker: string, analysisType: string
     }
 
     fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), "utf-8");
-    console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase})${round !== undefined ? ` (round ${round})` : ""}`);
+    console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phaseTimestamp})${round !== undefined ? ` (round ${round})` : ""}`);
 }
 
 async function _saveToMongoDB(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, requestId: string, round?: number): Promise<void> {
-    const { phase, tradingDate, tradingDateStr, marketDate, marketDateStr, marketType, phaseTimestamp } = market;
+    const { tradingDate, tradingDateStr, marketDate, marketDateStr, marketType, phaseTimestamp, phase } = market;
 
     const reportData = {
         requestId,
@@ -156,29 +187,16 @@ async function _saveToMongoDB(market: MarketContext, ticker: string, analysisTyp
     };
 
     await Report.findOneAndUpdate({ requestId, analysisType, round: round || null }, reportData, { upsert: true, new: true });
-    console.log(`💾 Saved ${analysisType} report to MongoDB for request ${requestId} (Phase: ${phase})`);
+    console.log(`💾 Saved ${analysisType} report to MongoDB for request ${requestId} (Phase: ${phase}, Timestamp: ${phaseTimestamp})`);
 }
 
 // ============================================================================
 // Internal Helpers - Utilities
 // ============================================================================
 
-function _buildCacheFilePath(marketType: string, ticker: string, tradingDateStr: string, phase: string, analysisType: string, round?: number): string {
+function _buildCacheFilePath(marketType: string, ticker: string, tradingDateStr: string, phaseTimestamp: string, analysisType: string, round?: number): string {
     const roundSuffix = round !== undefined ? `_round${round}` : "";
-    return path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr, phase, `${analysisType}_report${roundSuffix}.json`);
-}
-
-function _buildMongoQuery(ticker: string, tradingDateStr: string, phase: string, analysisType: string, round?: number): any {
-    const query: any = {
-        ticker,
-        tradingDateStr,
-        analysisType,
-        marketPhase: phase,
-    };
-
-    if (round !== undefined) {
-        query.round = round;
-    }
-
-    return query;
+    // Include phaseTimestamp in filename to preserve all versions (e.g., _0930, _1600)
+    const timestampSuffix = `_${phaseTimestamp.replace(":", "")}`;
+    return path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
 }

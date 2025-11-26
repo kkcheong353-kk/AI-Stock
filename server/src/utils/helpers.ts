@@ -1,4 +1,4 @@
-import { MarketType, MarketPhase, LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult, MarketContext } from "@/types";
+import { MarketType, MarketPhase, LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult, MarketContext, ProposalType } from "@/types";
 import { MARKET_CHARACTERISTICS } from "@/config/marketConfigs";
 import { format, toZonedTime } from "date-fns-tz";
 
@@ -183,17 +183,18 @@ export function normalizeLineEndings(text: string): string {
     return text.replace(/\r\n/g, "\n");
 }
 
-export function extractProposal(content: string, analysisType: string): "買入" | "持有" | "賣出" | null {
+export function extractProposal(content: string, analysisType: string): ProposalType | null {
     const normalizedType = analysisType.replace(/_/g, " ").toUpperCase();
-    const regex = new RegExp(`${normalizedType} ANALYSIS PROPOSAL: \\*\\*(買入|持有|賣出)\\*\\*`, "i");
+    const proposalPattern = Object.values(ProposalType).join("|");
+    const regex = new RegExp(`${normalizedType} ANALYSIS PROPOSAL: \\*\\*(${proposalPattern})\\*\\*`, "i");
     const match = content.match(regex);
     if (match && match[1]) {
-        return match[1] as "買入" | "持有" | "賣出";
+        return match[1] as ProposalType;
     }
-    const genericRegex = /ANALYSIS PROPOSAL: \*\*(買入|持有|賣出)\*\*/i;
+    const genericRegex = new RegExp(`ANALYSIS PROPOSAL: \\*\\*(${proposalPattern})\\*\\*`, "i");
     const genericMatch = content.match(genericRegex);
     if (genericMatch && genericMatch[1]) {
-        return genericMatch[1] as "買入" | "持有" | "賣出";
+        return genericMatch[1] as ProposalType;
     }
     return null;
 }

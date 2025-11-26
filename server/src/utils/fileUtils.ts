@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { AnalysisResult, MarketType } from "@/types";
+import { AnalysisResult, MarketType, ProposalType } from "@/types";
 import { getMarketPhase } from "@/utils/helpers";
 import { Report } from "@/models/Report";
 
@@ -55,7 +55,7 @@ export async function getCachedAnalysis(marketType: MarketType, ticker: string, 
                 console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase}) from MongoDB`);
                 return {
                     content: report.content,
-                    proposal: report.proposal as "買入" | "持有" | "賣出" | null,
+                    proposal: report.proposal as ProposalType | null,
                     riskLevel: report.riskLevel,
                     metadata: report.metadata as any,
                     rawData: report.rawData,

@@ -5,7 +5,7 @@ export { TokenUsage, AnalysisMetadata, LangChainTokenUsage, LangChainResponseMet
 export { MarketType, MarketConfig, MarketPhase, MarketCharacteristics, MarketContext } from "./market";
 
 // Analysis types
-export { AnalysisResult, AnalysisContext } from "./analysis";
+export { AnalysisResult, AnalysisContext, ProposalType } from "./analysis";
 
 // Workflow types
 export { WorkflowStep } from "./workflow";

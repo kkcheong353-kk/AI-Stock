@@ -4,7 +4,7 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { routeToVendor } from "@/integrations";
 
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
+import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
 import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/services/tools";
 import { ENV } from "@/config";
@@ -15,7 +15,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
-    const dateStr = formatDateToString(analysisTime);
+    const dateStr = market.marketDateStr;
 
     // 檢查快取
     const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);

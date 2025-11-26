@@ -1,6 +1,6 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
@@ -11,7 +11,7 @@ export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Pro
     const selectedLlm = llm[modelType];
     const roundCount = step.params?.round || 1;
 
-    const dateStr = formatDateToString(analysisTime);
+    const dateStr = market.marketDateStr;
 
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType, roundCount);

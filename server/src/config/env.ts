@@ -36,6 +36,10 @@ export const ENV = {
     // Market Data Lookback (months)
     MARKET_DATA_LOOKBACK_MONTHS: parseInt(process.env.MARKET_DATA_LOOKBACK_MONTHS || "3", 10),
 
+    // News Data Lookback (days)
+    COMPANY_NEWS_LOOKBACK_DAYS: parseInt(process.env.COMPANY_NEWS_LOOKBACK_DAYS || "7", 10),
+    GLOBAL_NEWS_LOOKBACK_DAYS: parseInt(process.env.GLOBAL_NEWS_LOOKBACK_DAYS || "7", 10),
+
     // Data Formats
     DATA_FORMAT_STOCK: process.env.DATA_FORMAT_STOCK || "csv",
     DATA_FORMAT_INDICATOR: process.env.DATA_FORMAT_INDICATOR || "csv",
@@ -48,12 +52,12 @@ export type EnvKey = keyof typeof ENV;
 
 // Validation helper
 export function validateEnv(): void {
-    const requiredVars = ['GOOGLE_GENAI_API_KEY'];
-    const missing = requiredVars.filter(key => !process.env[key]);
+    const requiredVars = ["GOOGLE_GENAI_API_KEY"];
+    const missing = requiredVars.filter((key) => !process.env[key]);
 
     if (missing.length > 0) {
-        console.warn(`⚠️  Warning: Missing required environment variables: ${missing.join(', ')}`);
-        throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
+        console.warn(`⚠️  Warning: Missing required environment variables: ${missing.join(", ")}`);
+        throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
     }
 
     // Check optional Alpha Vantage API key (warning only, not required)
@@ -66,48 +70,59 @@ export function validateEnv(): void {
         new URL(ENV.ALPHA_API_BASE_URL);
     } catch (e) {
         console.warn(`⚠️  Warning: ALPHA_API_BASE_URL is not a valid URL: "${ENV.ALPHA_API_BASE_URL}"`);
-        throw new Error('ALPHA_API_BASE_URL must be a valid URL');
+        throw new Error("ALPHA_API_BASE_URL must be a valid URL");
     }
 
     // Validate port is within valid range
     if (ENV.PORT < 1 || ENV.PORT > 65535) {
         console.warn(`⚠️  Warning: PORT must be between 1 and 65535, got ${ENV.PORT}`);
-        throw new Error('PORT must be between 1 and 65535');
+        throw new Error("PORT must be between 1 and 65535");
     }
 
     // Validate debate rounds are within reasonable bounds
     if (ENV.MAX_DEBATE_ROUNDS < 1 || ENV.MAX_DEBATE_ROUNDS > 10) {
         console.warn(`⚠️  Warning: MAX_DEBATE_ROUNDS must be between 1 and 10, got ${ENV.MAX_DEBATE_ROUNDS}`);
-        throw new Error('MAX_DEBATE_ROUNDS must be between 1 and 10');
+        throw new Error("MAX_DEBATE_ROUNDS must be between 1 and 10");
     }
 
     if (ENV.MAX_RISK_DEBATE_ROUNDS < 1 || ENV.MAX_RISK_DEBATE_ROUNDS > 10) {
         console.warn(`⚠️  Warning: MAX_RISK_DEBATE_ROUNDS must be between 1 and 10, got ${ENV.MAX_RISK_DEBATE_ROUNDS}`);
-        throw new Error('MAX_RISK_DEBATE_ROUNDS must be between 1 and 10');
+        throw new Error("MAX_RISK_DEBATE_ROUNDS must be between 1 and 10");
     }
 
     // Validate market data lookback months
     if (ENV.MARKET_DATA_LOOKBACK_MONTHS < 1 || ENV.MARKET_DATA_LOOKBACK_MONTHS > 24) {
         console.warn(`⚠️  Warning: MARKET_DATA_LOOKBACK_MONTHS must be between 1 and 24, got ${ENV.MARKET_DATA_LOOKBACK_MONTHS}`);
-        throw new Error('MARKET_DATA_LOOKBACK_MONTHS must be between 1 and 24');
+        throw new Error("MARKET_DATA_LOOKBACK_MONTHS must be between 1 and 24");
+    }
+
+    // Validate news lookback days
+    if (ENV.COMPANY_NEWS_LOOKBACK_DAYS < 1 || ENV.COMPANY_NEWS_LOOKBACK_DAYS > 30) {
+        console.warn(`⚠️  Warning: COMPANY_NEWS_LOOKBACK_DAYS must be between 1 and 30, got ${ENV.COMPANY_NEWS_LOOKBACK_DAYS}`);
+        throw new Error("COMPANY_NEWS_LOOKBACK_DAYS must be between 1 and 30");
+    }
+
+    if (ENV.GLOBAL_NEWS_LOOKBACK_DAYS < 1 || ENV.GLOBAL_NEWS_LOOKBACK_DAYS > 30) {
+        console.warn(`⚠️  Warning: GLOBAL_NEWS_LOOKBACK_DAYS must be between 1 and 30, got ${ENV.GLOBAL_NEWS_LOOKBACK_DAYS}`);
+        throw new Error("GLOBAL_NEWS_LOOKBACK_DAYS must be between 1 and 30");
     }
 
     // Validate data formats
-    const validFormats = ['json', 'csv'];
-    const dataFormatKeys = ['DATA_FORMAT_STOCK', 'DATA_FORMAT_INDICATOR', 'DATA_FORMAT_NEWS', 'DATA_FORMAT_FUNDAMENTALS'] as const;
+    const validFormats = ["json", "csv"];
+    const dataFormatKeys = ["DATA_FORMAT_STOCK", "DATA_FORMAT_INDICATOR", "DATA_FORMAT_NEWS", "DATA_FORMAT_FUNDAMENTALS"] as const;
 
     for (const key of dataFormatKeys) {
         const value = ENV[key];
         if (!validFormats.includes(value)) {
-            console.warn(`⚠️  Warning: ${key} must be one of: ${validFormats.join(', ')}, got "${value}"`);
-            throw new Error(`${key} must be one of: ${validFormats.join(', ')}`);
+            console.warn(`⚠️  Warning: ${key} must be one of: ${validFormats.join(", ")}, got "${value}"`);
+            throw new Error(`${key} must be one of: ${validFormats.join(", ")}`);
         }
     }
 
     // Validate MongoDB URI format (basic check)
-    if (!ENV.MONGODB_URI.startsWith('mongodb://') && !ENV.MONGODB_URI.startsWith('mongodb+srv://')) {
+    if (!ENV.MONGODB_URI.startsWith("mongodb://") && !ENV.MONGODB_URI.startsWith("mongodb+srv://")) {
         console.warn(`⚠️  Warning: MONGODB_URI must start with mongodb:// or mongodb+srv://, got "${ENV.MONGODB_URI}"`);
-        throw new Error('MONGODB_URI must start with mongodb:// or mongodb+srv://');
+        throw new Error("MONGODB_URI must start with mongodb:// or mongodb+srv://");
     }
 }
 
@@ -123,11 +138,12 @@ export function getEnvSummary(): Record<string, any> {
         llmModels: {
             apiKeyConfigured: !!ENV.GOOGLE_GENAI_API_KEY,
         },
-        virtualModes: Object.entries(ENV)
-            .filter(([key]) => key.startsWith('VIRTUAL_MODE_'))
-            .filter(([_, value]) => value === true)
-            .map(([key]) => key.replace('VIRTUAL_MODE_', '').toLowerCase())
-            .join(', ') || 'none',
+        virtualModes:
+            Object.entries(ENV)
+                .filter(([key]) => key.startsWith("VIRTUAL_MODE_"))
+                .filter(([_, value]) => value === true)
+                .map(([key]) => key.replace("VIRTUAL_MODE_", "").toLowerCase())
+                .join(", ") || "none",
         debateRounds: {
             max: ENV.MAX_DEBATE_ROUNDS,
             riskMax: ENV.MAX_RISK_DEBATE_ROUNDS,

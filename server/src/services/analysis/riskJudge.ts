@@ -1,6 +1,6 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
 import { ENV } from "@/config";
 
@@ -10,7 +10,7 @@ export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promi
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
-    const dateStr = formatDateToString(analysisTime);
+    const dateStr = market.marketDateStr;
 
     const traderDecision = getReportFromWorkflow(workflow, "trader");
     const marketReport = getReportFromWorkflow(workflow, "market");

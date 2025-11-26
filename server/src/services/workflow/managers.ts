@@ -2,7 +2,7 @@ import { EventEmitter } from "events";
 import { TokenUsage, MarketType } from "@/types";
 import { Request, Report } from "@/models";
 import { saveCachedAnalysis } from "@/utils/fileUtils";
-import { getMarketPhase, formatHourMinute, formatDateToString } from "@/utils/helpers";
+import { getMarketPhase, formatHourMinute } from "@/utils/helpers";
 import { MARKET_CHARACTERISTICS } from "@/config/marketConfigs";
 
 // Event Emitter for real-time updates

@@ -1,6 +1,6 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult, formatDateToString } from "@/utils";
+import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual, getReportFromWorkflow } from "@/services/workflow";
 import { ENV } from "@/config";
 
@@ -10,7 +10,7 @@ export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
 
-    const dateStr = formatDateToString(analysisTime);
+    const dateStr = market.marketDateStr;
 
     // 檢查快取
     const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);

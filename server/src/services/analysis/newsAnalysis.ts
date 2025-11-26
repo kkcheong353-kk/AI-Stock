@@ -14,7 +14,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
 
-    const dateStr = formatDateToString(analysisTime);
+    const dateStr = market.marketDateStr;
 
     // 檢查快取
     const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
@@ -85,9 +85,9 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
             const dataFetchStartTime = Date.now();
             console.log(`📰 Starting data fetch for ${ticker} on ${dateStr}`);
 
-            // 計算往前一周的開始日期
-            const startDate = new Date(analysisTime);
-            startDate.setDate(startDate.getDate() - 7);
+            // 計算往前 N 天的開始日期
+            const startDate = new Date(market.marketDate);
+            startDate.setDate(startDate.getDate() - ENV.COMPANY_NEWS_LOOKBACK_DAYS);
             const startDateStr = formatDateToString(startDate);
 
             console.log(`📰 Fetching company news for ${ticker} from ${startDateStr} to ${dateStr}`);
@@ -101,10 +101,10 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
             //logger.info(companyNews)
             //logger.info(String(companyNews))
 
-            console.log(`📰 Fetching global news for ${dateStr}, look_back: 7 days, limit: 10`);
+            console.log(`📰 Fetching global news for ${dateStr}, look_back: ${ENV.GLOBAL_NEWS_LOOKBACK_DAYS} days, limit: 10`);
             globalNews = await getGlobalNewsTool.invoke({
                 curr_date: dateStr,
-                look_back_days: 7,
+                look_back_days: ENV.GLOBAL_NEWS_LOOKBACK_DAYS,
                 limit: 10,
             });
             console.log(`📰 Global news result (first 50 chars): ${String(globalNews).slice(0, 50)}...`);

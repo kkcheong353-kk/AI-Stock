@@ -13,7 +13,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
 
-    const dateStr = market.tradingDateStr;
+    const dateStr = market.marketDateStr;
 
     // 檢查快取
     const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
@@ -85,12 +85,12 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             console.log(`📊 Starting data fetch for ${ticker} on ${dateStr}`);
 
             // 計算往前 N 個月的開始日期
-            const startDate = new Date(analysisTime);
+            const startDate = new Date(market.marketDate);
             startDate.setMonth(startDate.getMonth() - ENV.MARKET_DATA_LOOKBACK_MONTHS);
             const startDateStr = formatDateToString(startDate);
 
             // 精準計算實際的天數差（考慮月份天數變化）
-            const lookBackDays = Math.floor((analysisTime.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
+            const lookBackDays = Math.floor((market.marketDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
 
             console.log(`📊 Calculated look_back_days: ${lookBackDays} (based on ${ENV.MARKET_DATA_LOOKBACK_MONTHS} months)`);
 

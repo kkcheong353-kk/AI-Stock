@@ -36,9 +36,9 @@ export async function updateRequestStatus(
                 if (options.stepStatus) {
                     workflow[stepIndex].status = options.stepStatus;
                 }
-                if (options.report !== undefined) {
-                    workflow[stepIndex].report = options.report;
-                }
+                // if (options.report !== undefined) {
+                //     workflow[stepIndex].report = options.report;
+                // }
                 workflow[stepIndex].updatedAt = new Date();
                 console.log(`📝 Updated workflow step: ${options.stepId} → ${options.stepStatus}${options.report ? " (with report)" : ""}`);
             }
@@ -90,7 +90,10 @@ export async function updateRequestStatus(
             round: options.round, // Include debate round number if provided
             error: updateData.error,
             tokenUsage: options.tokenUsage,
-            data: options.payload, // Include the payload data (reports, etc.)
+            data: {
+                ...options.payload, // Include the payload data for extensibility
+                report: options.report, // Include report for real-time frontend updates
+            },
             timestamp: new Date().toISOString(),
         });
     } catch (error) {

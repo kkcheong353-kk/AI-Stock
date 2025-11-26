@@ -20,7 +20,7 @@ export const RequestSchema = new mongoose.Schema(
                 status: String,
                 description: String,
                 updatedAt: Date,
-                report: mongoose.Schema.Types.Mixed,
+                // report: mongoose.Schema.Types.Mixed,
             },
         ],
         error: { type: String },

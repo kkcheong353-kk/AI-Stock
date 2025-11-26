@@ -56,23 +56,23 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
 
     try {
         // 檢查是否存在緩存的指標數據
-        const indicatorsFolderPath = path.join(__dirname, "..", "logs", ticker, dateStr);
-        const indicatorsFilePath = path.join(indicatorsFolderPath, "indicators.json");
+        const marketFolderPath = path.join(__dirname, "..", "logs", ticker, dateStr);
+        const marketFilePath = path.join(marketFolderPath, "market.json");
 
         let stockData: any = undefined;
         let indicators: string | undefined = undefined;
         let dataSource = "api"; // 默認為從API獲取
 
-        if (fs.existsSync(indicatorsFilePath)) {
+        if (fs.existsSync(marketFilePath)) {
             try {
-                console.log(`📂 Found cached indicators data at ${indicatorsFilePath}, loading from file...`);
-                const cachedData = JSON.parse(fs.readFileSync(indicatorsFilePath, "utf-8"));
+                console.log(`📂 Found cached market data at ${marketFilePath}, loading from file...`);
+                const cachedData = JSON.parse(fs.readFileSync(marketFilePath, "utf-8"));
                 stockData = cachedData.stockData;
                 indicators = cachedData.indicators;
                 dataSource = "cache";
-                console.log(`✅ Successfully loaded indicators data from cache`);
+                console.log(`✅ Successfully loaded market data from cache`);
             } catch (error) {
-                console.warn(`⚠️ Failed to load cached indicators data:`, error);
+                console.warn(`⚠️ Failed to load cached market data:`, error);
                 console.log(`🔄 Falling back to API fetch`);
             }
         }
@@ -209,7 +209,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         console.log(`🧹 Cleaned indicators length: ${marketData.indicators.length}`);
 
         if (saveToDataFile) {
-            saveDataToFile(marketData, indicatorsFilePath);
+            saveDataToFile(marketData, marketFilePath);
         }
 
         const systemMessage = `您是一位市場分析助理，是交易決策團隊的一員。您的市場分析報告將被新聞分析助理和基本面分析助理用於綜合評估，最終由決策經理做出投資建議。

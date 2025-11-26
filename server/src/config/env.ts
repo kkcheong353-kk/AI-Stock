@@ -45,6 +45,11 @@ export const ENV = {
     DATA_FORMAT_INDICATOR: process.env.DATA_FORMAT_INDICATOR || "csv",
     DATA_FORMAT_NEWS: process.env.DATA_FORMAT_NEWS || "json",
     DATA_FORMAT_FUNDAMENTALS: process.env.DATA_FORMAT_FUNDAMENTALS || "json",
+
+    // Cache Configuration
+    // If true, cache will use phase (pre-market, market, post-market) as part of file path and MongoDB query
+    // If false, cache will only use phaseTimestamp for versioning (current default)
+    CACHE_USE_PHASE_SEPARATION: process.env.CACHE_USE_PHASE_SEPARATION === "true" ? true : false,
 } as const;
 
 // Type helpers

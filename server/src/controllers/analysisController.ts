@@ -76,7 +76,7 @@ export const analyzeRequest = async (req: Request, res: Response) => {
     }
 };
 
-export const getStatusStream = (req: Request, res: Response) => {
+export const getStatusStream = async (req: Request, res: Response) => {
     const { requestId } = req.params;
 
     // SSE Headers
@@ -87,29 +87,89 @@ export const getStatusStream = (req: Request, res: Response) => {
 
     console.log(`🔌 [${requestId}] Client connected to SSE stream`);
 
-    // Send initial connection message
-    res.write(`data: ${JSON.stringify({ type: "connected", requestId, timestamp: new Date().toISOString() })}\n\n`);
+    try {
+        // 1. Query current Request state
+        const request = await RequestModel.findOne({ requestId });
 
-    // Listener for status updates
-    const listener = (data: any) => {
-        res.write(`data: ${JSON.stringify(data)}\n\n`);
-
-        // If completed or failed, close connection after a short delay to ensure message is received
-        if (data.status === "completed" || data.status === "failed") {
-            setTimeout(() => {
-                res.end();
-            }, 1000);
+        if (!request) {
+            res.write(
+                `data: ${JSON.stringify({
+                    type: "error",
+                    error: "Request not found",
+                })}\n\n`
+            );
+            res.end();
+            return;
         }
-    };
 
-    // Register listener
-    statusEmitter.on(`status:${requestId}`, listener);
+        // 2. Query all completed Reports
+        const reports = await Report.find({ requestId }).sort({ createdAt: 1 });
 
-    // Cleanup on close
-    req.on("close", () => {
-        console.log(`🔌 [${requestId}] Client disconnected from SSE stream`);
-        statusEmitter.off(`status:${requestId}`, listener);
-    });
+        // 3. Merge workflow with reports
+        const workflowWithReports = request.workflow.map((step: any) => {
+            const report = reports.find((r) => r.analysisType === step.analysisType && (r.round || null) === (step.params?.round || null));
+
+            return {
+                ...step.toObject(),
+                report: report
+                    ? {
+                          content: report.content,
+                          proposal: report.proposal,
+                          riskLevel: report.riskLevel,
+                          metadata: report.metadata,
+                          rawData: report.rawData,
+                      }
+                    : null,
+            };
+        });
+
+        // 4. Send initial state
+        res.write(
+            `data: ${JSON.stringify({
+                type: "initial",
+                requestId,
+                status: request.status,
+                progress: request.progress,
+                workflow: workflowWithReports,
+                tokenUsage: request.tokenUsage,
+                error: request.error,
+                timestamp: new Date().toISOString(),
+            })}\n\n`
+        );
+
+        // 5. If already completed/failed, close connection
+        if (request.status === "completed" || request.status === "failed") {
+            console.log(`✅ [${requestId}] Request already ${request.status}, closing SSE`);
+            setTimeout(() => res.end(), 1000);
+            return;
+        }
+
+        // 6. Register listener for subsequent updates
+        const listener = (data: any) => {
+            res.write(`data: ${JSON.stringify({ ...data, type: "update" })}\n\n`);
+
+            if (data.status === "completed" || data.status === "failed") {
+                setTimeout(() => res.end(), 1000);
+            }
+        };
+
+        statusEmitter.on(`status:${requestId}`, listener);
+
+        // 7. Cleanup
+        req.on("close", () => {
+            console.log(`🔌 [${requestId}] Client disconnected from SSE stream`);
+            statusEmitter.off(`status:${requestId}`, listener);
+        });
+    } catch (error) {
+        console.error(`❌ [${requestId}] Failed to get status:`, error);
+        res.write(
+            `data: ${JSON.stringify({
+                type: "error",
+                error: "Failed to get status",
+            })}\n\n`
+        );
+        res.end();
+    }
 };
 
 // export const getStatus = async (req: Request, res: Response) => {

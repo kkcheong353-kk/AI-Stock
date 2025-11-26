@@ -1,0 +1,117 @@
+import { ref, reactive, computed } from "vue";
+import type { WorkflowStep, GlobalInfo } from "@/types";
+
+export function useWorkflow() {
+    const workflow = ref<WorkflowStep[]>([]);
+    const globalInfo = reactive<GlobalInfo>({
+        error: null,
+        totalDuration: null,
+        totalTokenUsage: null,
+    });
+    const loading = ref(false);
+    const currentRequestId = ref<string | null>(null);
+
+    // Computed properties
+    const completedSteps = computed(() => {
+        return workflow.value.filter((step) => step.status === "completed" && step.report);
+    });
+
+    const progress = computed(() => {
+        if (workflow.value.length === 0) return 0;
+        const completed = workflow.value.filter((s) => s.status === "completed").length;
+        return Math.round((completed / workflow.value.length) * 100);
+    });
+
+    // SSE connection
+    function connectSSE(requestId: string) {
+        const eventSource = new EventSource(`http://localhost:3000/events/${requestId}`);
+
+        eventSource.onmessage = (event) => {
+            try {
+                const data = JSON.parse(event.data);
+                console.log("Received SSE event:", data);
+
+                switch (data.type) {
+                    case "initial":
+                        // Receive complete initial state
+                        workflow.value = data.workflow;
+                        globalInfo.totalTokenUsage = data.tokenUsage;
+
+                        if (data.status === "completed" || data.status === "failed") {
+                            loading.value = false;
+                            globalInfo.error = data.error;
+                            eventSource.close();
+                        }
+                        break;
+
+                    case "update":
+                        // Incremental update
+                        if (data.stepUpdate) {
+                            const step = workflow.value.find((s) => s.id === data.stepUpdate.stepId);
+                            if (step) {
+                                step.status = data.stepUpdate.stepStatus;
+                                if (data.stepUpdate.report) {
+                                    step.report = data.stepUpdate.report;
+                                }
+                            }
+                        }
+
+                        if (data.tokenUsage) {
+                            globalInfo.totalTokenUsage = data.tokenUsage;
+                        }
+
+                        if (data.status === "completed" || data.status === "failed") {
+                            loading.value = false;
+                            globalInfo.error = data.error;
+                            eventSource.close();
+                        }
+                        break;
+
+                    case "error":
+                        globalInfo.error = data.error;
+                        loading.value = false;
+                        eventSource.close();
+                        break;
+                }
+            } catch (error) {
+                console.error("Error parsing SSE data:", error);
+            }
+        };
+
+        eventSource.onerror = (error) => {
+            console.error("SSE connection error:", error);
+            globalInfo.error = "Connection error";
+            loading.value = false;
+            eventSource.close();
+        };
+
+        return eventSource;
+    }
+
+    // Reset workflow state
+    function reset() {
+        workflow.value.forEach((step) => {
+            step.status = "idle";
+            step.report = undefined;
+        });
+        globalInfo.error = null;
+        globalInfo.totalDuration = null;
+        globalInfo.totalTokenUsage = null;
+    }
+
+    return {
+        // State
+        workflow,
+        globalInfo,
+        loading,
+        currentRequestId,
+
+        // Computed
+        completedSteps,
+        progress,
+
+        // Methods
+        connectSSE,
+        reset,
+    };
+}

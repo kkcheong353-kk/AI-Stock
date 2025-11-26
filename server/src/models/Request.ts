@@ -19,8 +19,13 @@ export const RequestSchema = new mongoose.Schema(
                 label: String,
                 status: String,
                 description: String,
+                analysisType: String, // For matching with Report Collection
+                params: {
+                    // Step parameters (e.g., round number)
+                    modelType: String,
+                    round: Number,
+                },
                 updatedAt: Date,
-                // report: mongoose.Schema.Types.Mixed,
             },
         ],
         error: { type: String },

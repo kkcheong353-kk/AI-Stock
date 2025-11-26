@@ -87,13 +87,15 @@ export async function updateRequestStatus(
             requestId,
             status: overallStatus,
             progress,
-            round: options.round, // Include debate round number if provided
-            error: updateData.error,
+            stepUpdate: options.stepId
+                ? {
+                      stepId: options.stepId,
+                      stepStatus: options.stepStatus,
+                      report: options.report,
+                  }
+                : undefined,
             tokenUsage: options.tokenUsage,
-            data: {
-                ...options.payload, // Include the payload data for extensibility
-                report: options.report, // Include report for real-time frontend updates
-            },
+            error: updateData.error,
             timestamp: new Date().toISOString(),
         });
     } catch (error) {

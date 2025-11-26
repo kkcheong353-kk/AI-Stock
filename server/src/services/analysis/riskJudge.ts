@@ -18,7 +18,7 @@ export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promi
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
+    const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${dateStr}`);
         return cachedResult;
@@ -145,7 +145,7 @@ RISK LEVEL: **78**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult);
+        await saveReportDual(requestId, market, ticker, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

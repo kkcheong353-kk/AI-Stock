@@ -1,18 +1,18 @@
 import { EventEmitter } from "events";
-import { TokenUsage, MarketType } from "@/types";
+import { TokenUsage, MarketType, MarketContext } from "@/types";
 import { Request, Report } from "@/models";
 import { saveCachedAnalysis } from "@/utils/fileUtils";
-import { getMarketPhase, formatHourMinute } from "@/utils/helpers";
+import { formatHourMinute } from "@/utils/helpers";
 import { MARKET_CHARACTERISTICS } from "@/config/marketConfigs";
 
 // Event Emitter for real-time updates
 export const statusEmitter = new EventEmitter();
 statusEmitter.setMaxListeners(100);
 
-export async function saveReportDual(requestId: string | undefined, marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, result: any, round?: number): Promise<void> {
+export async function saveReportDual(requestId: string | undefined, market: MarketContext, ticker: string, analysisType: string, result: any, round?: number): Promise<void> {
     try {
-        const { phase, tradingDate, tradingDateStr, marketDate, marketDateStr } = getMarketPhase(marketType, analysisTime);
-        const phaseTimestamp = formatHourMinute(analysisTime, MARKET_CHARACTERISTICS[marketType].timezone);
+        const { phase, tradingDate, tradingDateStr, marketDate, marketDateStr, marketType } = market;
+        const phaseTimestamp = formatHourMinute(market.marketDate, MARKET_CHARACTERISTICS[marketType].timezone);
 
         // 如果有 requestId，保存到 MongoDB
         if (requestId) {
@@ -40,11 +40,11 @@ export async function saveReportDual(requestId: string | undefined, marketType: 
         }
 
         // 總是保存到文件快取（包含 marketType）
-        saveCachedAnalysis(marketType, ticker, analysisTime, analysisType, result, round);
+        saveCachedAnalysis(market, ticker, analysisType, result, round);
     } catch (error) {
         console.error(`❌ Failed to save ${analysisType} report:`, error);
         // 即使失敗，也嘗試保存到文件作為備用
-        saveCachedAnalysis(marketType, ticker, analysisTime, analysisType, result, round);
+        saveCachedAnalysis(market, ticker, analysisType, result, round);
     }
 }
 

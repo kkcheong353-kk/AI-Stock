@@ -1,6 +1,7 @@
 import * as path from "path";
 import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
+import { Report } from "@/models";
 import { getStockDataTool, getIndicatorsTool } from "@/services/tools";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
@@ -16,7 +17,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
     const dateStr = market.marketDateStr;
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
+    const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
         return cachedResult;
@@ -63,7 +64,24 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         let indicators: string | undefined = undefined;
         let dataSource = "api"; // 默認為從API獲取
 
-        if (fs.existsSync(marketFilePath)) {
+        // 1. Check MongoDB for raw data (New)
+        const reportWithData = await Report.findOne({
+            ticker,
+            tradingDateStr: market.tradingDateStr,
+            marketPhase: market.phase,
+            analysisType: "market",
+            "rawData.stockData": { $exists: true, $ne: null },
+        }).sort({ createdAt: -1 });
+
+        if (reportWithData && reportWithData.rawData) {
+            console.log(`📂 Found cached market data in MongoDB`);
+            stockData = reportWithData.rawData.stockData;
+            indicators = reportWithData.rawData.indicators;
+            dataSource = "mongodb_cache";
+        }
+
+        // 2. Check File Cache (Fallback)
+        if ((!stockData || !indicators) && fs.existsSync(marketFilePath)) {
             try {
                 console.log(`📂 Found cached market data at ${marketFilePath}, loading from file...`);
                 const cachedData = JSON.parse(fs.readFileSync(marketFilePath, "utf-8"));
@@ -183,6 +201,25 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
             saveToDataFile = true;
+
+            // Early Save to DB and Report File
+            const partialResult = {
+                content: "",
+                proposal: null,
+                riskLevel: null,
+                metadata: {
+                    duration: dataFetchDuration,
+                    tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                    finishReason: "data_fetch_only",
+                    avgLogprobs: 0,
+                },
+                rawData: {
+                    stockData: typeof stockData === "string" ? stockData : JSON.stringify(stockData),
+                    indicators: typeof indicators === "string" ? indicators : indicators,
+                },
+            };
+            await saveReportDual(requestId, market, ticker, analysisType, partialResult);
+            console.log(`💾 Saved raw data to MongoDB and File Cache (Early Save)`);
         } else {
             console.log(`📂 Using cached indicators data (data source: ${dataSource})`);
         }
@@ -281,7 +318,7 @@ ${market.config.category === "stock" ? "股票" : market.config.category === "co
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult);
+        await saveReportDual(requestId, market, ticker, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

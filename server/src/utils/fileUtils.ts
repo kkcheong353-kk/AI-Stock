@@ -1,7 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { AnalysisResult, MarketType, ProposalType } from "@/types";
-import { getMarketPhase } from "@/utils/helpers";
+import { AnalysisResult, MarketType, ProposalType, MarketContext } from "@/types";
 import { Report } from "@/models/Report";
 
 export function saveDataToFile(data: any, filePath: string): void {
@@ -12,9 +11,9 @@ export function saveDataToFile(data: any, filePath: string): void {
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
 }
 
-export async function getCachedAnalysis(marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, round?: number): Promise<AnalysisResult | null> {
+export async function getCachedAnalysis(market: MarketContext, ticker: string, analysisType: string, round?: number): Promise<AnalysisResult | null> {
     try {
-        const { phase, tradingDateStr, cacheTTL } = getMarketPhase(marketType, analysisTime);
+        const { phase, tradingDateStr, cacheTTL, marketType } = market;
         const roundSuffix = round !== undefined ? `_round${round}` : "";
 
         // 1. Check File Cache
@@ -72,9 +71,9 @@ export async function getCachedAnalysis(marketType: MarketType, ticker: string, 
     }
 }
 
-export function saveCachedAnalysis(marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, result: any, round?: number): void {
+export function saveCachedAnalysis(market: MarketContext, ticker: string, analysisType: string, result: any, round?: number): void {
     try {
-        const { phase, tradingDateStr } = getMarketPhase(marketType, analysisTime);
+        const { phase, tradingDateStr, marketType } = market;
         const roundSuffix = round !== undefined ? `_round${round}` : "";
         const cacheFilePath = path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr, phase, `${analysisType}_report${roundSuffix}.json`);
         const cacheDir = path.dirname(cacheFilePath);

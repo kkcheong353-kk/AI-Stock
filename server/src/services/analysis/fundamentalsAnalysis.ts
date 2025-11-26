@@ -18,7 +18,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
     const dateStr = market.marketDateStr;
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
+    const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
         return cachedResult;
@@ -209,7 +209,7 @@ ${market.config.category === "stock" ? "損益表：" : market.config.category =
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult);
+        await saveReportDual(requestId, market, ticker, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

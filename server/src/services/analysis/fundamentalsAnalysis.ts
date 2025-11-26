@@ -1,10 +1,8 @@
-import * as path from "path";
-import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { routeToVendor } from "@/integrations";
 
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString } from "@/utils";
+import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString } from "@/utils";
 import { saveReportDual } from "@/services/workflow";
 import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/services/tools";
 import { ENV } from "@/config";
@@ -17,11 +15,27 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
 
     const dateStr = market.marketDateStr;
 
-    // 檢查快取
+    // 檢查快取 (包含完整分析和 Early Save)
     const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
-    if (cachedResult) {
+    const { isComplete, rawData } = validateCachedResult(cachedResult, ["fundamentals", "balanceSheet", "cashflow", "incomeStatement"]);
+
+    let fundamentals: any = undefined;
+    let balanceSheet: any = undefined;
+    let cashflow: any = undefined;
+    let incomeStatement: any = undefined;
+
+    if (isComplete) {
+        // ✅ 完整的分析結果,直接返回
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
-        return cachedResult;
+        return cachedResult!;
+    } else if (rawData) {
+        // ⚠️ Early Save: 重用原始數據
+        console.log(`📂 Found Early Save cache for ${ticker} on ${dateStr}`);
+        console.log(`📊 Reusing cached fundamentals data, will perform LLM analysis...`);
+        fundamentals = rawData.fundamentals;
+        balanceSheet = rawData.balanceSheet;
+        cashflow = rawData.cashflow;
+        incomeStatement = rawData.incomeStatement;
     }
 
     if (ENV.VIRTUAL_MODE_FUNDAMENTALS) {
@@ -56,34 +70,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
     const startTime = Date.now();
 
     try {
-        // 檢查是否存在緩存的基本面數據
-        const fundamentalsFolderPath = path.join(__dirname, "..", "logs", ticker, dateStr);
-        const fundamentalsFilePath = path.join(fundamentalsFolderPath, "fundamentals.json");
-
-        let fundamentals: any;
-        let balanceSheet: any;
-        let cashflow: any;
-        let incomeStatement: any;
-        let dataSource = "api"; // 默認為從API獲取
-
-        if (fs.existsSync(fundamentalsFilePath)) {
-            try {
-                console.log(`📂 Found cached fundamentals data at ${fundamentalsFilePath}, loading from file...`);
-                const cachedData = JSON.parse(fs.readFileSync(fundamentalsFilePath, "utf-8"));
-                fundamentals = cachedData.fundamentals;
-                balanceSheet = cachedData.balanceSheet;
-                cashflow = cachedData.cashflow;
-                incomeStatement = cachedData.incomeStatement;
-                dataSource = "cache";
-                console.log(`✅ Successfully loaded fundamentals data from cache`);
-            } catch (error) {
-                console.warn(`⚠️ Failed to load cached fundamentals data:`, error);
-                console.log(`🔄 Falling back to API fetch`);
-            }
-        }
-
-        // 如果沒有緩存數據，從API獲取
-        let saveToDataFile = false;
+        // 如果沒有數據（既不是完整快取，也不是 Early Save），從 API 獲取
         if (!fundamentals || !balanceSheet || !cashflow || !incomeStatement) {
             // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
@@ -116,9 +103,29 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
 
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
-            saveToDataFile = true;
+
+            // Early Save to DB and Report File
+            const partialResult = {
+                content: "",
+                proposal: null,
+                riskLevel: null,
+                metadata: {
+                    duration: dataFetchDuration,
+                    tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                    finishReason: "data_fetch_only",
+                    avgLogprobs: 0,
+                },
+                rawData: {
+                    fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals),
+                    balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
+                    cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
+                    incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
+                },
+            };
+            await saveReportDual(requestId, market, ticker, analysisType, partialResult);
+            console.log(`💾 Saved raw data via Early Save (MongoDB + Local File)`);
         } else {
-            console.log(`📂 Using cached fundamentals data (data source: ${dataSource})`);
+            console.log(`📂 Using cached fundamentals data from Early Save`);
         }
 
         // 統一處理數據類型（只做一次檢查）
@@ -142,10 +149,6 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         console.log(`   Balance sheet: ${fundamentalsData.balanceSheet.length}`);
         console.log(`   Cash flow: ${fundamentalsData.cashflow.length}`);
         console.log(`   Income statement: ${fundamentalsData.incomeStatement.length}`);
-
-        if (saveToDataFile) {
-            saveDataToFile(fundamentalsData, fundamentalsFilePath);
-        }
 
         const systemMessage = `您是一位研究員，負責分析${
             market.config.category === "stock" ? "一家公司的基本面信息" : market.config.category === "commodity" ? "一種商品的基本面信息" : "一種加密貨幣的基本面信息"

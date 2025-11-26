@@ -1,9 +1,6 @@
-import * as path from "path";
-import * as fs from "fs";
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, saveDataToFile } from "@/utils/fileUtils";
-import { createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, extractResponseMetadata, formatDateToString } from "@/utils/helpers";
+import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString, extractResponseMetadata, formatDateToString } from "@/utils";
 import { saveReportDual } from "@/services/workflow/managers";
 import { getNewsTool, getGlobalNewsTool } from "@/services/tools";
 import { ENV } from "@/config";
@@ -16,11 +13,23 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
 
     const dateStr = market.marketDateStr;
 
-    // 檢查快取
+    // 檢查快取 (包含完整分析和 Early Save)
     const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
-    if (cachedResult) {
+    const { isComplete, rawData } = validateCachedResult(cachedResult, ["companyNews", "globalNews"]);
+
+    let companyNews: any = undefined;
+    let globalNews: any = undefined;
+
+    if (isComplete) {
+        // ✅ 完整的分析結果,直接返回
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
-        return cachedResult;
+        return cachedResult!;
+    } else if (rawData) {
+        // ⚠️ Early Save: 重用原始數據
+        console.log(`📂 Found Early Save cache for ${ticker} on ${dateStr}`);
+        console.log(`📰 Reusing cached news data, will perform LLM analysis...`);
+        companyNews = rawData.companyNews;
+        globalNews = rawData.globalNews;
     }
 
     if (ENV.VIRTUAL_MODE_NEWS) {
@@ -56,30 +65,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
     const startTime = Date.now();
 
     try {
-        // 檢查是否存在緩存的新聞數據
-        const newsFolderPath = path.join(__dirname, "..", "..", "..", "logs", market.config.type, ticker, dateStr);
-        const newsFilePath = path.join(newsFolderPath, "news.json");
-
-        let companyNews: any;
-        let globalNews: any;
-        let dataSource = "api"; // 默認為從API獲取
-
-        if (fs.existsSync(newsFilePath)) {
-            try {
-                console.log(`📂 Found cached news data at ${newsFilePath}, loading from file...`);
-                const cachedData = JSON.parse(fs.readFileSync(newsFilePath, "utf-8"));
-                companyNews = cachedData.companyNews;
-                globalNews = cachedData.globalNews;
-                dataSource = "cache";
-                console.log(`✅ Successfully loaded news data from cache`);
-            } catch (error) {
-                console.warn(`⚠️ Failed to load cached news data:`, error);
-                console.log(`🔄 Falling back to API fetch`);
-            }
-        }
-
-        // 如果沒有緩存數據，從API獲取
-        let saveToDataFile = false;
+        // 如果沒有數據（既不是完整快取，也不是 Early Save），從 API 獲取
         if (!companyNews || !globalNews) {
             // 預先獲取所有需要的數據
             const dataFetchStartTime = Date.now();
@@ -113,9 +99,27 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
 
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📰 Data fetch completed in ${dataFetchDuration}ms`);
-            saveToDataFile = true;
+
+            // Early Save to DB and Report File
+            const partialResult = {
+                content: "",
+                proposal: null,
+                riskLevel: null,
+                metadata: {
+                    duration: dataFetchDuration,
+                    tokenUsage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+                    finishReason: "data_fetch_only",
+                    avgLogprobs: 0,
+                },
+                rawData: {
+                    companyNews: typeof companyNews === "string" ? companyNews : JSON.stringify(companyNews),
+                    globalNews: typeof globalNews === "string" ? globalNews : JSON.stringify(globalNews),
+                },
+            };
+            await saveReportDual(requestId, market, ticker, analysisType, partialResult);
+            console.log(`💾 Saved raw data via Early Save (MongoDB + Local File)`);
         } else {
-            console.log(`📂 Using cached news data (data source: ${dataSource})`);
+            console.log(`📂 Using cached news data from Early Save`);
         }
 
         // 統一處理數據類型（只做一次檢查）
@@ -131,11 +135,8 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         newsData.companyNews = cleanJsonString(newsData.companyNews);
         newsData.globalNews = cleanJsonString(newsData.globalNews);
 
+        console.log(`🧹 Cleaned company news length: ${newsData.companyNews.length}`);
         console.log(`🧹 Cleaned global news length: ${newsData.globalNews.length}`);
-
-        if (saveToDataFile) {
-            saveDataToFile(newsData, newsFilePath);
-        }
 
         const systemMessage = `您是一位新聞研究員，負責分析過去一周的近期新聞和趨勢。請寫一份關於當前世界狀態的綜合報告，這些狀態與交易和宏觀經濟相關。
 
@@ -185,7 +186,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
             { companyNews: newsData.companyNews, globalNews: newsData.globalNews }
         );
 
-        console.log(`📝 News analysis generated using ${dataSource} data`);
+        console.log(`📝 News analysis generated`);
 
         // 保存快取
         await saveReportDual(requestId, market, ticker, analysisType, analysisResult);

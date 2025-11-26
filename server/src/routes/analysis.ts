@@ -7,6 +7,6 @@ const router = Router();
 // Routes
 router.post("/analyze", validateAnalyzeRequest, analysisController.analyzeRequest);
 router.get("/status/:requestId/stream", analysisController.getStatusStream);
-router.get("/status/:requestId", analysisController.getStatus);
+// router.get("/status/:requestId", analysisController.getStatus);
 
 export default router;

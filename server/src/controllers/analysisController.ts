@@ -112,56 +112,56 @@ export const getStatusStream = (req: Request, res: Response) => {
     });
 };
 
-export const getStatus = async (req: Request, res: Response) => {
-    const { requestId } = req.params;
+// export const getStatus = async (req: Request, res: Response) => {
+//     const { requestId } = req.params;
 
-    try {
-        const request = await RequestModel.findOne({ requestId });
+//     try {
+//         const request = await RequestModel.findOne({ requestId });
 
-        if (!request) {
-            return res.status(404).json({ error: "Request not found" });
-        }
+//         if (!request) {
+//             return res.status(404).json({ error: "Request not found" });
+//         }
 
-        const response: any = {
-            requestId: request.requestId,
-            status: request.status,
-            progress: request.progress,
-            workflow: request.workflow, // Return workflow in status check
-            createdAt: request.createdAt,
-            updatedAt: request.updatedAt,
-        };
+//         const response: any = {
+//             requestId: request.requestId,
+//             status: request.status,
+//             progress: request.progress,
+//             workflow: request.workflow, // Return workflow in status check
+//             createdAt: request.createdAt,
+//             updatedAt: request.updatedAt,
+//         };
 
-        // Include token usage if available
-        if (request.tokenUsage) {
-            response.tokenUsage = request.tokenUsage;
-        }
+//         // Include token usage if available
+//         if (request.tokenUsage) {
+//             response.tokenUsage = request.tokenUsage;
+//         }
 
-        // If completed, include reports
-        if (request.status === "completed") {
-            const reports = await Report.find({ requestId }).sort({ createdAt: 1 });
-            response.reports = reports.map((report) => ({
-                analysisType: report.analysisType,
-                content: report.content,
-                metadata: report.metadata,
-                round: report.round,
-                createdAt: report.createdAt,
-            }));
-        }
+//         // If completed, include reports
+//         if (request.status === "completed") {
+//             const reports = await Report.find({ requestId }).sort({ createdAt: 1 });
+//             response.reports = reports.map((report) => ({
+//                 analysisType: report.analysisType,
+//                 content: report.content,
+//                 metadata: report.metadata,
+//                 round: report.round,
+//                 createdAt: report.createdAt,
+//             }));
+//         }
 
-        // If failed, include error
-        if (request.status === "failed") {
-            response.error = request.error;
-        }
+//         // If failed, include error
+//         if (request.status === "failed") {
+//             response.error = request.error;
+//         }
 
-        res.json(response);
-    } catch (error) {
-        console.error(`❌ Failed to get status for ${requestId}:`, error);
-        res.status(500).json({ error: "Failed to get status" });
-    }
-};
+//         res.json(response);
+//     } catch (error) {
+//         console.error(`❌ Failed to get status for ${requestId}:`, error);
+//         res.status(500).json({ error: "Failed to get status" });
+//     }
+// };
 
 export const analysisController = {
     analyzeRequest,
     getStatusStream,
-    getStatus,
+    // getStatus,
 };

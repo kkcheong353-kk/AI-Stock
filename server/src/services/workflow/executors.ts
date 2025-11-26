@@ -1,6 +1,6 @@
 import { AnalysisContext, TokenUsage, MarketType, WorkflowStep, MarketContext } from "@/types";
 import { TokenTracker } from "@/utils";
-import { MARKET_CONFIGS, createQuickThinkingLLM, createDeepThinkingLLM } from "@/config";
+import { createQuickThinkingLLM, createDeepThinkingLLM } from "@/config";
 
 import { generateWorkflow } from "./generators";
 import { updateRequestStatus } from "./managers";
@@ -16,14 +16,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
         // Update status to processing
         await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { ticker, date: analysisTime.toISOString(), marketType: marketContext.marketType } });
 
-        // Get market config
-        const marketConfig = MARKET_CONFIGS[marketContext.marketType];
-
-        // Create LLM instances (using getLLM helper if available, or create directly)
-        // Assuming getLLM wraps createQuickThinkingLLM/createDeepThinkingLLM or similar logic
-        // If getLLM is not available, we use the create functions directly.
-        // Based on previous context, ctx.llm expects { quick: any, deep: any }
-
+        // Create LLM instances
         const quickThinkingLLM = createQuickThinkingLLM();
         const deepThinkingLLM = createDeepThinkingLLM();
 
@@ -31,11 +24,10 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
         const context: AnalysisContext = {
             ticker,
             analysisTime,
-            marketConfig,
-            market: marketContext, // Nested MarketContext
+            market: marketContext, // Contains config, characteristics, phase, dates, etc.
             requestId,
             tokenTracker,
-            workflow, // Add workflow to context
+            workflow,
             llm: {
                 quick: quickThinkingLLM,
                 deep: deepThinkingLLM,

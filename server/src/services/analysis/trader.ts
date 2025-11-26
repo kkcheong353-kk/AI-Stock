@@ -5,7 +5,7 @@ import { saveReportDual, getReportFromWorkflow } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "trader";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
@@ -13,7 +13,7 @@ export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
     const dateStr = formatDateToString(analysisTime);
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
+    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} decision for ${ticker} on ${dateStr}`);
         return cachedResult;
@@ -50,7 +50,7 @@ export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
         return virtualResult;
     }
 
-    console.log(`📈 Starting trader analysis for ${ticker} (${marketConfig.type}) on ${dateStr}`);
+    console.log(`📈 Starting trader analysis for ${ticker} (${market.config.type}) on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -142,7 +142,7 @@ TRADER ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
+        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

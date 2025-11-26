@@ -5,7 +5,7 @@ import { saveReportDual, getReportFromWorkflow, getDebateHistory } from "@/servi
 import { ENV } from "@/config";
 
 export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "research_manager";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
@@ -16,7 +16,7 @@ export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep):
     const newsReport = getReportFromWorkflow(workflow, "news");
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
+    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${dateStr}`);
         return cachedResult;
@@ -121,7 +121,7 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
+        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

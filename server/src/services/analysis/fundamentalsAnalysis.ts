@@ -10,7 +10,7 @@ import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeSta
 import { ENV } from "@/config";
 
 export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "fundamentals";
     const modelType = step.params?.modelType || "deep";
     const selectedLlm = llm[modelType];
@@ -18,7 +18,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
     const dateStr = formatDateToString(analysisTime);
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
+    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
         return cachedResult;
@@ -52,7 +52,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         };
     }
 
-    console.log(`📊 Starting fundamentals analysis for ${ticker} (${marketConfig.type}) on ${dateStr}`);
+    console.log(`📊 Starting fundamentals analysis for ${ticker} (${market.config.type}) on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -92,7 +92,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
             console.log(`📊 Fetching fundamentals for ${ticker}`);
             fundamentals = await getFundamentalsTool.invoke({
                 ticker: ticker,
-                marketConfig: marketConfig,
+                marketConfig: market.config,
             });
             console.log(`📊 Fundamentals result (first 50 chars): ${String(fundamentals).slice(0, 50)}...`);
 
@@ -148,12 +148,12 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         }
 
         const systemMessage = `您是一位研究員，負責分析${
-            marketConfig.category === "stock" ? "一家公司的基本面信息" : marketConfig.category === "commodity" ? "一種商品的基本面信息" : "一種加密貨幣的基本面信息"
-        }。請寫一份關於${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的綜合報告，例如財務文件、${
-            marketConfig.category === "stock" ? "公司概況" : marketConfig.category === "commodity" ? "供應需求動態" : "區塊鏈技術和採用情況"
-        }、基本${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}財務和${
-            marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"
-        }財務歷史，以獲得${marketConfig.category === "stock" ? "公司" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的完整視圖來為交易者提供信息。
+            market.config.category === "stock" ? "一家公司的基本面信息" : market.config.category === "commodity" ? "一種商品的基本面信息" : "一種加密貨幣的基本面信息"
+        }。請寫一份關於${market.config.category === "stock" ? "公司" : market.config.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的綜合報告，例如財務文件、${
+            market.config.category === "stock" ? "公司概況" : market.config.category === "commodity" ? "供應需求動態" : "區塊鏈技術和採用情況"
+        }、基本${market.config.category === "stock" ? "公司" : market.config.category === "commodity" ? "商品" : "加密貨幣"}財務和${
+            market.config.category === "stock" ? "公司" : market.config.category === "commodity" ? "商品" : "加密貨幣"
+        }財務歷史，以獲得${market.config.category === "stock" ? "公司" : market.config.category === "commodity" ? "商品" : "加密貨幣"}基本面信息的完整視圖來為交易者提供信息。
 
 您的角色是從財務數據中提取關鍵見解，提供詳細的基本面分析。重點關注財務健康狀況、盈利能力、成長趨勢和風險因素。確保包含盡可能多的細節。不要簡單陳述趨勢是混合的，提供詳細且細粒度的分析和見解，可能幫助交易者做出決定。確保在報告結尾提供一個簡潔的總結，包含關鍵財務指標、風險評估和交易建議。
 
@@ -172,13 +172,13 @@ FUNDAMENTALS ANALYSIS PROPOSAL: **買入/持有/賣出**
 基本面數據：
 {fundamentals}
 
-${marketConfig.category === "stock" ? "資產負債表：" : marketConfig.category === "commodity" ? "供應數據：" : "網路統計："}
+${market.config.category === "stock" ? "資產負債表：" : market.config.category === "commodity" ? "供應數據：" : "網路統計："}
 {balanceSheet}
 
-${marketConfig.category === "stock" ? "現金流量表：" : marketConfig.category === "commodity" ? "需求數據：" : "交易數據："}
+${market.config.category === "stock" ? "現金流量表：" : market.config.category === "commodity" ? "需求數據：" : "交易數據："}
 {cashflow}
 
-${marketConfig.category === "stock" ? "損益表：" : marketConfig.category === "commodity" ? "價格歷史：" : "市值數據："}
+${market.config.category === "stock" ? "損益表：" : market.config.category === "commodity" ? "價格歷史：" : "市值數據："}
 {incomeStatement}
 
 請基於提供的財務數據生成基本面分析報告。`,
@@ -209,7 +209,7 @@ ${marketConfig.category === "stock" ? "損益表：" : marketConfig.category ===
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
+        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

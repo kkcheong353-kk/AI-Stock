@@ -1,5 +1,5 @@
 import { AnalysisMetadata } from "@/types";
-import { MarketConfig, MarketContext } from "@/types";
+import { MarketContext } from "@/types";
 import { WorkflowStep } from "@/types";
 
 export enum ProposalType {
@@ -20,8 +20,7 @@ export interface AnalysisResult {
 export interface AnalysisContext {
     ticker: string;
     analysisTime: Date;
-    marketConfig: MarketConfig;
-    market: MarketContext; // Nested MarketContext
+    market: MarketContext; // Contains all market-related information
     requestId: string;
     tokenTracker: any; // Import from utils
     workflow: WorkflowStep[];

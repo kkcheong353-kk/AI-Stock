@@ -9,7 +9,7 @@ import { getNewsTool, getGlobalNewsTool } from "@/services/tools";
 import { ENV } from "@/config";
 
 export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "news";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
@@ -17,7 +17,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
     const dateStr = formatDateToString(analysisTime);
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
+    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
         return cachedResult;
@@ -57,7 +57,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
 
     try {
         // 檢查是否存在緩存的新聞數據
-        const newsFolderPath = path.join(__dirname, "..", "..", "..", "logs", marketConfig.type, ticker, dateStr);
+        const newsFolderPath = path.join(__dirname, "..", "..", "..", "logs", market.config.type, ticker, dateStr);
         const newsFilePath = path.join(newsFolderPath, "news.json");
 
         let companyNews: any;
@@ -95,7 +95,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 query: ticker,
                 start_date: startDateStr,
                 end_date: dateStr,
-                marketConfig: marketConfig,
+                marketConfig: market.config,
             });
             console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
             //logger.info(companyNews)
@@ -188,7 +188,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`📝 News analysis generated using ${dataSource} data`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
+        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

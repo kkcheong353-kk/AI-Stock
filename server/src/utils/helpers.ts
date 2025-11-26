@@ -1,5 +1,5 @@
 import { MarketType, MarketPhase, LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult, MarketContext, ProposalType } from "@/types";
-import { MARKET_CHARACTERISTICS } from "@/config/marketConfigs";
+import { MARKET_CHARACTERISTICS, MARKET_CONFIGS } from "@/config/marketConfigs";
 import { format, toZonedTime } from "date-fns-tz";
 
 // --- Time & Market Phase Helpers ---
@@ -45,17 +45,17 @@ export function getTradingDate(marketTime: Date): string {
  * Determines the market phase, trading date, and cache TTL.
  */
 export function getMarketPhase(marketType: MarketType, analysisTime: Date): MarketContext {
-    const config = MARKET_CHARACTERISTICS[marketType];
-    if (!config) {
-        throw new Error(`Unknown market type: ${marketType}`);
+    const characteristics = MARKET_CHARACTERISTICS[marketType];
+    if (!characteristics) {
+        throw new Error(`Failed to get market characteristics for type "${marketType}". ` + `This market type is not configured in MARKET_CHARACTERISTICS.`);
     }
 
-    const marketTime = convertToTimezone(analysisTime, config.timezone);
+    const marketTime = convertToTimezone(analysisTime, characteristics.timezone);
     const marketDateStr = format(marketTime, "yyyy-MM-dd"); // Local market date only (consistent with marketDate)
     const marketDate = new Date(marketDateStr); // Normalized to midnight (UTC 00:00:00)
 
     // 1. Handle 24/7 Markets (Crypto, Commodity)
-    if (config.is24x7) {
+    if (characteristics.is24x7) {
         const tradingDateStr = formatDateToString(analysisTime);
         return {
             marketType,
@@ -66,6 +66,8 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
             marketDateStr,
             description: "24/7 Market",
             cacheTTL: 5 * 60 * 1000, // 5 minutes fixed TTL
+            config: MARKET_CONFIGS[marketType],
+            characteristics: characteristics,
         };
     }
 
@@ -74,10 +76,10 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
     const currentMinutes = parseTimeOfDay(timeStr);
     const dayOfWeek = marketTime.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
 
-    const preMarketStart = parseTimeOfDay(config.preMarketStart || "00:00");
-    const marketOpen = parseTimeOfDay(config.marketOpen);
-    const marketClose = parseTimeOfDay(config.marketClose);
-    const postMarketEnd = parseTimeOfDay(config.postMarketEnd || "23:59");
+    const preMarketStart = parseTimeOfDay(characteristics.preMarketStart || "00:00");
+    const marketOpen = parseTimeOfDay(characteristics.marketOpen);
+    const marketClose = parseTimeOfDay(characteristics.marketClose);
+    const postMarketEnd = parseTimeOfDay(characteristics.postMarketEnd || "23:59");
 
     let phase: MarketPhase;
     let description: string;
@@ -146,6 +148,8 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
         marketDateStr,
         description,
         cacheTTL,
+        config: MARKET_CONFIGS[marketType],
+        characteristics: characteristics,
     };
 }
 

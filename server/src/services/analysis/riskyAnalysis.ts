@@ -5,7 +5,7 @@ import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestRepor
 import { ENV } from "@/config";
 
 export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker, workflow } = ctx;
+    const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risky";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
@@ -14,7 +14,7 @@ export const analyzeRisky = async (ctx: AnalysisContext, step: WorkflowStep): Pr
     const dateStr = formatDateToString(analysisTime);
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType, roundCount);
+    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType, roundCount);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr} (round ${roundCount})`);
         return cachedResult;
@@ -136,7 +136,7 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult, roundCount);
+        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult, roundCount);
 
         return analysisResult;
     } catch (error) {

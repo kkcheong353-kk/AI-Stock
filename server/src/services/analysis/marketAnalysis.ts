@@ -8,7 +8,7 @@ import { saveReportDual } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, analysisTime, marketConfig, market, requestId, tokenTracker } = ctx;
+    const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "market";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
@@ -16,7 +16,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
     const dateStr = market.tradingDateStr;
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);
+    const cachedResult = await getCachedAnalysis(market.config.type, ticker, analysisTime, analysisType);
     if (cachedResult) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr}`);
         return cachedResult;
@@ -51,7 +51,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         return virtualResult;
     }
 
-    console.log(`📈 Starting market analysis for ${ticker} (${marketConfig.type}) on ${dateStr}`);
+    console.log(`📈 Starting market analysis for ${ticker} (${market.config.type}) on ${dateStr}`);
     const startTime = Date.now();
 
     try {
@@ -99,7 +99,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 symbol: ticker,
                 start_date: startDateStr,
                 end_date: dateStr,
-                marketConfig: marketConfig,
+                marketConfig: market.config,
             });
             stockData = normalizeLineEndings(stockData);
             console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
@@ -130,15 +130,15 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             let normalIndicators: string[];
             let bbandsIndicators: string[];
 
-            if (marketConfig.category === "stock") {
+            if (market.config.category === "stock") {
                 // 股票市場指標
                 normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
-            } else if (marketConfig.category === "commodity") {
+            } else if (market.config.category === "commodity") {
                 // 商品市場指標 - 可能更關注波動性和趨勢
                 normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr"];
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
-            } else if (marketConfig.category === "crypto") {
+            } else if (market.config.category === "crypto") {
                 // 加密貨幣市場指標 - 可能更關注波動性和成交量
                 normalIndicators = ["close_50_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
@@ -252,9 +252,9 @@ MARKET ANALYSIS PROPOSAL: **買入/持有/賣出**
             ["system", systemMessage],
             [
                 "human",
-                `以下是 ${ticker} 的${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據和技術指標數據：
+                `以下是 ${ticker} 的${market.config.category === "stock" ? "股票" : market.config.category === "commodity" ? "商品" : "加密貨幣"}數據和技術指標數據：
 
-${marketConfig.category === "stock" ? "股票" : marketConfig.category === "commodity" ? "商品" : "加密貨幣"}數據：
+${market.config.category === "stock" ? "股票" : market.config.category === "commodity" ? "商品" : "加密貨幣"}數據：
 {stockData}
 
 技術指標數據：
@@ -281,7 +281,7 @@ ${marketConfig.category === "stock" ? "股票" : marketConfig.category === "comm
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, marketConfig.type, ticker, analysisTime, analysisType, analysisResult);
+        await saveReportDual(requestId, market.config.type, ticker, analysisTime, analysisType, analysisResult);
 
         return analysisResult;
     } catch (error) {

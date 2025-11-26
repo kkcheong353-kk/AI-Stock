@@ -38,4 +38,6 @@ export interface MarketContext {
     marketDateStr: string;
     cacheTTL: number;
     description?: string;
+    config: MarketConfig; // Market configuration (suffix, exchange, currency, category)
+    characteristics: MarketCharacteristics; // Market characteristics (timezone, hours, is24x7)
 }

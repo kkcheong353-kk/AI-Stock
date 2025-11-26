@@ -1,5 +1,5 @@
 import { AnalysisMetadata } from "@/types";
-import { MarketConfig } from "@/types";
+import { MarketConfig, MarketContext } from "@/types";
 import { WorkflowStep } from "@/types";
 
 export interface AnalysisResult {
@@ -15,6 +15,7 @@ export interface AnalysisContext {
     ticker: string;
     analysisTime: Date;
     marketConfig: MarketConfig;
+    market: MarketContext; // Nested MarketContext
     requestId: string;
     tokenTracker: any; // Import from utils
     workflow: WorkflowStep[];

@@ -4,6 +4,7 @@ import { Request as RequestModel, Report } from "@/models";
 import { generateWorkflow, processAnalysis, statusEmitter } from "@/services/workflow";
 import { MarketType } from "@/types";
 import { updateRequestStatus } from "@/services/workflow/managers";
+import { getMarketPhase } from "@/utils/helpers";
 
 export const analyzeRequest = async (req: Request, res: Response) => {
     const { ticker, date, marketType } = req.body as {
@@ -35,6 +36,9 @@ export const analyzeRequest = async (req: Request, res: Response) => {
             return;
         }
 
+        // Calculate trading date based on market phase logic
+        const marketContext = getMarketPhase(marketType as MarketType, analysisTime);
+
         // 1. Generate Workflow
         const workflow = generateWorkflow(marketType as MarketType);
 
@@ -42,15 +46,19 @@ export const analyzeRequest = async (req: Request, res: Response) => {
         await RequestModel.create({
             requestId,
             ticker,
-            date, // Keep original string for record
+            tradingDate: marketContext.tradingDate, // Standardized Date (UTC 00:00:00)
+            tradingDateStr: marketContext.tradingDateStr, // Standardized YYYY-MM-DD
+            marketDate: marketContext.marketDate, // Local market time (Date object)
+            marketDateStr: marketContext.marketDateStr, // Local market time YYYY-MM-DD
             marketType,
+            marketPhase: marketContext.phase,
             status: "pending",
             progress: 0,
             workflow,
         });
 
         // 3. Start Background Processing (fire and forget)
-        processAnalysis(requestId, ticker, analysisTime, marketType as MarketType, workflow).catch((err) => {
+        processAnalysis(requestId, ticker, analysisTime, marketContext, workflow).catch((err) => {
             console.error(`❌ [${requestId}] Background processing failed:`, err);
             updateRequestStatus(requestId, { error: err.message, stepStatus: "failed" });
         });

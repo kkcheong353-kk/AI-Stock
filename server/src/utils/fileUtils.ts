@@ -14,11 +14,11 @@ export function saveDataToFile(data: any, filePath: string): void {
 
 export async function getCachedAnalysis(marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, round?: number): Promise<AnalysisResult | null> {
     try {
-        const { phase, tradingDate, cacheTTL } = getMarketPhase(marketType, analysisTime);
+        const { phase, tradingDateStr, cacheTTL } = getMarketPhase(marketType, analysisTime);
         const roundSuffix = round !== undefined ? `_round${round}` : "";
 
         // 1. Check File Cache
-        const cacheFilePath = path.join(__dirname, "..", "logs", marketType, ticker, tradingDate, phase, `${analysisType}_report${roundSuffix}.json`);
+        const cacheFilePath = path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr, phase, `${analysisType}_report${roundSuffix}.json`);
 
         if (fs.existsSync(cacheFilePath)) {
             const stats = fs.statSync(cacheFilePath);
@@ -27,10 +27,10 @@ export async function getCachedAnalysis(marketType: MarketType, ticker: string, 
             // Check TTL
             if (age < cacheTTL) {
                 const cachedData = JSON.parse(fs.readFileSync(cacheFilePath, "utf-8"));
-                console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDate} (${phase}) from file`);
+                console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase}) from file`);
                 return cachedData;
             } else {
-                console.log(`⌛ File cache expired for ${analysisType} analysis for ${ticker} on ${tradingDate} (${phase})`);
+                console.log(`⌛ File cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase})`);
             }
         }
 
@@ -38,7 +38,7 @@ export async function getCachedAnalysis(marketType: MarketType, ticker: string, 
         console.log(`🔍 Checking MongoDB for cached ${analysisType} analysis...`);
         const query: any = {
             ticker,
-            date: tradingDate,
+            tradingDateStr, // Use string for exact match
             analysisType,
             marketPhase: phase,
         };
@@ -52,7 +52,7 @@ export async function getCachedAnalysis(marketType: MarketType, ticker: string, 
         if (report) {
             const age = Date.now() - report.createdAt.getTime();
             if (age < cacheTTL) {
-                console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDate} (${phase}) from MongoDB`);
+                console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase}) from MongoDB`);
                 return {
                     content: report.content,
                     proposal: report.proposal as "買入" | "持有" | "賣出" | null,
@@ -61,7 +61,7 @@ export async function getCachedAnalysis(marketType: MarketType, ticker: string, 
                     rawData: report.rawData,
                 };
             } else {
-                console.log(`⌛ MongoDB cache expired for ${analysisType} analysis for ${ticker} on ${tradingDate} (${phase})`);
+                console.log(`⌛ MongoDB cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase})`);
             }
         }
 
@@ -74,15 +74,15 @@ export async function getCachedAnalysis(marketType: MarketType, ticker: string, 
 
 export function saveCachedAnalysis(marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, result: any, round?: number): void {
     try {
-        const { phase, tradingDate } = getMarketPhase(marketType, analysisTime);
+        const { phase, tradingDateStr } = getMarketPhase(marketType, analysisTime);
         const roundSuffix = round !== undefined ? `_round${round}` : "";
-        const cacheFilePath = path.join(__dirname, "..", "logs", marketType, ticker, tradingDate, phase, `${analysisType}_report${roundSuffix}.json`);
+        const cacheFilePath = path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr, phase, `${analysisType}_report${roundSuffix}.json`);
         const cacheDir = path.dirname(cacheFilePath);
         if (!fs.existsSync(cacheDir)) {
             fs.mkdirSync(cacheDir, { recursive: true });
         }
         fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), "utf-8");
-        console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${tradingDate} (${phase})${round !== undefined ? ` (round ${round})` : ""}`);
+        console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${tradingDateStr} (${phase})${round !== undefined ? ` (round ${round})` : ""}`);
     } catch (error) {
         console.error(`❌ Failed to save file cache for ${analysisType}:`, error);
     }

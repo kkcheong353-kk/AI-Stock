@@ -1,4 +1,4 @@
-import { AnalysisContext, TokenUsage, MarketType, WorkflowStep } from "@/types";
+import { AnalysisContext, TokenUsage, MarketType, WorkflowStep, MarketContext } from "@/types";
 import { TokenTracker } from "@/utils";
 import { MARKET_CONFIGS, createQuickThinkingLLM, createDeepThinkingLLM } from "@/config";
 
@@ -6,18 +6,18 @@ import { generateWorkflow } from "./generators";
 import { updateRequestStatus } from "./managers";
 
 // Background analysis processing function
-export async function processAnalysis(requestId: string, ticker: string, analysisTime: Date, marketType: MarketType, workflow: WorkflowStep[]): Promise<void> {
+export async function processAnalysis(requestId: string, ticker: string, analysisTime: Date, marketContext: MarketContext, workflow: WorkflowStep[]): Promise<void> {
     const startTime = Date.now();
     const tokenTracker = new TokenTracker();
 
     try {
-        console.log(`🚀 [${requestId}] Starting background analysis for ${ticker} at ${analysisTime.toISOString()} (${marketType})`);
+        console.log(`🚀 [${requestId}] Starting background analysis for ${ticker} at ${analysisTime.toISOString()} (${marketContext.marketType})`);
 
         // Update status to processing
-        await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { ticker, date: analysisTime.toISOString(), marketType } });
+        await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { ticker, date: analysisTime.toISOString(), marketType: marketContext.marketType } });
 
         // Get market config
-        const marketConfig = MARKET_CONFIGS[marketType];
+        const marketConfig = MARKET_CONFIGS[marketContext.marketType];
 
         // Create LLM instances (using getLLM helper if available, or create directly)
         // Assuming getLLM wraps createQuickThinkingLLM/createDeepThinkingLLM or similar logic
@@ -32,6 +32,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
             ticker,
             analysisTime,
             marketConfig,
+            market: marketContext, // Nested MarketContext
             requestId,
             tokenTracker,
             workflow, // Add workflow to context

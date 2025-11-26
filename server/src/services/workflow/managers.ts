@@ -11,7 +11,7 @@ statusEmitter.setMaxListeners(100);
 
 export async function saveReportDual(requestId: string | undefined, marketType: MarketType, ticker: string, analysisTime: Date, analysisType: string, result: any, round?: number): Promise<void> {
     try {
-        const { phase, tradingDate } = getMarketPhase(marketType, analysisTime);
+        const { phase, tradingDate, tradingDateStr, marketDate, marketDateStr } = getMarketPhase(marketType, analysisTime);
         const phaseTimestamp = formatHourMinute(analysisTime, MARKET_CHARACTERISTICS[marketType].timezone);
 
         // 如果有 requestId，保存到 MongoDB
@@ -19,7 +19,10 @@ export async function saveReportDual(requestId: string | undefined, marketType: 
             const reportData = {
                 requestId,
                 ticker,
-                date: formatDateToString(analysisTime), // Store as YYYY-MM-DD string
+                tradingDate, // Standardized Date (UTC 00:00:00)
+                tradingDateStr, // Standardized YYYY-MM-DD
+                marketDate, // Local market time (Date object)
+                marketDateStr, // Local market time YYYY-MM-DD HH:mm:ss
                 marketType,
                 marketPhase: phase,
                 phaseTimestamp,

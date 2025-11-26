@@ -1,11 +1,16 @@
 import mongoose from "mongoose";
+import { MarketType } from "@/types";
 
 export const RequestSchema = new mongoose.Schema(
     {
         requestId: { type: String, required: true, unique: true },
         ticker: { type: String, required: true, index: true },
-        date: { type: String, required: true },
-        marketType: { type: String, required: true },
+
+        tradingDate: { type: Date, required: true }, // Standardized Date (UTC 00:00:00)
+        tradingDateStr: { type: String, required: true }, // Standardized YYYY-MM-DD
+        marketDate: { type: Date, required: true }, // Local market time (Date object)
+        marketDateStr: { type: String, required: true }, // Local market time YYYY-MM-DD HH:mm:ss
+        marketType: { type: String, required: true, enum: Object.values(MarketType) },
         status: { type: String, required: true, default: "pending" },
         progress: { type: Number, default: 0 },
         workflow: [

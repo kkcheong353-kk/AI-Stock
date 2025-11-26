@@ -1,4 +1,4 @@
-import { MarketType, MarketPhase, LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult } from "@/types";
+import { MarketType, MarketPhase, LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult, MarketContext } from "@/types";
 import { MARKET_CHARACTERISTICS } from "@/config/marketConfigs";
 import { format, toZonedTime } from "date-fns-tz";
 
@@ -44,27 +44,35 @@ export function getTradingDate(marketTime: Date): string {
 /**
  * Determines the market phase, trading date, and cache TTL.
  */
-export function getMarketPhase(marketType: MarketType, analysisTime: Date) {
+export function getMarketPhase(marketType: MarketType, analysisTime: Date): MarketContext {
     const config = MARKET_CHARACTERISTICS[marketType];
     if (!config) {
         throw new Error(`Unknown market type: ${marketType}`);
     }
 
+    const marketTime = convertToTimezone(analysisTime, config.timezone);
+    const marketDateStr = format(marketTime, "yyyy-MM-dd"); // Local market date only (consistent with marketDate)
+    const marketDate = new Date(marketDateStr); // Normalized to midnight (UTC 00:00:00)
+
     // 1. Handle 24/7 Markets (Crypto, Commodity)
     if (config.is24x7) {
+        const tradingDateStr = formatDateToString(analysisTime);
         return {
+            marketType,
             phase: MarketPhase.INTRADAY, // Always intraday-like
-            tradingDate: formatDateToString(analysisTime), // UTC or relevant timezone date
+            tradingDate: new Date(tradingDateStr), // UTC 00:00:00
+            tradingDateStr,
+            marketDate,
+            marketDateStr,
             description: "24/7 Market",
             cacheTTL: 5 * 60 * 1000, // 5 minutes fixed TTL
         };
     }
 
     // 2. Handle Stock Markets (US, HK, CN)
-    const marketTime = convertToTimezone(analysisTime, config.timezone);
-    const tradingDate = getTradingDate(marketTime);
-    const timeStr = formatHourMinute(analysisTime, config.timezone);
+    const timeStr = format(marketTime, "HH:mm");
     const currentMinutes = parseTimeOfDay(timeStr);
+    const dayOfWeek = marketTime.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
 
     const preMarketStart = parseTimeOfDay(config.preMarketStart || "00:00");
     const marketOpen = parseTimeOfDay(config.marketOpen);
@@ -74,38 +82,72 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date) {
     let phase: MarketPhase;
     let description: string;
     let cacheTTL: number;
+    let tradingDateStr = format(marketTime, "yyyy-MM-dd"); // Default to current calendar date
 
-    if (currentMinutes >= preMarketStart && currentMinutes < marketOpen) {
-        // Pre-market
+    // Check for Weekend (Saturday/Sunday)
+    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+    if (isWeekend) {
+        // Weekend Logic: Roll to Next Monday
+        const daysToAdd = dayOfWeek === 6 ? 2 : 1; // Sat -> +2 (Mon), Sun -> +1 (Mon)
+        const nextMonday = new Date(marketTime);
+        nextMonday.setDate(marketTime.getDate() + daysToAdd);
+        tradingDateStr = format(nextMonday, "yyyy-MM-dd");
+
         phase = MarketPhase.PRE_MARKET;
-        description = "Pre-market";
-        cacheTTL = 10 * 60 * 1000; // 10 mins
-    } else if (currentMinutes >= marketOpen && currentMinutes < marketClose) {
-        // Intraday
-        phase = MarketPhase.INTRADAY;
-        description = "Intraday";
-        cacheTTL = 5 * 60 * 1000; // 5 mins
-    } else if (currentMinutes >= marketClose && currentMinutes < postMarketEnd) {
-        // Post-market
-        phase = MarketPhase.POST_MARKET;
-        description = "Post-market";
-        cacheTTL = 10 * 60 * 1000; // 10 mins
+        description = "Weekend (Next Monday Prep)";
+        cacheTTL = 2 * 60 * 60 * 1000; // 2 hours TTL for weekend updates
     } else {
-        // Closed / Overnight
-        phase = MarketPhase.POST_MARKET; // Treat as closed/post-market
-        description = "Market Closed";
-        cacheTTL = 24 * 60 * 60 * 1000; // Long TTL (24h) until next pre-market
+        // Weekday Logic
+        if (currentMinutes >= preMarketStart && currentMinutes < marketOpen) {
+            // Pre-market
+            phase = MarketPhase.PRE_MARKET;
+            description = "Pre-market";
+            cacheTTL = 10 * 60 * 1000; // 10 mins
+        } else if (currentMinutes >= marketOpen && currentMinutes < marketClose) {
+            // Intraday
+            phase = MarketPhase.INTRADAY;
+            description = "Intraday";
+            cacheTTL = 5 * 60 * 1000; // 5 mins
+        } else if (currentMinutes >= marketClose && currentMinutes < postMarketEnd) {
+            // Post-market
+            phase = MarketPhase.POST_MARKET;
+            description = "Post-market";
+            cacheTTL = 10 * 60 * 1000; // 10 mins
+        } else {
+            // Closed / Overnight (> PostMarketEnd)
+            // Roll to Next Trading Day
+            const isFriday = dayOfWeek === 5;
+            const daysToAdd = isFriday ? 3 : 1; // Fri -> +3 (Mon), Mon-Thu -> +1 (Next Day)
+
+            const nextTradingDay = new Date(marketTime);
+            nextTradingDay.setDate(marketTime.getDate() + daysToAdd);
+            tradingDateStr = format(nextTradingDay, "yyyy-MM-dd");
+
+            phase = MarketPhase.PRE_MARKET;
+            description = "Market Closed (Next Day Prep)";
+
+            if (isFriday) {
+                // Friday Night -> Weekend Logic (Short TTL)
+                cacheTTL = 2 * 60 * 60 * 1000; // 2 hours
+            } else {
+                // Weekday Night -> Long TTL
+                cacheTTL = 12 * 60 * 60 * 1000; // 12 hours
+            }
+        }
     }
 
     return {
+        marketType,
         phase,
-        tradingDate,
+        tradingDate: new Date(tradingDateStr), // Normalized Date object
+        tradingDateStr,
+        marketDate,
+        marketDateStr,
         description,
         cacheTTL,
     };
 }
-
-// --- Response Processing Helpers ---
 
 // Helper function to safely extract token usage from LangChain response
 export function extractTokenUsage(result: LangChainResponse): TokenUsage {

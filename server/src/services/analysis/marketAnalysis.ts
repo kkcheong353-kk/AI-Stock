@@ -8,12 +8,12 @@ import { saveReportDual } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
-    const { llm, ticker, analysisTime, marketConfig, requestId, tokenTracker } = ctx;
+    const { llm, ticker, analysisTime, marketConfig, market, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "market";
     const modelType = step.params?.modelType || "quick";
     const selectedLlm = llm[modelType];
 
-    const dateStr = formatDateToString(analysisTime);
+    const dateStr = market.tradingDateStr;
 
     // 檢查快取
     const cachedResult = await getCachedAnalysis(marketConfig.type, ticker, analysisTime, analysisType);

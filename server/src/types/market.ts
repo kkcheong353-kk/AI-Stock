@@ -28,3 +28,14 @@ export interface MarketCharacteristics {
     postMarketEnd?: string; // HH:MM
     is24x7: boolean;
 }
+
+export interface MarketContext {
+    marketType: MarketType;
+    phase: MarketPhase;
+    tradingDate: Date;
+    tradingDateStr: string;
+    marketDate: Date;
+    marketDateStr: string;
+    cacheTTL: number;
+    description?: string;
+}

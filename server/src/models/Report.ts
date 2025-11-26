@@ -1,11 +1,16 @@
 import mongoose from "mongoose";
+import { MarketType } from "@/types";
 
 export const ReportSchema = new mongoose.Schema(
     {
         requestId: { type: String, required: true },
         ticker: { type: String, required: true },
-        date: { type: String, required: true },
-        marketType: { type: String, required: true },
+
+        tradingDate: { type: Date, required: true }, // Standardized Date (UTC 00:00:00)
+        tradingDateStr: { type: String, required: true }, // Standardized YYYY-MM-DD
+        marketDate: { type: Date, required: true }, // Local market time (Date object)
+        marketDateStr: { type: String, required: true }, // Local market time YYYY-MM-DD HH:mm:ss
+        marketType: { type: String, required: true, enum: Object.values(MarketType) },
         marketPhase: { type: String, enum: ["pre-market", "intraday", "post-market"], default: null },
         phaseTimestamp: { type: String, default: null }, // e.g., "09:45"
         analysisType: { type: String, required: true },
@@ -29,7 +34,7 @@ export const ReportSchema = new mongoose.Schema(
 );
 
 // 複合索引，加速查詢
-ReportSchema.index({ ticker: 1, date: 1, analysisType: 1, round: 1 });
+ReportSchema.index({ ticker: 1, tradingDate: 1, analysisType: 1, round: 1 });
 ReportSchema.index({ requestId: 1 });
 ReportSchema.index({ marketPhase: 1 }); // Useful for querying by phase
 

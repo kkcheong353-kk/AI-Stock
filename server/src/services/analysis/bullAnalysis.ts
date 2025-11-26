@@ -1,6 +1,6 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
@@ -15,9 +15,11 @@ export const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Pro
 
     // 檢查快取 - 基於輪次
     const cachedResult = await getCachedAnalysis(market, ticker, analysisType, roundCount);
-    if (cachedResult) {
+    const { isComplete } = validateCachedResult(cachedResult);
+
+    if (isComplete) {
         console.log(`📂 Returning cached ${analysisType} analysis for ${ticker} on ${dateStr} (round ${roundCount})`);
-        return cachedResult;
+        return cachedResult!;
     }
 
     if (ENV.VIRTUAL_MODE_BULL) {

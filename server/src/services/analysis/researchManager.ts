@@ -1,6 +1,6 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { saveReportDual, getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
 import { ENV } from "@/config";
 
@@ -17,9 +17,11 @@ export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep):
     const fundamentalsReport = getReportFromWorkflow(workflow, "fundamentals");
     // 檢查快取
     const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
-    if (cachedResult) {
+    const { isComplete } = validateCachedResult(cachedResult);
+
+    if (isComplete) {
         console.log(`📂 Returning cached ${analysisType} for ${ticker} on ${dateStr}`);
-        return cachedResult;
+        return cachedResult!;
     }
 
     if (ENV.VIRTUAL_MODE_RESEARCH_MANAGER) {

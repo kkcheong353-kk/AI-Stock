@@ -1,5 +1,5 @@
 // File utilities
-export { saveDataToFile, getCachedAnalysis, saveCachedAnalysis } from "./fileUtils";
+export { getCachedAnalysis, saveCachedAnalysis } from "./fileUtils";
 
 // Helper functions
 export {

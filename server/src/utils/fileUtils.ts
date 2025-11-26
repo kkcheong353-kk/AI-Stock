@@ -3,14 +3,6 @@ import path from "path";
 import { AnalysisResult, MarketType, ProposalType, MarketContext } from "@/types";
 import { Report } from "@/models/Report";
 
-export function saveDataToFile(data: any, filePath: string): void {
-    const dir = path.dirname(filePath);
-    if (!fs.existsSync(dir)) {
-        fs.mkdirSync(dir, { recursive: true });
-    }
-    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf-8");
-}
-
 export async function getCachedAnalysis(market: MarketContext, ticker: string, analysisType: string, round?: number): Promise<AnalysisResult | null> {
     try {
         const { phase, tradingDateStr, cacheTTL, marketType } = market;

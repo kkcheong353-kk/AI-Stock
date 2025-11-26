@@ -1,7 +1,6 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString, extractResponseMetadata, formatDateToString } from "@/utils";
-import { saveReportDual } from "@/services/workflow/managers";
+import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString, extractResponseMetadata, formatDateToString } from "@/utils";
 import { getNewsTool, getGlobalNewsTool } from "@/services/tools";
 import { ENV } from "@/config";
 
@@ -14,7 +13,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
     const dateStr = market.marketDateStr;
 
     // 檢查快取 (包含完整分析和 Early Save)
-    const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
+    const cachedResult = await getAnalysisCache(market, ticker, analysisType);
     const { isComplete, rawData } = validateCachedResult(cachedResult, ["companyNews", "globalNews"]);
 
     let companyNews: any = undefined;
@@ -116,7 +115,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                     globalNews: typeof globalNews === "string" ? globalNews : JSON.stringify(globalNews),
                 },
             };
-            await saveReportDual(requestId, market, ticker, analysisType, partialResult);
+            await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
             console.log(`💾 Saved raw data via Early Save (MongoDB + Local File)`);
         } else {
             console.log(`📂 Using cached news data from Early Save`);
@@ -189,7 +188,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`📝 News analysis generated`);
 
         // 保存快取
-        await saveReportDual(requestId, market, ticker, analysisType, analysisResult);
+        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
 
         return analysisResult;
     } catch (error) {

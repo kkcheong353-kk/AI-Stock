@@ -2,8 +2,7 @@ import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { routeToVendor } from "@/integrations";
 
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString } from "@/utils";
-import { saveReportDual } from "@/services/workflow";
+import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString } from "@/utils";
 import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/services/tools";
 import { ENV } from "@/config";
 
@@ -16,7 +15,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
     const dateStr = market.marketDateStr;
 
     // 檢查快取 (包含完整分析和 Early Save)
-    const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
+    const cachedResult = await getAnalysisCache(market, ticker, analysisType);
     const { isComplete, rawData } = validateCachedResult(cachedResult, ["fundamentals", "balanceSheet", "cashflow", "incomeStatement"]);
 
     let fundamentals: any = undefined;
@@ -122,7 +121,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
                     incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
                 },
             };
-            await saveReportDual(requestId, market, ticker, analysisType, partialResult);
+            await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
             console.log(`💾 Saved raw data via Early Save (MongoDB + Local File)`);
         } else {
             console.log(`📂 Using cached fundamentals data from Early Save`);
@@ -212,7 +211,7 @@ ${market.config.category === "stock" ? "損益表：" : market.config.category =
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, market, ticker, analysisType, analysisResult);
+        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
 
         return analysisResult;
     } catch (error) {

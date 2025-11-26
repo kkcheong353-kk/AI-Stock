@@ -1,7 +1,7 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
-import { saveReportDual, getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
+import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
@@ -14,7 +14,7 @@ export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Pro
     const dateStr = market.marketDateStr;
 
     // 檢查快取 - 基於輪次
-    const cachedResult = await getCachedAnalysis(market, ticker, analysisType, roundCount);
+    const cachedResult = await getAnalysisCache(market, ticker, analysisType, roundCount);
     const { isComplete } = validateCachedResult(cachedResult);
 
     if (isComplete) {
@@ -138,7 +138,7 @@ SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, market, ticker, analysisType, analysisResult, roundCount);
+        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId, round: roundCount });
 
         return analysisResult;
     } catch (error) {

@@ -1,7 +1,7 @@
 import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
-import { getCachedAnalysis, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
-import { saveReportDual, getReportFromWorkflow } from "@/services/workflow";
+import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
+import { getReportFromWorkflow } from "@/services/workflow";
 import { ENV } from "@/config";
 
 export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
@@ -13,7 +13,7 @@ export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
     const dateStr = market.marketDateStr;
 
     // 檢查快取
-    const cachedResult = await getCachedAnalysis(market, ticker, analysisType);
+    const cachedResult = await getAnalysisCache(market, ticker, analysisType);
     const { isComplete } = validateCachedResult(cachedResult);
 
     if (isComplete) {
@@ -144,7 +144,7 @@ TRADER ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveReportDual(requestId, market, ticker, analysisType, analysisResult);
+        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
 
         return analysisResult;
     } catch (error) {

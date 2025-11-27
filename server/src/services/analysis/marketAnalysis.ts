@@ -41,6 +41,77 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         const duration = Date.now() - startTime;
         console.log(`✅ Market analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
+        // 生成模擬的 CSV 股票數據
+        const mockStockData = `timestamp,open,high,low,close,volume
+2025-11-20,150.00,152.50,149.00,151.20,1000000
+2025-11-21,151.20,153.00,150.50,152.80,1100000
+2025-11-22,152.80,154.50,152.00,153.50,1050000
+2025-11-23,153.50,155.00,153.00,154.20,1200000
+2025-11-24,154.20,156.00,153.50,155.50,1150000
+2025-11-25,155.50,157.00,155.00,156.20,1300000`;
+
+        // 生成模擬的技術指標 JSON 數據
+        const mockIndicators = JSON.stringify({
+            ema: [
+                { timestamp: "2025-11-20", value: 150.5 },
+                { timestamp: "2025-11-21", value: 151.8 },
+                { timestamp: "2025-11-22", value: 152.9 },
+                { timestamp: "2025-11-23", value: 153.7 },
+                { timestamp: "2025-11-24", value: 154.6 },
+                { timestamp: "2025-11-25", value: 155.4 },
+            ],
+            sma: [
+                { timestamp: "2025-11-20", value: 150.0 },
+                { timestamp: "2025-11-21", value: 151.0 },
+                { timestamp: "2025-11-22", value: 152.0 },
+                { timestamp: "2025-11-23", value: 153.0 },
+                { timestamp: "2025-11-24", value: 154.0 },
+                { timestamp: "2025-11-25", value: 155.0 },
+            ],
+            rsi: [
+                { timestamp: "2025-11-20", value: 60 },
+                { timestamp: "2025-11-21", value: 62 },
+                { timestamp: "2025-11-22", value: 64 },
+                { timestamp: "2025-11-23", value: 65 },
+                { timestamp: "2025-11-24", value: 66 },
+                { timestamp: "2025-11-25", value: 65 },
+            ],
+            atr: [
+                { timestamp: "2025-11-20", value: 2.5 },
+                { timestamp: "2025-11-21", value: 2.3 },
+                { timestamp: "2025-11-22", value: 2.4 },
+                { timestamp: "2025-11-23", value: 2.2 },
+                { timestamp: "2025-11-24", value: 2.3 },
+                { timestamp: "2025-11-25", value: 2.1 },
+            ],
+            bollinger: {
+                upper: [
+                    { timestamp: "2025-11-20", value: 155.0 },
+                    { timestamp: "2025-11-21", value: 156.0 },
+                    { timestamp: "2025-11-22", value: 157.0 },
+                    { timestamp: "2025-11-23", value: 158.0 },
+                    { timestamp: "2025-11-24", value: 159.0 },
+                    { timestamp: "2025-11-25", value: 160.0 },
+                ],
+                middle: [
+                    { timestamp: "2025-11-20", value: 150.0 },
+                    { timestamp: "2025-11-21", value: 151.0 },
+                    { timestamp: "2025-11-22", value: 152.0 },
+                    { timestamp: "2025-11-23", value: 153.0 },
+                    { timestamp: "2025-11-24", value: 154.0 },
+                    { timestamp: "2025-11-25", value: 155.0 },
+                ],
+                lower: [
+                    { timestamp: "2025-11-20", value: 145.0 },
+                    { timestamp: "2025-11-21", value: 146.0 },
+                    { timestamp: "2025-11-22", value: 147.0 },
+                    { timestamp: "2025-11-23", value: 148.0 },
+                    { timestamp: "2025-11-24", value: 149.0 },
+                    { timestamp: "2025-11-25", value: 150.0 },
+                ],
+            },
+        });
+
         const virtualResult = {
             content:
                 `市場分析報告 (${ticker}, ${dateStr})：\n\n技術指標顯示市場趨勢向上，RSI 指標顯示適度買入信號。移動平均線呈現金叉形態，預計短期內有上漲機會。` +
@@ -52,8 +123,8 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 avgLogprobs: 0,
             },
             rawData: {
-                stockData: `模擬股票數據 (${ticker})：\n- 日期範圍：過去3個月\n- 平均價格：150美元\n- 波動性：中度\n- 成交量：每日100萬股`,
-                indicators: `模擬技術指標數據 (${ticker})：\n- RSI: 65 (適度買入)\n- MACD: 上升趨勢\n- 移動平均: 金叉形態\n- 布林帶: 價格在中間線附近\n- ATR: 適中波動性`,
+                stockData: mockStockData,
+                indicators: mockIndicators,
             },
         };
 
@@ -289,4 +360,3 @@ ${market.config.category === "stock" ? "股票" : market.config.category === "co
         throw error;
     }
 };
-

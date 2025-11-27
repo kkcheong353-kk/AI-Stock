@@ -41,6 +41,62 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         const duration = Date.now() - startTime;
         console.log(`✅ News analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
+        // 生成模擬的公司新聞 JSON 數據
+        const mockCompanyNews = JSON.stringify({
+            feed: [
+                {
+                    title: `${ticker} 季度業績超預期`,
+                    url: "https://example.com/news1",
+                    time_published: "20251125T100000",
+                    summary: "公司公布的季度財報顯示營收和利潤均超出市場預期，推動股價上漲。",
+                    banner_image: "",
+                    source: "財經日報",
+                    overall_sentiment_label: "Bullish",
+                    authors: ["財經編輯"],
+                    topics: [{ topic: "earnings", relevance_score: "0.9" }],
+                },
+                {
+                    title: `分析師上調 ${ticker} 目標價`,
+                    url: "https://example.com/news2",
+                    time_published: "20251124T140000",
+                    summary: "多家投資銀行分析師上調目標價，看好公司未來發展前景。",
+                    banner_image: "",
+                    source: "投資週刊",
+                    overall_sentiment_label: "Somewhat-Bullish",
+                    authors: ["市場分析師"],
+                    topics: [{ topic: "analyst_rating", relevance_score: "0.85" }],
+                },
+            ],
+        });
+
+        // 生成模擬的全球新聞 JSON 數據
+        const mockGlobalNews = JSON.stringify({
+            feed: [
+                {
+                    title: "全球經濟數據顯示復甦跡象",
+                    url: "https://example.com/global1",
+                    time_published: "20251125T080000",
+                    summary: "最新經濟數據顯示全球經濟正在逐步復甦，市場信心增強。",
+                    banner_image: "",
+                    source: "國際財經",
+                    overall_sentiment_label: "Bullish",
+                    authors: ["經濟記者"],
+                    topics: [{ topic: "economy_macro", relevance_score: "0.95" }],
+                },
+                {
+                    title: "科技股表現強勁",
+                    url: "https://example.com/global2",
+                    time_published: "20251124T160000",
+                    summary: "科技板塊持續領漲市場，投資者對科技股前景保持樂觀。",
+                    banner_image: "",
+                    source: "科技財經",
+                    overall_sentiment_label: "Somewhat-Bullish",
+                    authors: ["科技編輯"],
+                    topics: [{ topic: "technology", relevance_score: "0.88" }],
+                },
+            ],
+        });
+
         const virtualResult = {
             content:
                 `新聞分析報告 (${ticker}, ${dateStr})：\n\n公司近期新聞顯示市場信心良好，預計對股價有正面影響。新聞情緒分析顯示 70% 為正面消息。` +
@@ -52,8 +108,8 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 avgLogprobs: 0,
             },
             rawData: {
-                companyNews: `模擬公司新聞數據 (${ticker}, ${dateStr})：\n- 公司宣布季度業績優於預期\n- 市場分析師上調目標價\n- 新產品發布獲得積極反響`,
-                globalNews: `模擬全球新聞數據 (${dateStr})：\n- 全球經濟數據顯示復甦跡象\n- 央行政策會議關注點\n- 科技股表現強勁`,
+                companyNews: mockCompanyNews,
+                globalNews: mockGlobalNews,
             },
         };
 
@@ -196,4 +252,3 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         throw error;
     }
 };
-

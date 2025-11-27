@@ -138,7 +138,7 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
             const metadata = step.report?.metadata;
             const metadataHtml = metadata
                 ? `
-            <div style="background: ${style.bg}; border-left: 4px solid ${style.border}; padding: 10px; margin: 10px 0; font-size: 12px; page-break-after: avoid;">
+            <div style="background: ${style.bg}; border-left: 4px solid ${style.border}; padding: 10px; margin: 10px 0; font-size: 12px;">
                 處理時間: ${formatDuration(metadata.duration)} | 
                 Token: ${formatNumber(metadata.tokenUsage.totalTokens)} | 
                 平均對數概率: ${metadata.avgLogprobs || "N/A"}
@@ -146,10 +146,10 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
                 : "";
 
             return `
-            <div id="step-${step.id}" style="margin: 30px 0;">
-                <h2 style="color: ${style.color}; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">${step.label}</h2>
+            <div id="step-${step.id}" style="margin: 30px 0; page-break-inside: avoid;">
+                <h2 style="color: ${style.color}; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin-bottom: 10px;">${step.label}</h2>
                 ${metadataHtml}
-                <div style="line-height: 1.6;">${createPaginatedContent(step.report?.content || "")}</div>
+                <div style="line-height: 1.6; margin-top: 10px;">${createPaginatedContent(step.report?.content || "")}</div>
             </div>
         `;
         })

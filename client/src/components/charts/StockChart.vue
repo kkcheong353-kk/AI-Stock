@@ -13,7 +13,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import Card from 'primevue/card'
 
 interface ChartDataPoint {
@@ -101,4 +101,10 @@ const chartOptions = computed(() => ({
         }
     }
 }))
+
+const chartRef = ref<any>(null)
+
+defineExpose({
+    chartElement: computed(() => chartRef.value?.$el)
+})
 </script>

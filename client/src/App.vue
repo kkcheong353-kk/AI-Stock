@@ -13,15 +13,22 @@
       </template>
     </Card>
 
+    <!-- Export Button -->
+    <div v-if="workflow.length > 0" class="flex justify-end mt-4">
+      <Button label="匯出 PDF" icon="pi pi-file-pdf" @click="handleExport" :loading="exporting" severity="secondary" />
+    </div>
+
     <!-- Workflow Progress -->
-    <WorkflowProgress v-if="workflow.length > 0" :workflow="workflow" :progress="progress" :status="status" class="mt-4" />
+    <WorkflowProgress v-if="workflow.length > 0" :workflow="workflow" :progress="progress" :status="status"
+      class="mt-4" />
 
     <!-- Summary Card -->
     <SummaryCard v-if="globalInfo.totalTokenUsage" :tokenUsage="globalInfo.totalTokenUsage"
       :duration="globalInfo.totalDuration" class="mt-4" />
 
     <!-- Charts -->
-    <StockChart v-if="chartSeries.length > 0" :ticker="currentTicker" :chartSeries="chartSeries" class="mt-4" />
+    <StockChart v-if="chartSeries.length > 0" ref="stockChartRef" :ticker="currentTicker" :chartSeries="chartSeries"
+      class="mt-4" />
     <RSIChart v-if="rsiSeries.length > 0" :rsiSeries="rsiSeries" class="mt-4" />
     <ATRChart v-if="atrSeries.length > 0" :atrSeries="atrSeries" class="mt-4" />
 
@@ -34,9 +41,11 @@
 import { ref } from 'vue'
 import { marked } from 'marked'
 import Card from 'primevue/card'
+import Button from 'primevue/button'
 import { useWorkflow } from '@/composables/useWorkflow'
 import { useAnalysis } from '@/composables/useAnalysis'
 import { useChart } from '@/composables/useChart'
+import { exportToPDF } from '@/utils/pdfExport'
 import AnalysisForm from '@/components/analysis/AnalysisForm.vue'
 import WorkflowProgress from '@/components/analysis/WorkflowProgress.vue'
 import SummaryCard from '@/components/layout/SummaryCard.vue'
@@ -69,12 +78,16 @@ const { chartSeries, rsiSeries, atrSeries } = useChart(workflow)
 
 // Track current ticker
 const currentTicker = ref('')
+const currentDate = ref<Date>(new Date())
+const exporting = ref(false)
+const stockChartRef = ref<any>(null)
 
 // Handle analysis request
 async function handleAnalyze(ticker: string, date: Date, marketType: string) {
   loading.value = true
   reset()
   currentTicker.value = ticker
+  currentDate.value = date
 
   try {
     const result = await startAnalysis(ticker, date, marketType)
@@ -86,6 +99,23 @@ async function handleAnalyze(ticker: string, date: Date, marketType: string) {
   } catch (error) {
     globalInfo.error = (error as Error).message
     loading.value = false
+  }
+}
+
+async function handleExport() {
+  exporting.value = true
+  try {
+    await exportToPDF(
+      currentTicker.value,
+      currentDate.value,
+      workflow.value,
+      globalInfo,
+      stockChartRef.value?.chartElement
+    )
+  } catch (error) {
+    console.error('Export failed:', error)
+  } finally {
+    exporting.value = false
   }
 }
 </script>

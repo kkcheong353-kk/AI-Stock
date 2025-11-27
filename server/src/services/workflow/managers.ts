@@ -1,12 +1,12 @@
 import { EventEmitter } from "events";
 import { TokenUsage, MarketType, MarketContext } from "@/types";
-import { Request, Report } from "@/models";
+import { TradingRequest, Report } from "@/models";
 
 // Event Emitter for real-time updates
 export const statusEmitter = new EventEmitter();
 statusEmitter.setMaxListeners(100);
 
-export async function updateRequestStatus(
+export async function updateTradingRequestStatus(
     requestId: string,
     options: {
         stepId?: string; // workflow step ID to update
@@ -23,14 +23,14 @@ export async function updateRequestStatus(
 ): Promise<void> {
     try {
         // Fetch current request to get workflow
-        const request = await Request.findOne({ requestId });
-        if (!request) {
+        const tradingRequest = await TradingRequest.findOne({ requestId });
+        if (!tradingRequest) {
             console.warn(`⚠️ Request ${requestId} not found, creating new one`);
         }
 
-        let workflow = request?.workflow || [];
-        let overallStatus = request?.status || "processing";
-        let progress = request?.progress || 0;
+        let workflow = tradingRequest?.workflow || [];
+        let overallStatus = tradingRequest?.status || "processing";
+        let progress = tradingRequest?.progress || 0;
 
         // Update specific workflow step if stepId provided
         if (options.stepId && workflow.length > 0) {
@@ -92,7 +92,7 @@ export async function updateRequestStatus(
         }
 
         // Update in MongoDB
-        await Request.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
+        await TradingRequest.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
         console.log(
             `📊 Updated request ${requestId}: ${overallStatus} (${progress}%) ${options.tokenUsage ? `| Tokens: ${options.tokenUsage.totalTokens}` : ""}${
                 options.duration ? ` | Duration: ${options.duration}ms` : ""

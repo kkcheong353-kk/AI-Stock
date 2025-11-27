@@ -1,6 +1,6 @@
 import express from "express";
 import analysisRoutes from "./analysis";
-import requestsRoutes from "./requests";
+import tradingRequestsRoutes from "./tradingRequests";
 
 const router = express.Router();
 
@@ -8,6 +8,6 @@ const router = express.Router();
 router.use("/", analysisRoutes);
 
 // Mount requests routes
-router.use("/", requestsRoutes);
+router.use("/", tradingRequestsRoutes);
 
 export default router;

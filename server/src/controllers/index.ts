@@ -1,2 +1,2 @@
 export { analysisController } from "./analysisController";
-export { getRequests } from "./requestsController";
+export { getTradingRequests } from "./tradingRequestController";

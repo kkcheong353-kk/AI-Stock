@@ -2,17 +2,17 @@
  * 歷史查詢記錄控制器
  * 處理歷史查詢記錄的相關業務邏輯
  */
-import { Request } from "@/models";
-import { Request as ExpressRequest, Response } from "express";
+import { TradingRequest } from "@/models";
+import { Request, Response } from "express";
 
 /**
  * 獲取所有歷史查詢記錄
- * GET /requests
+ * GET /tradingRequests
  */
-export const getRequests = async (req: ExpressRequest, res: Response) => {
+export const getTradingRequests = async (req: Request, res: Response) => {
     try {
         // 查詢所有請求記錄，按創建時間降序排列
-        const requests = await Request.find({})
+        const tradingRequests = await TradingRequest.find({})
             .sort({ createdAt: -1 })
             .select({
                 requestId: 1,
@@ -26,20 +26,20 @@ export const getRequests = async (req: ExpressRequest, res: Response) => {
             });
 
         // 格式化數據以匹配前端接口
-        const formattedRequests = requests.map(request => ({
-            requestId: request.requestId,
-            ticker: request.ticker,
-            tradingDateStr: request.tradingDateStr,
-            marketType: request.marketType,
-            status: request.status,
-            progress: request.progress || 0,
-            createdAt: request.createdAt?.toISOString() || new Date().toISOString()
+        const formattedTradingRequests = tradingRequests.map(tradingRequest => ({
+            requestId: tradingRequest.requestId,
+            ticker: tradingRequest.ticker,
+            tradingDateStr: tradingRequest.tradingDateStr,
+            marketType: tradingRequest.marketType,
+            status: tradingRequest.status,
+            progress: tradingRequest.progress || 0,
+            createdAt: tradingRequest.createdAt?.toISOString() || new Date().toISOString()
         }));
 
         res.json({
             success: true,
-            data: formattedRequests,
-            count: formattedRequests.length
+            data: formattedTradingRequests,
+            count: formattedTradingRequests.length
         });
 
     } catch (error) {

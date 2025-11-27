@@ -3,7 +3,7 @@ import { TokenTracker } from "@/utils";
 import { createQuickThinkingLLM, createDeepThinkingLLM } from "@/config";
 
 import { generateWorkflow } from "./generators";
-import { updateRequestStatus } from "./managers";
+import { updateTradingRequestStatus } from "./managers";
 
 // Background analysis processing function
 export async function processAnalysis(requestId: string, ticker: string, analysisTime: Date, marketContext: MarketContext, workflow: WorkflowStep[]): Promise<void> {
@@ -14,7 +14,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
         console.log(`🚀 [${requestId}] Starting background analysis for ${ticker} at ${analysisTime.toISOString()} (${marketContext.marketType})`);
 
         // Update status to processing
-        await updateRequestStatus(requestId, {
+        await updateTradingRequestStatus(requestId, {
             duration: Date.now() - startTime,
             tokenUsage: tokenTracker.get(),
             payload: { ticker, date: analysisTime.toISOString(), marketType: marketContext.marketType },
@@ -44,7 +44,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
             console.log(`▶️ Executing step: ${step.label} (${step.analysisType})`);
 
             // Update step status to processing
-            await updateRequestStatus(requestId, {
+            await updateTradingRequestStatus(requestId, {
                 stepId: step.id,
                 stepStatus: "processing",
                 duration: Date.now() - startTime,
@@ -56,7 +56,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
                 const report = await step.handler(context, step);
 
                 // Update step status to completed with report
-                await updateRequestStatus(requestId, {
+                await updateTradingRequestStatus(requestId, {
                     stepId: step.id,
                     stepStatus: "completed",
                     report: report,
@@ -71,7 +71,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
                 console.error(`❌ Step ${step.id} (${step.label}) failed:`, stepError);
 
                 // Update step status to failed
-                await updateRequestStatus(requestId, {
+                await updateTradingRequestStatus(requestId, {
                     stepId: step.id,
                     stepStatus: "failed",
                     error: (stepError as Error).message,
@@ -88,7 +88,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
         }
 
         // Complete - send final finish event with all data
-        await updateRequestStatus(requestId, {
+        await updateTradingRequestStatus(requestId, {
             eventType: "finish",
             tokenUsage: tokenTracker.get(),
             duration: Date.now() - startTime,
@@ -98,6 +98,6 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
     } catch (error) {
         const duration = Date.now() - startTime;
         console.error(`❌ [${requestId}] Analysis failed after ${duration}ms:`, error);
-        await updateRequestStatus(requestId, { eventType: "error", error: (error as Error).message, duration: Date.now() - startTime, tokenUsage: tokenTracker.get() });
+        await updateTradingRequestStatus(requestId, { eventType: "error", error: (error as Error).message, duration: Date.now() - startTime, tokenUsage: tokenTracker.get() });
     }
 }

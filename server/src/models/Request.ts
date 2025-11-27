@@ -8,10 +8,10 @@ export const RequestSchema = new mongoose.Schema(
 
         tradingDate: { type: Date, required: true }, // Standardized Date (UTC 00:00:00)
         tradingDateStr: { type: String, required: true }, // Standardized YYYY-MM-DD
-        marketDate: { type: Date, required: true }, // Local market time (Date object)
+        marketDate: { type: Date, required: true, index: true }, // Local market time (Date object)
         marketDateStr: { type: String, required: true }, // Local market time YYYY-MM-DD HH:mm:ss
-        marketType: { type: String, required: true, enum: Object.values(MarketType) },
-        status: { type: String, required: true, default: "pending" },
+        marketType: { type: String, required: true, enum: Object.values(MarketType), index: true },
+        status: { type: String, required: true, default: "pending", index: true },
         progress: { type: Number, default: 0 },
         workflow: [
             {
@@ -39,5 +39,8 @@ export const RequestSchema = new mongoose.Schema(
     },
     { timestamps: true }
 );
+
+// Add compound index for ticker, trading date, and market type queries
+RequestSchema.index({ ticker: 1, tradingDate: 1, marketType: 1 });
 
 export const Request = mongoose.model("Request", RequestSchema);

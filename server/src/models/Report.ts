@@ -37,5 +37,8 @@ export const ReportSchema = new mongoose.Schema(
 ReportSchema.index({ ticker: 1, tradingDate: 1, analysisType: 1, round: 1 });
 ReportSchema.index({ requestId: 1 });
 ReportSchema.index({ marketPhase: 1 }); // Useful for querying by phase
+ReportSchema.index({ marketType: 1 }); // Useful for querying by market type
+ReportSchema.index({ proposal: 1 }); // Useful for querying by proposal type
+ReportSchema.index({ riskLevel: 1 }); // Useful for querying by risk level
 
 export const Report = mongoose.model("Report", ReportSchema);

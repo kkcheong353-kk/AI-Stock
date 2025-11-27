@@ -36,7 +36,14 @@
             </div>
           </template>
 
-          <Column field="ticker" header="股票代碼" sortable style="width: 120px">
+          <Column field="marketType" header="市場" sortable style="width: 100px">
+            <template #body="slotProps">
+              <Tag :value="getMarketTypeLabel(slotProps.data.marketType)"
+                :severity="getMarketTypeSeverity(slotProps.data.marketType)" />
+            </template>
+          </Column>
+
+          <Column field="ticker" header="代碼" sortable style="width: 120px">
             <template #body="slotProps">
               <span class="font-mono font-bold">{{ slotProps.data.ticker }}</span>
             </template>
@@ -48,23 +55,13 @@
             </template>
           </Column>
 
-          <Column field="marketType" header="市場" sortable style="width: 100px">
+          <Column field="status" header="狀態" sortable style="width: 100px" bodyStyle="text-align:center">
             <template #body="slotProps">
-              <Tag :value="getMarketTypeLabel(slotProps.data.marketType)"
-                :severity="getMarketTypeSeverity(slotProps.data.marketType)" />
-            </template>
-          </Column>
-
-          <Column field="status" header="狀態" sortable style="width: 100px">
-            <template #body="slotProps">
-              <Tag :value="getStatusLabel(slotProps.data.status)"
+              <div v-if="slotProps.data.status === 'processing'">
+                <ProgressBar :value="slotProps.data.progress" :showValue="false" style="height: 8px" />
+              </div>
+              <Tag v-else :value="getStatusLabel(slotProps.data.status)"
                 :severity="getStatusSeverity(slotProps.data.status)" />
-            </template>
-          </Column>
-
-          <Column field="progress" header="進度" style="width: 100px">
-            <template #body="slotProps">
-              <ProgressBar :value="slotProps.data.progress" :showValue="false" style="height: 6px" />
             </template>
           </Column>
 

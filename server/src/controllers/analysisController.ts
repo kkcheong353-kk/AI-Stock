@@ -1,9 +1,9 @@
 import { Request, Response } from "express";
 import * as crypto from "crypto";
-import { TradingRequest, Report } from "@/models";
+import { AnalysisRequest, Report } from "@/models";
 import { generateWorkflow, processAnalysis, statusEmitter } from "@/services/workflow";
 import { MarketType } from "@/types";
-import { updateTradingRequestStatus } from "@/services/workflow/managers";
+import { updateAnalysisRequestStatus } from "@/services/workflow/managers";
 import { getMarketPhase } from "@/utils/helpers";
 
 export const analyzeRequest = async (req: Request, res: Response) => {
@@ -43,7 +43,7 @@ export const analyzeRequest = async (req: Request, res: Response) => {
         const workflow = generateWorkflow(marketType as MarketType);
 
         // 2. Create Request Record
-        await TradingRequest.create({
+        await AnalysisRequest.create({
             requestId,
             ticker,
             tradingDate: marketContext.tradingDate, // Standardized Date (UTC 00:00:00)
@@ -60,7 +60,7 @@ export const analyzeRequest = async (req: Request, res: Response) => {
         // 3. Start Background Processing (fire and forget)
         processAnalysis(requestId, ticker, analysisTime, marketContext, workflow).catch((err) => {
             console.error(`❌ [${requestId}] Background processing failed:`, err);
-            updateTradingRequestStatus(requestId, { error: err.message, stepStatus: "failed" });
+            updateAnalysisRequestStatus(requestId, { error: err.message, stepStatus: "failed" });
         });
 
         // 4. Return Request ID immediately
@@ -89,7 +89,7 @@ export const getStatusStream = async (req: Request, res: Response) => {
 
     try {
         // 1. Query current Request state
-        const request = await TradingRequest.findOne({ requestId });
+        const request = await AnalysisRequest.findOne({ requestId });
 
         if (!request) {
             res.write(

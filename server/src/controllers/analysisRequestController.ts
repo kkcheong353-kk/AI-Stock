@@ -2,17 +2,17 @@
  * 歷史查詢記錄控制器
  * 處理歷史查詢記錄的相關業務邏輯
  */
-import { TradingRequest } from "@/models";
+import { AnalysisRequest } from "@/models";
 import { Request, Response } from "express";
 
 /**
  * 獲取所有歷史查詢記錄
- * GET /tradingRequests
+ * GET /analysisRequests
  */
-export const getTradingRequests = async (req: Request, res: Response) => {
+export const getAnalysisRequests = async (req: Request, res: Response) => {
     try {
         // 查詢所有請求記錄，按創建時間降序排列
-        const tradingRequests = await TradingRequest.find({})
+        const analysisRequests = await AnalysisRequest.find({})
             .sort({ createdAt: -1 })
             .select({
                 requestId: 1,
@@ -26,20 +26,20 @@ export const getTradingRequests = async (req: Request, res: Response) => {
             });
 
         // 格式化數據以匹配前端接口
-        const formattedTradingRequests = tradingRequests.map(tradingRequest => ({
-            requestId: tradingRequest.requestId,
-            ticker: tradingRequest.ticker,
-            tradingDateStr: tradingRequest.tradingDateStr,
-            marketType: tradingRequest.marketType,
-            status: tradingRequest.status,
-            progress: tradingRequest.progress || 0,
-            createdAt: tradingRequest.createdAt?.toISOString() || new Date().toISOString()
+        const formattedAnalysisRequests = analysisRequests.map(analysisRequest => ({
+            requestId: analysisRequest.requestId,
+            ticker: analysisRequest.ticker,
+            tradingDateStr: analysisRequest.tradingDateStr,
+            marketType: analysisRequest.marketType,
+            status: analysisRequest.status,
+            progress: analysisRequest.progress || 0,
+            createdAt: analysisRequest.createdAt?.toISOString() || new Date().toISOString()
         }));
 
         res.json({
             success: true,
-            data: formattedTradingRequests,
-            count: formattedTradingRequests.length
+            data: formattedAnalysisRequests,
+            count: formattedAnalysisRequests.length
         });
 
     } catch (error) {

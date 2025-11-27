@@ -1,2 +1,2 @@
-export { TradingRequest } from "./TradingRequest";
+export { AnalysisRequest } from "./AnalysisRequest";
 export { Report } from "./Report";

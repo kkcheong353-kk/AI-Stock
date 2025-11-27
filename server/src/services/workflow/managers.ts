@@ -1,12 +1,12 @@
 import { EventEmitter } from "events";
 import { TokenUsage, MarketType, MarketContext } from "@/types";
-import { TradingRequest, Report } from "@/models";
+import { AnalysisRequest, Report } from "@/models";
 
 // Event Emitter for real-time updates
 export const statusEmitter = new EventEmitter();
 statusEmitter.setMaxListeners(100);
 
-export async function updateTradingRequestStatus(
+export async function updateAnalysisRequestStatus(
     requestId: string,
     options: {
         stepId?: string; // workflow step ID to update
@@ -23,14 +23,14 @@ export async function updateTradingRequestStatus(
 ): Promise<void> {
     try {
         // Fetch current request to get workflow
-        const tradingRequest = await TradingRequest.findOne({ requestId });
-        if (!tradingRequest) {
+        const analysisRequest = await AnalysisRequest.findOne({ requestId });
+        if (!analysisRequest) {
             console.warn(`⚠️ Request ${requestId} not found, creating new one`);
         }
 
-        let workflow = tradingRequest?.workflow || [];
-        let overallStatus = tradingRequest?.status || "processing";
-        let progress = tradingRequest?.progress || 0;
+        let workflow = analysisRequest?.workflow || [];
+        let overallStatus = analysisRequest?.status || "processing";
+        let progress = analysisRequest?.progress || 0;
 
         // Update specific workflow step if stepId provided
         if (options.stepId && workflow.length > 0) {
@@ -92,7 +92,7 @@ export async function updateTradingRequestStatus(
         }
 
         // Update in MongoDB
-        await TradingRequest.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
+        await AnalysisRequest.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
         console.log(
             `📊 Updated request ${requestId}: ${overallStatus} (${progress}%) ${options.tokenUsage ? `| Tokens: ${options.tokenUsage.totalTokens}` : ""}${
                 options.duration ? ` | Duration: ${options.duration}ms` : ""

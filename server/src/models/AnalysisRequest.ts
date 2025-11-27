@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { MarketType } from "@/types";
 
-export const TradingRequestSchema = new mongoose.Schema(
+export const AnalysisRequestSchema = new mongoose.Schema(
     {
         requestId: { type: String, required: true, unique: true },
         ticker: { type: String, required: true, index: true },
@@ -41,6 +41,6 @@ export const TradingRequestSchema = new mongoose.Schema(
 );
 
 // Add compound index for ticker, trading date, and market type queries
-TradingRequestSchema.index({ ticker: 1, tradingDate: 1, marketType: 1 });
+AnalysisRequestSchema.index({ ticker: 1, tradingDate: 1, marketType: 1 });
 
-export const TradingRequest = mongoose.model("TradingRequest", TradingRequestSchema);
+export const AnalysisRequest = mongoose.model("AnalysisRequest", AnalysisRequestSchema);

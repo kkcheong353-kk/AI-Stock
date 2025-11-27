@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import * as crypto from "crypto";
-import { AnalysisRequest, Report } from "@/models";
+import { AnalysisRequest, AnalysisReport } from "@/models";
 import { generateWorkflow, processAnalysis, statusEmitter } from "@/services/workflow";
 import { MarketType } from "@/types";
 import { updateAnalysisRequestStatus } from "@/services/workflow/managers";
@@ -103,7 +103,7 @@ export const getStatusStream = async (req: Request, res: Response) => {
         }
 
         // 2. Query all completed Reports
-        const reports = await Report.find({ requestId }).sort({ createdAt: 1 });
+        const reports = await AnalysisReport.find({ requestId }).sort({ createdAt: 1 });
 
         // 3. Merge workflow with reports
         const workflowWithReports = request.workflow.map((step: any) => {

@@ -1,6 +1,6 @@
 import { EventEmitter } from "events";
 import { TokenUsage, MarketType, MarketContext } from "@/types";
-import { AnalysisRequest, Report } from "@/models";
+import { AnalysisRequest, AnalysisReport } from "@/models";
 
 // Event Emitter for real-time updates
 export const statusEmitter = new EventEmitter();

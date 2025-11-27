@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { MarketType, ProposalType, MarketPhase } from "@/types";
 
-export const ReportSchema = new mongoose.Schema(
+export const AnalysisReportSchema = new mongoose.Schema(
     {
         requestId: { type: String, required: true },
         ticker: { type: String, required: true },
@@ -34,11 +34,11 @@ export const ReportSchema = new mongoose.Schema(
 );
 
 // 複合索引，加速查詢
-ReportSchema.index({ ticker: 1, tradingDate: 1, analysisType: 1, round: 1 });
-ReportSchema.index({ requestId: 1 });
-ReportSchema.index({ marketPhase: 1 }); // Useful for querying by phase
-ReportSchema.index({ marketType: 1 }); // Useful for querying by market type
-ReportSchema.index({ proposal: 1 }); // Useful for querying by proposal type
-ReportSchema.index({ riskLevel: 1 }); // Useful for querying by risk level
+AnalysisReportSchema.index({ ticker: 1, tradingDate: 1, analysisType: 1, round: 1 });
+AnalysisReportSchema.index({ requestId: 1 });
+AnalysisReportSchema.index({ marketPhase: 1 }); // Useful for querying by phase
+AnalysisReportSchema.index({ marketType: 1 }); // Useful for querying by market type
+AnalysisReportSchema.index({ proposal: 1 }); // Useful for querying by proposal type
+AnalysisReportSchema.index({ riskLevel: 1 }); // Useful for querying by risk level
 
-export const Report = mongoose.model("Report", ReportSchema);
+export const AnalysisReport = mongoose.model("AnalysisReport", AnalysisReportSchema);

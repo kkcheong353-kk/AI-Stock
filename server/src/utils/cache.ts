@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { AnalysisResult, MarketContext, ProposalType } from "@/types";
-import { Report } from "@/models/Report";
+import { AnalysisReport } from "@/models/AnalysisReport";
 import { ENV } from "@/config";
 
 // ============================================================================
@@ -134,7 +134,7 @@ async function _getFromMongoDB(market: MarketContext, ticker: string, analysisTy
 
     // Sort by phaseTimestamp (descending) to get the latest version first
     // Then by createdAt as a secondary sort
-    const report = await Report.findOne(query).sort({ phaseTimestamp: -1, createdAt: -1 });
+    const report = await AnalysisReport.findOne(query).sort({ phaseTimestamp: -1, createdAt: -1 });
 
     if (!report) {
         return null;
@@ -199,7 +199,7 @@ async function _saveToMongoDB(market: MarketContext, ticker: string, analysisTyp
         round: round || null,
     };
 
-    await Report.findOneAndUpdate({ requestId, analysisType, round: round || null }, reportData, { upsert: true, new: true });
+    await AnalysisReport.findOneAndUpdate({ requestId, analysisType, round: round || null }, reportData, { upsert: true, new: true });
     console.log(`💾 Saved ${analysisType} report to MongoDB for request ${requestId} (Phase: ${phase}, Timestamp: ${phaseTimestamp})`);
 }
 

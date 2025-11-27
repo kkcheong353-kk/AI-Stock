@@ -41,7 +41,7 @@ async function loadFont(url: string): Promise<string> {
     const bytes = new Uint8Array(buffer);
     const len = bytes.byteLength;
     for (let i = 0; i < len; i++) {
-        binary += String.fromCharCode(bytes[i]);
+        binary += String.fromCharCode(bytes[i]!);
     }
     // Convert binary string to base64
     return window.btoa(binary);
@@ -67,11 +67,16 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
     });
 
     try {
-        // Load and add font
-        const fontBase64 = await loadFont("/fonts/NotoSansTC-Regular.ttf");
-        doc.addFileToVFS("NotoSansTC-Regular.ttf", fontBase64);
+        // Load and add fonts
+        const [fontRegular, fontBold] = await Promise.all([loadFont("/fonts/NotoSansTC-Regular.ttf"), loadFont("/fonts/NotoSansTC-Bold.ttf")]);
+
+        doc.addFileToVFS("NotoSansTC-Regular.ttf", fontRegular);
+        doc.addFileToVFS("NotoSansTC-Bold.ttf", fontBold);
+
         doc.addFont("NotoSansTC-Regular.ttf", "NotoSansTC", "normal");
-        doc.setFont("NotoSansTC");
+        doc.addFont("NotoSansTC-Bold.ttf", "NotoSansTC", "bold");
+
+        doc.setFont("NotoSansTC", "normal");
 
         // PDF Layout Constants
         const margin = 15;
@@ -81,26 +86,6 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
         const lineHeight = 7; // mm
         let cursorY = margin;
 
-        // Helper: Add Text with Auto-paging
-        const addText = (text: string, fontSize: number = 10, color: string = "#000000", isBold: boolean = false) => {
-            doc.setFontSize(fontSize);
-            doc.setTextColor(color);
-            // Note: jsPDF doesn't support font weight with custom fonts unless we add a bold font file.
-            // We only added Regular, so 'bold' won't work unless we simulate it or add another font.
-            // For now, we stick to Regular.
-
-            const splitText = doc.splitTextToSize(text, contentWidth);
-
-            for (const line of splitText) {
-                if (cursorY + lineHeight > pageHeight - margin) {
-                    doc.addPage();
-                    cursorY = margin;
-                }
-                doc.text(line, margin, cursorY);
-                cursorY += lineHeight;
-            }
-        };
-
         // Helper: Add Title
         const addTitle = (text: string, color: string = "#2563eb") => {
             if (cursorY + 15 > pageHeight - margin) {
@@ -108,6 +93,7 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
                 cursorY = margin;
             }
             doc.setFontSize(16);
+            doc.setFont("NotoSansTC", "bold");
             doc.setTextColor(color);
             doc.text(text, margin, cursorY);
 
@@ -117,7 +103,70 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
             doc.setLineWidth(0.5);
             doc.line(margin, cursorY + 2, margin + textWidth, cursorY + 2);
 
-            cursorY += 7;
+            doc.setFont("NotoSansTC", "normal");
+            cursorY += 6;
+        };
+
+        // Helper: Draw Rich Text (handles bold and wrapping)
+        const drawRichText = (text: string, fontSize: number = 10, color: string = "#374151") => {
+            doc.setFontSize(fontSize);
+            doc.setTextColor(color);
+
+            // Split by bold markers: **text**
+            // The regex captures the delimiters so we can identify them
+            const segments = text.split(/(\*\*.*?\*\*)/g);
+
+            let currentX = margin;
+
+            for (const segment of segments) {
+                if (!segment) continue;
+
+                let isBold = false;
+                let content = segment;
+
+                if (segment.startsWith("**") && segment.endsWith("**")) {
+                    isBold = true;
+                    content = segment.slice(2, -2); // Remove **
+                }
+
+                doc.setFont("NotoSansTC", isBold ? "bold" : "normal");
+
+                // Character-level wrapping for CJK support
+                let buffer = "";
+                let bufferStartX = currentX;
+
+                for (const char of content) {
+                    const charWidth = doc.getTextWidth(char);
+
+                    if (currentX + charWidth > margin + contentWidth) {
+                        // Flush buffer
+                        if (buffer) {
+                            doc.text(buffer, bufferStartX, cursorY);
+                        }
+
+                        // New line
+                        cursorY += lineHeight;
+                        if (cursorY > pageHeight - margin) {
+                            doc.addPage();
+                            cursorY = margin;
+                        }
+
+                        // Reset for new line
+                        currentX = margin;
+                        bufferStartX = margin;
+                        buffer = char;
+                        currentX += charWidth;
+                    } else {
+                        buffer += char;
+                        currentX += charWidth;
+                    }
+                }
+
+                // Flush remaining buffer
+                if (buffer) {
+                    doc.text(buffer, bufferStartX, cursorY);
+                }
+            }
         };
 
         // --- Title Page ---
@@ -125,6 +174,7 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
 
         // Main Title
         doc.setFontSize(20);
+        doc.setFont("NotoSansTC", "bold");
         doc.setTextColor("#2563eb");
         const titleText = `${ticker} 股票分析報告 - ${dayjs(dateForPDF).format("YYYY/MM/DD")}`;
         const titleX = (pageWidth - doc.getTextWidth(titleText)) / 2;
@@ -133,6 +183,7 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
         doc.setLineWidth(1);
         doc.line(margin, cursorY + 5, pageWidth - margin, cursorY + 5);
         cursorY += 20;
+        doc.setFont("NotoSansTC", "normal");
 
         // Summary Section
         if (globalInfo.totalDuration && globalInfo.totalTokenUsage) {
@@ -142,19 +193,23 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
 
             cursorY += 10;
             doc.setFontSize(14);
+            doc.setFont("NotoSansTC", "bold");
             doc.setTextColor("#0ea5e9");
             doc.text("分析總結", margin + 5, cursorY);
+            doc.setFont("NotoSansTC", "normal");
 
             cursorY += 10;
             const colWidth = contentWidth / 4;
 
             const drawStat = (label: string, value: string, color: string, x: number) => {
                 doc.setFontSize(16);
+                doc.setFont("NotoSansTC", "bold");
                 doc.setTextColor(color);
                 const valWidth = doc.getTextWidth(value);
                 doc.text(value, x + (colWidth - valWidth) / 2, cursorY);
 
                 doc.setFontSize(9);
+                doc.setFont("NotoSansTC", "normal");
                 doc.setTextColor("#6b7280");
                 const lblWidth = doc.getTextWidth(label);
                 doc.text(label, x + (colWidth - lblWidth) / 2, cursorY + 6);
@@ -214,8 +269,6 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
                 const meta = step.report.metadata;
                 doc.setFillColor(style.bg);
                 doc.setDrawColor(style.border);
-                // Draw a left border rect? jsPDF rect is simple.
-                // Let's simulate the left border style
                 doc.rect(margin, cursorY, contentWidth, 12, "F"); // Background
                 doc.setFillColor(style.border);
                 doc.rect(margin, cursorY, 2, 12, "F"); // Left border
@@ -230,27 +283,36 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
 
             // Content
             if (step.report?.content) {
-                // Simple Markdown stripping for now.
-                // Ideally we would parse markdown to styled text, but for native text performance,
-                // let's just strip markdown symbols or use a simple parser.
-                // For this iteration, we will just strip common markdown symbols to keep it clean.
-                // Or we can keep them as is, it's readable.
-                // Let's try to strip basic bold/headers.
-
                 let textContent = step.report.content
                     .replace(/#{1,6}\s?/g, "") // Remove headers
-                    .replace(/\*\*/g, "") // Remove bold
+                    // .replace(/\*\*/g, "")   // Keep bold markers!
                     .replace(/\*/g, "") // Remove italic
                     .replace(/`/g, "") // Remove code blocks
                     .replace(/\[(.*?)\]\(.*?\)/g, "$1"); // Remove links, keep text
 
-                // Split by paragraphs to handle spacing
-                const paragraphs = textContent.split(/\n\s*\n/);
+                // Split by newlines to handle list items and paragraphs correctly
+                const lines = textContent.split("\n");
 
-                for (const para of paragraphs) {
-                    if (!para.trim()) continue;
-                    addText(para.trim(), 10, "#374151");
-                    cursorY += 3; // Paragraph spacing
+                for (const line of lines) {
+                    // Handle empty lines (paragraph spacing)
+                    if (!line.trim()) {
+                        cursorY += lineHeight * 0.5; // Add half line height for empty lines
+                        if (cursorY > pageHeight - margin) {
+                            doc.addPage();
+                            cursorY = margin;
+                        }
+                        continue;
+                    }
+
+                    // Draw the line (handles wrapping within the line)
+                    drawRichText(line.trim(), 10, "#374151");
+
+                    // Move to next line after finishing the current line
+                    cursorY += lineHeight;
+                    if (cursorY > pageHeight - margin) {
+                        doc.addPage();
+                        cursorY = margin;
+                    }
                 }
             }
         }
@@ -260,6 +322,7 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
         for (let i = 1; i <= totalPages; i++) {
             doc.setPage(i);
             doc.setFontSize(9);
+            doc.setFont("NotoSansTC", "normal");
             doc.setTextColor(156, 163, 175); // gray-400
             doc.text(`第 ${i} 頁 / 共 ${totalPages} 頁`, pageWidth / 2, pageHeight - 10, { align: "center" });
         }

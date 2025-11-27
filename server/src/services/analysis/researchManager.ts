@@ -1,4 +1,4 @@
-import { ChatPromptTemplate } from "@langchain/core/prompts";
+﻿import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
@@ -7,8 +7,8 @@ import { ENV } from "@/config";
 export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "research_manager";
-    const modelType = step.params?.modelType || "deep";
-    const selectedLlm = llm[modelType];
+    const llmModel = step.params?.llmModel || "deep";
+    const selectedLlm = llm[llmModel];
 
     const dateStr = market.marketDateStr;
 
@@ -131,3 +131,4 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
         throw error;
     }
 };
+

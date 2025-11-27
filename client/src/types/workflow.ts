@@ -5,7 +5,7 @@ export interface WorkflowStep {
     description?: string;
     analysisType: string;
     params?: {
-        modelType?: string;
+        llmModel?: string;
         round?: number;
     };
     report?: AnalysisResult;

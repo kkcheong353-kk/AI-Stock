@@ -1,4 +1,4 @@
-import { ChatPromptTemplate } from "@langchain/core/prompts";
+﻿import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
@@ -7,8 +7,8 @@ import { ENV } from "@/config";
 export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
     const analysisType = step.analysisType || "risk_judge";
-    const modelType = step.params?.modelType || "deep";
-    const selectedLlm = llm[modelType];
+    const llmModel = step.params?.llmModel || "deep";
+    const selectedLlm = llm[llmModel];
 
     const dateStr = market.marketDateStr;
 
@@ -155,3 +155,4 @@ RISK LEVEL: **78**
         throw error;
     }
 };
+

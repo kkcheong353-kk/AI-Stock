@@ -1,4 +1,4 @@
-import { ChatPromptTemplate } from "@langchain/core/prompts";
+﻿import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString, extractResponseMetadata, formatDateToString } from "@/utils";
 import { getNewsTool, getGlobalNewsTool } from "@/services/tools";
@@ -7,8 +7,8 @@ import { ENV } from "@/config";
 export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "news";
-    const modelType = step.params?.modelType || "quick";
-    const selectedLlm = llm[modelType];
+    const llmModel = step.params?.llmModel || "quick";
+    const selectedLlm = llm[llmModel];
 
     const dateStr = market.marketDateStr;
 
@@ -196,3 +196,4 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         throw error;
     }
 };
+

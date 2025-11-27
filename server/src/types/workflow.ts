@@ -6,7 +6,7 @@ export interface WorkflowStep {
     description: string;
     analysisType: string;
     params?: {
-        modelType?: "quick" | "deep";
+        llmModel?: "quick" | "deep";
         round?: number;
     };
     status?: string;

@@ -1,4 +1,4 @@
-import { ChatPromptTemplate } from "@langchain/core/prompts";
+﻿import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { getStockDataTool, getIndicatorsTool } from "@/services/tools";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
@@ -7,8 +7,8 @@ import { ENV } from "@/config";
 export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "market";
-    const modelType = step.params?.modelType || "quick";
-    const selectedLlm = llm[modelType];
+    const llmModel = step.params?.llmModel || "quick";
+    const selectedLlm = llm[llmModel];
 
     const dateStr = market.marketDateStr;
 
@@ -289,3 +289,4 @@ ${market.config.category === "stock" ? "股票" : market.config.category === "co
         throw error;
     }
 };
+

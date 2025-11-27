@@ -1,4 +1,4 @@
-import { ChatPromptTemplate } from "@langchain/core/prompts";
+﻿import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { routeToVendor } from "@/integrations";
 
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
@@ -9,8 +9,8 @@ import { ENV } from "@/config";
 export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
     const analysisType = step.analysisType || "fundamentals";
-    const modelType = step.params?.modelType || "deep";
-    const selectedLlm = llm[modelType];
+    const llmModel = step.params?.llmModel || "deep";
+    const selectedLlm = llm[llmModel];
 
     const dateStr = market.marketDateStr;
 
@@ -219,3 +219,4 @@ ${market.config.category === "stock" ? "損益表：" : market.config.category =
         throw error;
     }
 };
+

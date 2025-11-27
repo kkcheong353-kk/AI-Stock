@@ -1,4 +1,4 @@
-import { AnalysisContext, WorkflowStep, AnalysisResult } from "@/types";
+﻿import { AnalysisContext, WorkflowStep, AnalysisResult } from "@/types";
 import {
     analyzeMarket,
     analyzeNews,
@@ -39,7 +39,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
         label: "Market Analysis",
         description: "Analyzing market data and trends",
         analysisType: "market",
-        params: { modelType: "quick" },
+        params: { llmModel: "quick" },
         handler: handlers.market,
     });
 
@@ -49,7 +49,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
         label: "News Analysis",
         description: "Analyzing latest news and sentiment",
         analysisType: "news",
-        params: { modelType: "quick" },
+        params: { llmModel: "quick" },
         handler: handlers.news,
     });
 
@@ -59,7 +59,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
         label: "Fundamentals",
         description: "Analyzing financial statements",
         analysisType: "fundamentals",
-        params: { modelType: "quick" },
+        params: { llmModel: "quick" },
         handler: handlers.fundamentals,
     });
 
@@ -70,7 +70,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
             label: `Bull Analysis Round ${round}`,
             description: `Generating bullish arguments (Round ${round})`,
             analysisType: "bull",
-            params: { round, modelType: "quick" },
+            params: { round, llmModel: "quick" },
             handler: handlers.bull,
         });
         steps.push({
@@ -78,7 +78,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
             label: `Bear Analysis Round ${round}`,
             description: `Generating bearish arguments (Round ${round})`,
             analysisType: "bear",
-            params: { round, modelType: "quick" },
+            params: { round, llmModel: "quick" },
             handler: handlers.bear,
         });
     }
@@ -89,7 +89,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
         label: "Research Manager",
         description: "Synthesizing research",
         analysisType: "research_manager",
-        params: { modelType: "deep" },
+        params: { llmModel: "deep" },
         handler: handlers.research_manager,
     });
 
@@ -99,7 +99,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
         label: "Trader Decision",
         description: "Making trading decisions",
         analysisType: "trader",
-        params: { modelType: "deep" },
+        params: { llmModel: "deep" },
         handler: handlers.trader,
     });
 
@@ -110,7 +110,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
             label: `Risky Analyst Round ${round}`,
             description: `High risk perspective (Round ${round})`,
             analysisType: "risky",
-            params: { round, modelType: "quick" },
+            params: { round, llmModel: "quick" },
             handler: handlers.risky,
         });
         steps.push({
@@ -118,7 +118,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
             label: `Safe Analyst Round ${round}`,
             description: `Low risk perspective (Round ${round})`,
             analysisType: "safe",
-            params: { round, modelType: "quick" },
+            params: { round, llmModel: "quick" },
             handler: handlers.safe,
         });
         steps.push({
@@ -126,7 +126,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
             label: `Neutral Analyst Round ${round}`,
             description: `Balanced perspective (Round ${round})`,
             analysisType: "neutral",
-            params: { round, modelType: "quick" },
+            params: { round, llmModel: "quick" },
             handler: handlers.neutral,
         });
     }
@@ -137,7 +137,7 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
         label: "Risk Judge",
         description: "Final risk assessment",
         analysisType: "risk_judge",
-        params: { modelType: "deep" },
+        params: { llmModel: "deep" },
         handler: handlers.risk_judge,
     });
 

@@ -21,8 +21,8 @@ export const RequestSchema = new mongoose.Schema(
                 description: String,
                 analysisType: String, // For matching with Report Collection
                 params: {
-                    // Step parameters (e.g., round number)
-                    modelType: String,
+                    // Step parameters (e.g., round number for debates)
+                    llmModel: String, // "quick" or "deep" - determines which LLM to use
                     round: Number,
                 },
                 updatedAt: Date,

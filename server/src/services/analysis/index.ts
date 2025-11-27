@@ -1,4 +1,4 @@
-export { analyzeMarket } from "./marketAnalysis";
+﻿export { analyzeMarket } from "./marketAnalysis";
 export { analyzeNews } from "./newsAnalysis";
 export { analyzeFundamentals } from "./fundamentalsAnalysis";
 export { analyzeBull } from "./bullAnalysis";

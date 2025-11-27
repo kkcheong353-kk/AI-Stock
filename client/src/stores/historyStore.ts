@@ -4,7 +4,7 @@
  */
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { API_BASE_URL } from '@/config/api'
+import { API_BASE_URL, API_ENDPOINTS } from '@/config/api'
 import dayjs from 'dayjs'
 
 export interface RequestData {
@@ -43,7 +43,7 @@ export const useHistoryStore = defineStore('history', () => {
 
     try {
       // 調用真實的 API
-      const response = await fetch(`${API_BASE_URL}/analysisRequests`)
+      const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_REQUESTS}`)
       if (!response.ok) throw new Error('Failed to fetch requests')
 
       const result = await response.json()

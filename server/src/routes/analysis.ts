@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { analysisController } from "@/controllers";
-import { validateAnalyzeRequest } from "../middlewares/validation";
+import { validateAnalyzeRequest } from "@/middlewares/validation";
 
 const router = Router();
 
 // Routes
-router.post("/analyze", validateAnalyzeRequest, analysisController.analyzeRequest);
-router.get("/status/:requestId/stream", analysisController.getStatusStream);
+router.post("/", validateAnalyzeRequest, analysisController.analyzeRequest);
+router.get("/:requestId/stream", analysisController.getStatusStream);
+router.get("/requests", analysisController.getRequests);
 
 export default router;

@@ -26,7 +26,7 @@ export function useWorkflow() {
 
     // SSE connection
     function connectSSE(requestId: string) {
-        const eventSource = new EventSource(`${API_BASE_URL}${API_ENDPOINTS.STATUS_STREAM(requestId)}`);
+        const eventSource = new EventSource(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_STATUS_STREAM(requestId)}`);
 
         eventSource.onmessage = (event) => {
             try {

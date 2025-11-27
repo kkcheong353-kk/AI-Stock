@@ -8,8 +8,9 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localho
 
 // API 端點
 export const API_ENDPOINTS = {
-  ANALYZE: '/analyze',
-  STATUS_STREAM: (requestId: string) => `/status/${requestId}/stream`,
+  ANALYZE: '/api/analysis',
+  ANALYSIS_STATUS_STREAM: (requestId: string) => `/api/analysis/${requestId}/stream`,
+  ANALYSIS_REQUESTS: '/api/analysis/requests',
 } as const
 
 // API 超時設定（毫秒）

@@ -1,13 +1,9 @@
 import express from "express";
 import analysisRoutes from "./analysis";
-import analysisRequestsRoutes from "./analysisRequests";
 
 const router = express.Router();
 
-// Mount analysis routes
-router.use("/", analysisRoutes);
-
-// Mount requests routes
-router.use("/", analysisRequestsRoutes);
+// Mount analysis routes under /api/analysis prefix
+router.use("/api/analysis", analysisRoutes);
 
 export default router;

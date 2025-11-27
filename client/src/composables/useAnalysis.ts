@@ -1,9 +1,11 @@
+import { API_BASE_URL, API_ENDPOINTS } from "@/config/api";
+
 export function useAnalysis() {
     async function startAnalysis(ticker: string, date: Date, marketType: string) {
         const dateForAnalysis = new Date(date);
         dateForAnalysis.setHours(0, 0, 0, 0);
 
-        const response = await fetch("http://localhost:3000/analyze", {
+        const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ANALYZE}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

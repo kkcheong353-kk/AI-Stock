@@ -1,5 +1,6 @@
 import { ref, reactive, computed } from "vue";
 import type { WorkflowStep, GlobalInfo } from "@/types";
+import { API_BASE_URL, API_ENDPOINTS } from "@/config/api";
 
 export function useWorkflow() {
     const workflow = ref<WorkflowStep[]>([]);
@@ -25,7 +26,7 @@ export function useWorkflow() {
 
     // SSE connection
     function connectSSE(requestId: string) {
-        const eventSource = new EventSource(`http://localhost:3000/status/${requestId}/stream`);
+        const eventSource = new EventSource(`${API_BASE_URL}${API_ENDPOINTS.STATUS_STREAM(requestId)}`);
 
         eventSource.onmessage = (event) => {
             try {

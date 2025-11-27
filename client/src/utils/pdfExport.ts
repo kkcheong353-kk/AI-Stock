@@ -1,9 +1,7 @@
-import html2pdf from "html2pdf.js";
+import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
-import { marked } from "marked";
 import dayjs from "dayjs";
 import { formatDuration, formatNumber } from "./formatters";
-import { normalizeMarkdown } from "./markdown";
 import type { WorkflowStep, GlobalInfo } from "@/types";
 
 // Helper to get colors for PDF based on analysis type
@@ -34,6 +32,21 @@ function getStepStyle(analysisType: string) {
     }
 }
 
+// Helper to load font
+async function loadFont(url: string): Promise<string> {
+    const response = await fetch(url);
+    const buffer = await response.arrayBuffer();
+    // Convert ArrayBuffer to binary string
+    let binary = "";
+    const bytes = new Uint8Array(buffer);
+    const len = bytes.byteLength;
+    for (let i = 0; i < len; i++) {
+        binary += String.fromCharCode(bytes[i]);
+    }
+    // Convert binary string to base64
+    return window.btoa(binary);
+}
+
 export async function exportToPDF(ticker: string, date: Date, workflow: WorkflowStep[], globalInfo: GlobalInfo, chartElement: HTMLElement | null) {
     // Filter completed steps with reports
     const completedSteps = workflow.filter((step) => step.status === "completed" && step.report);
@@ -42,186 +55,216 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
         throw new Error("沒有可導出的報告");
     }
 
-    // Helper: Create paginated content
-    const createPaginatedContent = (content: string, className: string = "") => {
-        const normalizedContent = normalizeMarkdown(content);
-        const html = marked.parse(normalizedContent) as string;
-
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(`<div>${html}</div>`, "text/html");
-        const container = doc.body.firstChild as HTMLElement;
-
-        let result = "";
-
-        const processNode = (node: Node): string => {
-            if (node.nodeType === Node.TEXT_NODE) {
-                return node.textContent || "";
-            } else if (node.nodeType === Node.ELEMENT_NODE) {
-                const element = node as Element;
-                const tagName = element.tagName.toLowerCase();
-
-                const blockElements = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "blockquote", "pre"];
-
-                if (blockElements.includes(tagName)) {
-                    let innerHTML = "";
-                    element.childNodes.forEach((child) => {
-                        innerHTML += processNode(child);
-                    });
-
-                    const wrappedHTML = `<${tagName}${Array.from(element.attributes)
-                        .map((attr) => ` ${attr.name}="${attr.value}"`)
-                        .join("")}>${innerHTML}</${tagName}>`;
-                    result += `<div style="page-break-inside: avoid; margin-bottom: 0.5rem; ${className}">${wrappedHTML}</div>`;
-                    return "";
-                } else {
-                    let htmlString = `<${tagName}`;
-                    Array.from(element.attributes).forEach((attr) => {
-                        htmlString += ` ${attr.name}="${attr.value}"`;
-                    });
-                    htmlString += ">";
-
-                    element.childNodes.forEach((child) => {
-                        htmlString += processNode(child);
-                    });
-
-                    htmlString += `</${tagName}>`;
-                    return htmlString;
-                }
-            }
-            return "";
-        };
-
-        if (container) {
-            container.childNodes.forEach(processNode);
-        }
-        return result;
-    };
-
-    // Capture chart image
-    let chartImage = "";
-    if (chartElement) {
-        try {
-            console.log("📊 [PDF] Exporting chart image...");
-            const canvasElement = chartElement.querySelector(".apexcharts-canvas");
-            if (canvasElement) {
-                const canvas = await html2canvas(canvasElement as HTMLElement, {
-                    scale: 2,
-                    useCORS: true,
-                    allowTaint: false,
-                });
-                chartImage = canvas.toDataURL("image/png");
-                console.log("📊 [PDF] Chart image exported successfully");
-            } else {
-                console.warn("📊 [PDF] Chart canvas not found");
-            }
-        } catch (error) {
-            console.error("❌ [PDF] Failed to export chart image:", error);
-        }
-    }
-
-    // Generate TOC dynamically
-    let toc = '<div style="margin: 20px 0; page-break-inside: avoid;"><h2 style="color: #2563eb; margin-bottom: 10px;">目錄</h2><ul style="list-style: none; padding: 0;">';
-    completedSteps.forEach((step) => {
-        const style = getStepStyle(step.analysisType);
-        toc += `<li style="margin: 5px 0;"><a href="#step-${step.id}" style="color: ${style.color}; text-decoration: none;">${step.label}</a></li>`;
-    });
-    toc += "</ul></div>";
-
     const dateForPDF = new Date(date);
     dateForPDF.setHours(0, 0, 0, 0);
     const dateString = dateForPDF.toISOString().split("T")[0];
 
-    // Generate Report Content Dynamically
-    const reportContent = completedSteps
-        .map((step) => {
-            const style = getStepStyle(step.analysisType);
-            const metadata = step.report?.metadata;
-            const metadataHtml = metadata
-                ? `
-            <div style="background: ${style.bg}; border-left: 4px solid ${style.border}; padding: 10px; margin: 10px 0; font-size: 12px;">
-                處理時間: ${formatDuration(metadata.duration)} | 
-                Token: ${formatNumber(metadata.tokenUsage.totalTokens)} | 
-                平均對數概率: ${metadata.avgLogprobs || "N/A"}
-            </div>`
-                : "";
-
-            return `
-            <div id="step-${step.id}" style="margin: 30px 0; page-break-inside: avoid;">
-                <h2 style="color: ${style.color}; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin-bottom: 10px;">${step.label}</h2>
-                ${metadataHtml}
-                <div style="line-height: 1.6; margin-top: 10px;">${createPaginatedContent(step.report?.content || "")}</div>
-            </div>
-        `;
-        })
-        .join("");
-
-    const element = document.createElement("div");
-    element.innerHTML = `
-    <div style="font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; font-size: 14px;">
-      <h1 style="text-align: center; color: #2563eb; border-bottom: 2px solid #2563eb; padding-bottom: 10px; page-break-after: avoid;">
-        ${ticker} 股票分析報告 - ${dayjs(dateForPDF).format("YYYY/MM/DD")}
-      </h1>
-      
-      ${toc}
-      
-      ${
-          globalInfo.totalDuration && globalInfo.totalTokenUsage
-              ? `
-      <div style="background: #f0f9ff; border: 1px solid #0ea5e9; border-radius: 8px; padding: 15px; margin: 20px 0; page-break-inside: avoid;">
-        <h2 style="color: #0ea5e9; margin-top: 0;">分析總結</h2>
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px;">
-          <div style="text-align: center;">
-            <div style="font-size: 24px; font-weight: bold; color: #059669;">${formatDuration(globalInfo.totalDuration)}</div>
-            <div style="font-size: 12px; color: #6b7280;">總處理時間</div>
-          </div>
-          <div style="text-align: center;">
-            <div style="font-size: 24px; font-weight: bold; color: #2563eb;">${formatNumber(globalInfo.totalTokenUsage.inputTokens)}</div>
-            <div style="font-size: 12px; color: #6b7280;">輸入 Token</div>
-          </div>
-          <div style="text-align: center;">
-            <div style="font-size: 24px; font-weight: bold; color: #ea580c;">${formatNumber(globalInfo.totalTokenUsage.outputTokens)}</div>
-            <div style="font-size: 12px; color: #6b7280;">輸出 Token</div>
-          </div>
-          <div style="text-align: center;">
-            <div style="font-size: 24px; font-weight: bold; color: #7c3aed;">${formatNumber(globalInfo.totalTokenUsage.totalTokens)}</div>
-            <div style="font-size: 12px; color: #6b7280;">總 Token</div>
-          </div>
-        </div>
-      </div>
-      `
-              : ""
-      }
-
-      ${
-          chartImage
-              ? `
-      <div style="margin: 30px 0; page-break-inside: avoid;">
-        <h2 style="color: #2563eb; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; page-break-after: avoid;">股票價格圖表</h2>
-        <img src="${chartImage}" style="width: 100%; max-width: 600px; height: auto; border: 1px solid #e5e7eb; border-radius: 8px;" alt="股票價格圖表" />
-      </div>
-      `
-              : ""
-      }
-
-      ${reportContent}
-
-      <div style="margin-top: 50px; padding-top: 20px; border-top: 1px solid #e5e7eb; text-align: center; color: #6b7280; font-size: 12px;">
-        報告生成時間: ${new Date().toLocaleString("zh-TW")} | Trading Agent v1.0
-      </div>
-    </div>
-  `;
-
-    const opt = {
-        enableLinks: true,
-        margin: [10, 10, 10, 10] as [number, number, number, number],
-        filename: `${ticker}_${dateString}_analysis_report.pdf`,
-        image: { type: "jpeg" as "jpeg", quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" as "portrait" },
-    };
+    // Initialize jsPDF
+    const doc = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
+    });
 
     try {
-        await html2pdf().set(opt).from(element).save();
+        // Load and add font
+        const fontBase64 = await loadFont("/fonts/NotoSansTC-Regular.ttf");
+        doc.addFileToVFS("NotoSansTC-Regular.ttf", fontBase64);
+        doc.addFont("NotoSansTC-Regular.ttf", "NotoSansTC", "normal");
+        doc.setFont("NotoSansTC");
+
+        // PDF Layout Constants
+        const margin = 15;
+        const pageWidth = 210;
+        const pageHeight = 297;
+        const contentWidth = pageWidth - margin * 2;
+        const lineHeight = 7; // mm
+        let cursorY = margin;
+
+        // Helper: Add Text with Auto-paging
+        const addText = (text: string, fontSize: number = 10, color: string = "#000000", isBold: boolean = false) => {
+            doc.setFontSize(fontSize);
+            doc.setTextColor(color);
+            // Note: jsPDF doesn't support font weight with custom fonts unless we add a bold font file.
+            // We only added Regular, so 'bold' won't work unless we simulate it or add another font.
+            // For now, we stick to Regular.
+
+            const splitText = doc.splitTextToSize(text, contentWidth);
+
+            for (const line of splitText) {
+                if (cursorY + lineHeight > pageHeight - margin) {
+                    doc.addPage();
+                    cursorY = margin;
+                }
+                doc.text(line, margin, cursorY);
+                cursorY += lineHeight;
+            }
+        };
+
+        // Helper: Add Title
+        const addTitle = (text: string, color: string = "#2563eb") => {
+            if (cursorY + 15 > pageHeight - margin) {
+                doc.addPage();
+                cursorY = margin;
+            }
+            doc.setFontSize(16);
+            doc.setTextColor(color);
+            doc.text(text, margin, cursorY);
+
+            // Underline
+            const textWidth = doc.getTextWidth(text);
+            doc.setDrawColor(color);
+            doc.setLineWidth(0.5);
+            doc.line(margin, cursorY + 2, margin + textWidth, cursorY + 2);
+
+            cursorY += 7;
+        };
+
+        // --- Title Page ---
+        doc.outline.add(null, "報告首頁", { pageNumber: 1 });
+
+        // Main Title
+        doc.setFontSize(20);
+        doc.setTextColor("#2563eb");
+        const titleText = `${ticker} 股票分析報告 - ${dayjs(dateForPDF).format("YYYY/MM/DD")}`;
+        const titleX = (pageWidth - doc.getTextWidth(titleText)) / 2;
+        doc.text(titleText, titleX, cursorY);
+        doc.setDrawColor("#2563eb");
+        doc.setLineWidth(1);
+        doc.line(margin, cursorY + 5, pageWidth - margin, cursorY + 5);
+        cursorY += 20;
+
+        // Summary Section
+        if (globalInfo.totalDuration && globalInfo.totalTokenUsage) {
+            doc.setFillColor("#f0f9ff");
+            doc.setDrawColor("#0ea5e9");
+            doc.roundedRect(margin, cursorY, contentWidth, 35, 3, 3, "FD");
+
+            cursorY += 10;
+            doc.setFontSize(14);
+            doc.setTextColor("#0ea5e9");
+            doc.text("分析總結", margin + 5, cursorY);
+
+            cursorY += 10;
+            const colWidth = contentWidth / 4;
+
+            const drawStat = (label: string, value: string, color: string, x: number) => {
+                doc.setFontSize(16);
+                doc.setTextColor(color);
+                const valWidth = doc.getTextWidth(value);
+                doc.text(value, x + (colWidth - valWidth) / 2, cursorY);
+
+                doc.setFontSize(9);
+                doc.setTextColor("#6b7280");
+                const lblWidth = doc.getTextWidth(label);
+                doc.text(label, x + (colWidth - lblWidth) / 2, cursorY + 6);
+            };
+
+            drawStat("總處理時間", formatDuration(globalInfo.totalDuration), "#059669", margin);
+            drawStat("輸入 Token", formatNumber(globalInfo.totalTokenUsage.inputTokens), "#2563eb", margin + colWidth);
+            drawStat("輸出 Token", formatNumber(globalInfo.totalTokenUsage.outputTokens), "#ea580c", margin + colWidth * 2);
+            drawStat("總 Token", formatNumber(globalInfo.totalTokenUsage.totalTokens), "#7c3aed", margin + colWidth * 3);
+
+            cursorY += 25;
+        }
+
+        // --- Chart ---
+        if (chartElement) {
+            try {
+                const canvasElement = chartElement.querySelector(".apexcharts-canvas");
+                if (canvasElement) {
+                    if (cursorY + 100 > pageHeight - margin) {
+                        doc.addPage();
+                        cursorY = margin;
+                    }
+
+                    addTitle("股票價格圖表", "#2563eb");
+
+                    const chartCanvas = await html2canvas(canvasElement as HTMLElement, {
+                        scale: 2,
+                        useCORS: true,
+                        allowTaint: false,
+                    });
+                    const imgData = chartCanvas.toDataURL("image/png");
+                    const imgProps = doc.getImageProperties(imgData);
+                    const pdfImgHeight = (imgProps.height * contentWidth) / imgProps.width;
+
+                    doc.addImage(imgData, "PNG", margin, cursorY, contentWidth, pdfImgHeight);
+                    cursorY += pdfImgHeight + 10;
+                }
+            } catch (error) {
+                console.error("❌ [PDF] Failed to export chart image:", error);
+            }
+        }
+
+        // --- Workflow Steps ---
+        for (const step of completedSteps) {
+            doc.addPage();
+            cursorY = margin;
+
+            doc.outline.add(null, step.label, { pageNumber: doc.getNumberOfPages() });
+
+            const style = getStepStyle(step.analysisType);
+
+            // Step Title
+            addTitle(step.label, style.color);
+
+            // Metadata
+            if (step.report?.metadata) {
+                const meta = step.report.metadata;
+                doc.setFillColor(style.bg);
+                doc.setDrawColor(style.border);
+                // Draw a left border rect? jsPDF rect is simple.
+                // Let's simulate the left border style
+                doc.rect(margin, cursorY, contentWidth, 12, "F"); // Background
+                doc.setFillColor(style.border);
+                doc.rect(margin, cursorY, 2, 12, "F"); // Left border
+
+                doc.setFontSize(9);
+                doc.setTextColor("#374151");
+                const metaText = `處理時間: ${formatDuration(meta.duration)} | Token: ${formatNumber(meta.tokenUsage.totalTokens)} | 平均對數概率: ${meta.avgLogprobs || "N/A"}`;
+                doc.text(metaText, margin + 5, cursorY + 8);
+
+                cursorY += 18;
+            }
+
+            // Content
+            if (step.report?.content) {
+                // Simple Markdown stripping for now.
+                // Ideally we would parse markdown to styled text, but for native text performance,
+                // let's just strip markdown symbols or use a simple parser.
+                // For this iteration, we will just strip common markdown symbols to keep it clean.
+                // Or we can keep them as is, it's readable.
+                // Let's try to strip basic bold/headers.
+
+                let textContent = step.report.content
+                    .replace(/#{1,6}\s?/g, "") // Remove headers
+                    .replace(/\*\*/g, "") // Remove bold
+                    .replace(/\*/g, "") // Remove italic
+                    .replace(/`/g, "") // Remove code blocks
+                    .replace(/\[(.*?)\]\(.*?\)/g, "$1"); // Remove links, keep text
+
+                // Split by paragraphs to handle spacing
+                const paragraphs = textContent.split(/\n\s*\n/);
+
+                for (const para of paragraphs) {
+                    if (!para.trim()) continue;
+                    addText(para.trim(), 10, "#374151");
+                    cursorY += 3; // Paragraph spacing
+                }
+            }
+        }
+
+        // Footer
+        const totalPages = doc.getNumberOfPages();
+        for (let i = 1; i <= totalPages; i++) {
+            doc.setPage(i);
+            doc.setFontSize(9);
+            doc.setTextColor(156, 163, 175); // gray-400
+            doc.text(`第 ${i} 頁 / 共 ${totalPages} 頁`, pageWidth / 2, pageHeight - 10, { align: "center" });
+        }
+
+        doc.save(`${ticker}_${dateString}_analysis_report.pdf`);
     } catch (error) {
         console.error("❌ [PDF] Failed to generate PDF:", error);
         throw error;

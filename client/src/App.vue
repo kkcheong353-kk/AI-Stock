@@ -15,7 +15,7 @@
 
     <!-- Export Button -->
     <div v-if="workflow.length > 0" class="flex justify-end mt-4">
-      <Button label="匯出 PDF" icon="pi pi-file-pdf" @click="handleExport" :loading="exporting" severity="secondary" />
+      <Button label="匯出 PDF" icon="pi pi-file-pdf" @click="handleExport" :loading="exporting" :disabled="loading" severity="secondary" />
     </div>
 
     <!-- Workflow Progress -->

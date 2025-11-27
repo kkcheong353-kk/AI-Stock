@@ -14,6 +14,9 @@ import { errorHandler } from "@/middlewares/errorHandler";
 // Initialize and start server
 (async () => {
     try {
+        // Validate environment variables
+        validateEnv();
+
         // Create Express app instance
         const app = express();
 
@@ -30,9 +33,6 @@ import { errorHandler } from "@/middlewares/errorHandler";
 
         // Error handling
         app.use(errorHandler);
-
-        // Validate environment variables
-        validateEnv();
 
         // Connect to database
         await connectDatabase();

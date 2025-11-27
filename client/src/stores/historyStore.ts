@@ -42,46 +42,15 @@ export const useHistoryStore = defineStore('history', () => {
     error.value = null
 
     try {
-      // TODO: 替換為實際 API 調用
-      // const response = await fetch(`${API_BASE_URL}/requests`)
-      // if (!response.ok) throw new Error('Failed to fetch requests')
-      // requests.value = await response.json()
+      // 調用真實的 API
+      const response = await fetch(`${API_BASE_URL}/requests`)
+      if (!response.ok) throw new Error('Failed to fetch requests')
 
-      // 臨時使用模擬數據
-      await new Promise(resolve => setTimeout(resolve, 2500)) // 模擬 API 延遲
+      const result = await response.json()
+      if (!result.success) throw new Error(result.message || '獲取歷史記錄失敗')
 
-      const mockData = [
-        {
-          requestId: 'req-001',
-          ticker: 'NVDA',
-          tradingDateStr: '2025-11-27',
-          marketType: 'US',
-          status: 'completed',
-          progress: 100,
-          createdAt: '2025-11-27T10:30:00Z'
-        },
-        {
-          requestId: 'req-002',
-          ticker: '2330',
-          tradingDateStr: '2025-11-27',
-          marketType: 'TW',
-          status: 'processing',
-          progress: 65,
-          createdAt: '2025-11-27T11:15:00Z'
-        },
-        {
-          requestId: 'req-003',
-          ticker: 'AAPL',
-          tradingDateStr: '2025-11-26',
-          marketType: 'US',
-          status: 'failed',
-          progress: 0,
-          createdAt: '2025-11-26T14:20:00Z'
-        }
-      ]
-
-      // 直接替換數據，保持簡單
-      requests.value = [...mockData]
+      // 直接替換數據
+      requests.value = result.data || []
       console.log('載入歷史記錄，共', requests.value.length, '筆記錄')
     } catch (err) {
       error.value = err instanceof Error ? err.message : '載入歷史記錄失敗'

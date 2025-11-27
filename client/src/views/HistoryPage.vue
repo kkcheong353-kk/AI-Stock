@@ -11,7 +11,7 @@
             severity="secondary"
             @click="refreshData"
             :disabled="loading"
-            v-tooltip="'重新載入數據'"
+            v-tooltip.top="'重載數據'"
           />
         </div>
       </template>

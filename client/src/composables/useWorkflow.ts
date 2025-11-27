@@ -24,7 +24,7 @@ export function useWorkflow() {
 
     // SSE connection
     function connectSSE(requestId: string) {
-        const eventSource = new EventSource(`http://localhost:3000/events/${requestId}`);
+        const eventSource = new EventSource(`http://localhost:3000/status/${requestId}/stream`);
 
         eventSource.onmessage = (event) => {
             try {

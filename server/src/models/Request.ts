@@ -35,6 +35,7 @@ export const RequestSchema = new mongoose.Schema(
             totalTokens: { type: Number, default: 0 },
         },
         duration: { type: Number, default: null }, // 執行時間（毫秒）
+        startTime: { type: Date, default: null }, // 開始處理時間
     },
     { timestamps: true }
 );

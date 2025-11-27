@@ -18,6 +18,7 @@ export async function updateRequestStatus(
         duration?: number; // execution duration in milliseconds
         payload?: any;
         eventType?: "update" | "finish" | "error"; // SSE event type
+        startTime?: Date;
     }
 ): Promise<void> {
     try {
@@ -83,6 +84,11 @@ export async function updateRequestStatus(
         // Update duration if provided
         if (options.duration !== undefined) {
             updateData.duration = options.duration;
+        }
+
+        // Update startTime if provided
+        if (options.startTime !== undefined) {
+            updateData.startTime = options.startTime;
         }
 
         // Update in MongoDB

@@ -18,6 +18,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
             duration: Date.now() - startTime,
             tokenUsage: tokenTracker.get(),
             payload: { ticker, date: analysisTime.toISOString(), marketType: marketContext.marketType },
+            startTime: new Date(),
         });
 
         // Create LLM instances

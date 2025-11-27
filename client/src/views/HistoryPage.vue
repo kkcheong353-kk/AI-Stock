@@ -4,15 +4,8 @@
       <template #title>
         <div class="flex items-center justify-between">
           <h1 class="text-2xl font-bold text-primary">歷史查詢記錄</h1>
-          <Button
-            icon="pi pi-refresh"
-            text
-            rounded
-            severity="secondary"
-            @click="refreshData"
-            :disabled="loading"
-            v-tooltip.top="'重載數據'"
-          />
+          <Button icon="pi pi-refresh" text rounded severity="secondary" @click="refreshData" :disabled="loading"
+            v-tooltip.top="'重載數據'" />
         </div>
       </template>
 
@@ -75,6 +68,24 @@
             </template>
           </Column>
 
+          <Column field="proposal" header="建議" sortable style="width: 100px">
+            <template #body="slotProps">
+              <Tag v-if="slotProps.data.proposal" :value="slotProps.data.proposal"
+                :severity="getProposalSeverity(slotProps.data.proposal)" />
+              <span v-else class="text-gray-400">-</span>
+            </template>
+          </Column>
+
+          <Column field="riskLevel" header="風險" sortable style="width: 100px">
+            <template #body="slotProps">
+              <div v-if="slotProps.data.riskLevel !== null && slotProps.data.riskLevel !== undefined"
+                class="flex items-center gap-2">
+                <span :class="getRiskLevelColorClass(slotProps.data.riskLevel)">{{ slotProps.data.riskLevel }}</span>
+              </div>
+              <span v-else class="text-gray-400">-</span>
+            </template>
+          </Column>
+
           <Column field="createdAt" header="查詢時間" sortable style="width: 160px">
             <template #body="slotProps">
               {{ formatDate(slotProps.data.createdAt) }}
@@ -94,11 +105,7 @@
     </Card>
 
     <!-- 全域 Loading 指示器 -->
-    <LoadingIndicator
-      :visible="loading"
-      title="載入歷史記錄"
-      message="正在獲取查詢歷史..."
-    />
+    <LoadingIndicator :visible="loading" title="載入歷史記錄" message="正在獲取查詢歷史..." />
   </div>
 </template>
 
@@ -179,6 +186,21 @@ function getStatusSeverity(status: string): string {
     'failed': 'danger'
   }
   return severities[status] || 'secondary'
+}
+
+function getProposalSeverity(proposal: string): string {
+  const severities: Record<string, string> = {
+    '買入': 'success',
+    '持有': 'warning',
+    '賣出': 'danger'
+  }
+  return severities[proposal] || 'secondary'
+}
+
+function getRiskLevelColorClass(risk: number): string {
+  if (risk >= 70) return 'text-red-500 font-bold'
+  if (risk >= 40) return 'text-orange-500 font-bold'
+  return 'text-green-500 font-bold'
 }
 
 function formatDate(dateString: string): string {

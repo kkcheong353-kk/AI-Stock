@@ -26,6 +26,8 @@ export const AnalysisRequestSchema = new mongoose.Schema(
                     round: Number,
                 },
                 updatedAt: Date,
+                proposal: { type: String, enum: ["買入", "持有", "賣出"], default: null },
+                riskLevel: { type: Number, default: null },
             },
         ],
         error: { type: String },
@@ -36,6 +38,8 @@ export const AnalysisRequestSchema = new mongoose.Schema(
         },
         duration: { type: Number, default: null }, // 執行時間（毫秒）
         startTime: { type: Date, default: null }, // 開始處理時間
+        proposal: { type: String, enum: ["買入", "持有", "賣出"], default: null },
+        riskLevel: { type: Number, default: null },
     },
     { timestamps: true }
 );

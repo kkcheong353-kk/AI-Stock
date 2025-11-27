@@ -42,6 +42,16 @@ export async function updateAnalysisRequestStatus(
                 // if (options.report !== undefined) {
                 //     workflow[stepIndex].report = options.report;
                 // }
+                // Update proposal and riskLevel for the step
+                if (options.report) {
+                    if (options.report.proposal) {
+                        workflow[stepIndex].proposal = options.report.proposal;
+                    }
+                    if (options.report.riskLevel !== undefined && options.report.riskLevel !== null) {
+                        workflow[stepIndex].riskLevel = options.report.riskLevel;
+                    }
+                }
+
                 workflow[stepIndex].updatedAt = new Date();
                 console.log(`📝 Updated workflow step: ${options.stepId} → ${options.stepStatus}${options.report ? " (with report)" : ""}`);
             }
@@ -75,6 +85,17 @@ export async function updateAnalysisRequestStatus(
             workflow,
             updatedAt: new Date(),
         };
+
+        // If all completed, take the proposal and riskLevel from the LAST step
+        if (overallStatus === "completed" && workflow.length > 0) {
+            const lastStep = workflow[workflow.length - 1];
+            if (lastStep.proposal) {
+                updateData.proposal = lastStep.proposal;
+            }
+            if (lastStep.riskLevel !== undefined && lastStep.riskLevel !== null) {
+                updateData.riskLevel = lastStep.riskLevel;
+            }
+        }
 
         // Update tokenUsage if provided
         if (options.tokenUsage) {

@@ -50,8 +50,8 @@ import type { WorkflowStep } from '@/types'
 import { getStepColorClass } from '@/constants/stepColors'
 import { formatDuration, formatNumber } from '@/utils/formatters'
 import { normalizeMarkdown } from '@/utils/markdown'
-import DynamicJsonTable from '../tables/DynamicJsonTable.vue'
-import NewsDataTable from '../tables/NewsDataTable.vue'
+import DynamicJsonTable from '@/components/tables/DynamicJsonTable.vue'
+import NewsDataTable from '@/components/tables/NewsDataTable.vue'
 
 defineProps<{
     step: WorkflowStep

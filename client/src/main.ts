@@ -9,8 +9,8 @@ import Tooltip from 'primevue/tooltip'
 // 引入全局樣式（包含 Tailwind CSS）
 import './assets/global.css'
 
-import App from './App.vue'
-import router from './router'
+import App from '@/App.vue'
+import router from '@/router'
 
 const app = createApp(App)
 

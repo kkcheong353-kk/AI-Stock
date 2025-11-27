@@ -6,7 +6,7 @@
 
 <script setup lang="ts">
 import type { WorkflowStep } from '@/types'
-import StepReport from './StepReport.vue'
+import StepReport from '@/components/analysis/StepReport.vue'
 
 defineProps<{
     completedSteps: WorkflowStep[]

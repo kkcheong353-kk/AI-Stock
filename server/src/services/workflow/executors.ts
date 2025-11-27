@@ -51,21 +51,40 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
                 tokenUsage: tokenTracker.get(),
             });
 
-            // Execute the step's handler
-            const report = await step.handler(context, step);
+            try {
+                // Execute the step's handler
+                const report = await step.handler(context, step);
 
-            // Update step status to completed with report
-            await updateRequestStatus(requestId, {
-                stepId: step.id,
-                stepStatus: "completed",
-                report: report,
-                duration: Date.now() - startTime,
-                tokenUsage: tokenTracker.get(),
-            });
+                // Update step status to completed with report
+                await updateRequestStatus(requestId, {
+                    stepId: step.id,
+                    stepStatus: "completed",
+                    report: report,
+                    duration: Date.now() - startTime,
+                    tokenUsage: tokenTracker.get(),
+                });
 
-            // Update in-memory workflow step so subsequent handlers can access the report
-            step.report = report;
-            step.status = "completed";
+                // Update in-memory workflow step so subsequent handlers can access the report
+                step.report = report;
+                step.status = "completed";
+            } catch (stepError) {
+                console.error(`❌ Step ${step.id} (${step.label}) failed:`, stepError);
+
+                // Update step status to failed
+                await updateRequestStatus(requestId, {
+                    stepId: step.id,
+                    stepStatus: "failed",
+                    error: (stepError as Error).message,
+                    duration: Date.now() - startTime,
+                    tokenUsage: tokenTracker.get(),
+                });
+
+                // Update in-memory workflow step
+                step.status = "failed";
+
+                // Re-throw to stop the entire analysis
+                throw stepError;
+            }
         }
 
         // Complete - send final finish event with all data

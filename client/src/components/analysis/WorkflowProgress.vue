@@ -3,7 +3,7 @@
         <template #title>分析進度</template>
 
         <template #content>
-            <ProgressBar :value="progress" class="mb-4" />
+            <ProgressBar :value="progress" :style="getProgressStyle(status)" class="mb-4" />
 
             <div class="space-y-2">
                 <div v-for="step in workflow" :key="step.id" class="flex items-center gap-2 p-2 rounded"
@@ -25,6 +25,7 @@ import type { WorkflowStep } from '@/types'
 defineProps<{
     workflow: WorkflowStep[]
     progress: number
+    status?: string
 }>()
 
 function getStatusIcon(status: string): string {
@@ -54,5 +55,19 @@ function getStepClass(status: string): string {
         'failed': 'bg-red-50'
     }
     return classes[status] || ''
+}
+
+function getProgressColor(status?: string): string {
+    if (status === 'failed' || status === 'error') {
+        return 'danger'
+    }
+    return 'primary'
+}
+
+function getProgressStyle(status?: string): Record<string, string> {
+    if (status === 'failed' || status === 'error') {
+        return { '--p-progressbar-value-background': '#ef4444' }
+    }
+    return {}
 }
 </script>

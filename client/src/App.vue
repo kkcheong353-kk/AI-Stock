@@ -14,7 +14,7 @@
     </Card>
 
     <!-- Workflow Progress -->
-    <WorkflowProgress v-if="workflow.length > 0" :workflow="workflow" :progress="progress" class="mt-4" />
+    <WorkflowProgress v-if="workflow.length > 0" :workflow="workflow" :progress="progress" :status="status" class="mt-4" />
 
     <!-- Summary Card -->
     <SummaryCard v-if="globalInfo.totalTokenUsage" :tokenUsage="globalInfo.totalTokenUsage"
@@ -57,6 +57,7 @@ const {
   globalInfo,
   loading,
   currentRequestId,
+  status,
   completedSteps,
   progress,
   connectSSE,

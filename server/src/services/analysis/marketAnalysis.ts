@@ -41,6 +41,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         const duration = Date.now() - startTime;
         console.log(`✅ Market analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
 
+        //throw new Error("Failed to fetch market data");
         // 生成模擬的 CSV 股票數據
         const mockStockData = `timestamp,open,high,low,close,volume
 2025-11-20,150.00,152.50,149.00,151.20,1000000

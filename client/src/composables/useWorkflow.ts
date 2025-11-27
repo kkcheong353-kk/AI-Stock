@@ -10,6 +10,7 @@ export function useWorkflow() {
     });
     const loading = ref(false);
     const currentRequestId = ref<string | null>(null);
+    const status = ref('pending');
 
     // Computed properties
     const completedSteps = computed(() => {
@@ -37,6 +38,7 @@ export function useWorkflow() {
                         workflow.value = data.workflow;
                         globalInfo.totalTokenUsage = data.tokenUsage;
                         globalInfo.totalDuration = data.duration;
+                        status.value = data.status;
 
                         if (data.status === "completed" || data.status === "failed") {
                             loading.value = false;
@@ -64,6 +66,8 @@ export function useWorkflow() {
                         if (data.duration) {
                             globalInfo.totalDuration = data.duration;
                         }
+
+                        status.value = data.status;
                         break;
 
                     case "finish":
@@ -74,12 +78,14 @@ export function useWorkflow() {
                         if (data.duration) {
                             globalInfo.totalDuration = data.duration;
                         }
+                        status.value = data.status;
                         loading.value = false;
                         eventSource.close();
                         break;
 
                     case "error":
                         globalInfo.error = data.error;
+                        status.value = 'error';
                         loading.value = false;
                         eventSource.close();
                         break;
@@ -108,6 +114,7 @@ export function useWorkflow() {
         globalInfo.error = null;
         globalInfo.totalDuration = null;
         globalInfo.totalTokenUsage = null;
+        status.value = 'pending';
     }
 
     return {
@@ -116,6 +123,7 @@ export function useWorkflow() {
         globalInfo,
         loading,
         currentRequestId,
+        status,
 
         // Computed
         completedSteps,

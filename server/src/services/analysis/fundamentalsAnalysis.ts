@@ -46,6 +46,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
 
         const duration = Date.now() - startTime;
         console.log(`✅ Fundamentals analysis completed for ${ticker} in ${duration}ms (VIRTUAL)`);
+        //throw new Error("Failed to fetch fundamentals data");
 
         return {
             content:

@@ -132,6 +132,7 @@ export const getStatusStream = async (req: Request, res: Response) => {
                 progress: request.progress,
                 workflow: workflowWithReports,
                 tokenUsage: request.tokenUsage,
+                duration: request.duration,
                 error: request.error,
                 timestamp: new Date().toISOString(),
             })}\n\n`
@@ -146,9 +147,10 @@ export const getStatusStream = async (req: Request, res: Response) => {
 
         // 6. Register listener for subsequent updates
         const listener = (data: any) => {
-            res.write(`data: ${JSON.stringify({ ...data, type: "update" })}\n\n`);
+            res.write(`data: ${JSON.stringify(data)}\n\n`);
 
-            if (data.status === "completed" || data.status === "failed") {
+            // Close connection when receiving finish or error event
+            if (data.type === "finish" || data.type === "error") {
                 setTimeout(() => res.end(), 1000);
             }
         };
@@ -172,56 +174,7 @@ export const getStatusStream = async (req: Request, res: Response) => {
     }
 };
 
-// export const getStatus = async (req: Request, res: Response) => {
-//     const { requestId } = req.params;
-
-//     try {
-//         const request = await RequestModel.findOne({ requestId });
-
-//         if (!request) {
-//             return res.status(404).json({ error: "Request not found" });
-//         }
-
-//         const response: any = {
-//             requestId: request.requestId,
-//             status: request.status,
-//             progress: request.progress,
-//             workflow: request.workflow, // Return workflow in status check
-//             createdAt: request.createdAt,
-//             updatedAt: request.updatedAt,
-//         };
-
-//         // Include token usage if available
-//         if (request.tokenUsage) {
-//             response.tokenUsage = request.tokenUsage;
-//         }
-
-//         // If completed, include reports
-//         if (request.status === "completed") {
-//             const reports = await Report.find({ requestId }).sort({ createdAt: 1 });
-//             response.reports = reports.map((report) => ({
-//                 analysisType: report.analysisType,
-//                 content: report.content,
-//                 metadata: report.metadata,
-//                 round: report.round,
-//                 createdAt: report.createdAt,
-//             }));
-//         }
-
-//         // If failed, include error
-//         if (request.status === "failed") {
-//             response.error = request.error;
-//         }
-
-//         res.json(response);
-//     } catch (error) {
-//         console.error(`❌ Failed to get status for ${requestId}:`, error);
-//         res.status(500).json({ error: "Failed to get status" });
-//     }
-// };
-
 export const analysisController = {
     analyzeRequest,
     getStatusStream,
-    // getStatus,
 };

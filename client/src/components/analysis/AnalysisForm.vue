@@ -13,16 +13,12 @@
 
                 <div class="flex flex-col">
                     <label for="date" class="mb-2 font-medium">日期</label>
-                    <DatePicker id="date" v-model="localDate" dateFormat="yy-mm-dd" :disabled="loading" />
+                    <DatePicker id="date" v-model="localDate" dateFormat="yy-mm-dd" :disabled="loading" fluid showIcon />
                 </div>
 
                 <div class="flex flex-col">
                     <label for="market" class="mb-2 font-medium">市場類型</label>
-                    <select id="market" v-model="localMarket" class="p-2 border rounded" :disabled="loading">
-                        <option value="US">美股</option>
-                        <option value="HK">港股</option>
-                        <option value="TW">台股</option>
-                    </select>
+                    <Select id="market" v-model="localMarket" :options="marketOptions" optionLabel="label" optionValue="value" :disabled="loading" />
                 </div>
             </div>
 
@@ -40,6 +36,7 @@ import Card from 'primevue/card'
 import InputText from 'primevue/inputtext'
 import DatePicker from 'primevue/datepicker'
 import Button from 'primevue/button'
+import Select from 'primevue/select'
 
 const props = defineProps<{
     loading: boolean
@@ -52,6 +49,11 @@ const emit = defineEmits<{
 const localTicker = ref(import.meta.env.PROD ? '' : 'NVDA')
 const localDate = ref<Date>(new Date())
 const localMarket = ref('US')
+const marketOptions = ref([
+    { label: '美股', value: 'US' },
+    { label: '港股', value: 'HK' },
+    { label: '台股', value: 'TW' }
+])
 
 const canAnalyze = computed(() => {
     return localTicker.value && localDate.value && localMarket.value

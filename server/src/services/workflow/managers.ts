@@ -15,7 +15,9 @@ export async function updateRequestStatus(
         round?: number; // debate round number (for bull/bear/risk debates)
         error?: string;
         tokenUsage?: TokenUsage;
+        duration?: number; // execution duration in milliseconds
         payload?: any;
+        eventType?: "update" | "finish" | "error"; // SSE event type
     }
 ): Promise<void> {
     try {
@@ -78,12 +80,23 @@ export async function updateRequestStatus(
             updateData.tokenUsage = options.tokenUsage;
         }
 
+        // Update duration if provided
+        if (options.duration !== undefined) {
+            updateData.duration = options.duration;
+        }
+
         // Update in MongoDB
         await Request.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
-        console.log(`📊 Updated request ${requestId}: ${overallStatus} (${progress}%) ${options.tokenUsage ? `| Tokens: ${options.tokenUsage.totalTokens}` : ""}`);
+        console.log(
+            `📊 Updated request ${requestId}: ${overallStatus} (${progress}%) ${options.tokenUsage ? `| Tokens: ${options.tokenUsage.totalTokens}` : ""}${
+                options.duration ? ` | Duration: ${options.duration}ms` : ""
+            }`
+        );
 
         // Emit real-time SSE event
+        const eventType = options.eventType || "update";
         statusEmitter.emit(`status:${requestId}`, {
+            type: eventType,
             requestId,
             status: overallStatus,
             progress,
@@ -95,6 +108,7 @@ export async function updateRequestStatus(
                   }
                 : undefined,
             tokenUsage: options.tokenUsage,
+            duration: options.duration,
             error: updateData.error,
             timestamp: new Date().toISOString(),
         });

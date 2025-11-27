@@ -36,6 +36,7 @@ export function useWorkflow() {
                         // Receive complete initial state
                         workflow.value = data.workflow;
                         globalInfo.totalTokenUsage = data.tokenUsage;
+                        globalInfo.totalDuration = data.duration;
 
                         if (data.status === "completed" || data.status === "failed") {
                             loading.value = false;
@@ -60,11 +61,21 @@ export function useWorkflow() {
                             globalInfo.totalTokenUsage = data.tokenUsage;
                         }
 
-                        if (data.status === "completed" || data.status === "failed") {
-                            loading.value = false;
-                            globalInfo.error = data.error;
-                            eventSource.close();
+                        if (data.duration) {
+                            globalInfo.totalDuration = data.duration;
                         }
+                        break;
+
+                    case "finish":
+                        // Final completion event
+                        if (data.tokenUsage) {
+                            globalInfo.totalTokenUsage = data.tokenUsage;
+                        }
+                        if (data.duration) {
+                            globalInfo.totalDuration = data.duration;
+                        }
+                        loading.value = false;
+                        eventSource.close();
                         break;
 
                     case "error":

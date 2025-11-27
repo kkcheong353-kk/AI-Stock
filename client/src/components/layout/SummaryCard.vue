@@ -25,7 +25,7 @@
                     <div class="text-sm text-gray-600">總 Token</div>
                 </div>
 
-                <div v-if="duration" class="text-center p-3 bg-orange-50 rounded">
+                <div v-if="duration != null" class="text-center p-3 bg-orange-50 rounded">
                     <div class="text-2xl font-bold text-orange-600">
                         {{ formatDuration(duration) }}
                     </div>

@@ -14,7 +14,11 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
         console.log(`🚀 [${requestId}] Starting background analysis for ${ticker} at ${analysisTime.toISOString()} (${marketContext.marketType})`);
 
         // Update status to processing
-        await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { ticker, date: analysisTime.toISOString(), marketType: marketContext.marketType } });
+        await updateRequestStatus(requestId, {
+            duration: Date.now() - startTime,
+            tokenUsage: tokenTracker.get(),
+            payload: { ticker, date: analysisTime.toISOString(), marketType: marketContext.marketType },
+        });
 
         // Create LLM instances
         const quickThinkingLLM = createQuickThinkingLLM();
@@ -42,6 +46,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
             await updateRequestStatus(requestId, {
                 stepId: step.id,
                 stepStatus: "processing",
+                duration: Date.now() - startTime,
                 tokenUsage: tokenTracker.get(),
             });
 
@@ -53,6 +58,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
                 stepId: step.id,
                 stepStatus: "completed",
                 report: report,
+                duration: Date.now() - startTime,
                 tokenUsage: tokenTracker.get(),
             });
 
@@ -61,14 +67,17 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
             step.status = "completed";
         }
 
-        // Complete
-        const duration = Date.now() - startTime;
-        await updateRequestStatus(requestId, { tokenUsage: tokenTracker.get(), payload: { duration, ticker, date: analysisTime.toISOString() } });
+        // Complete - send final finish event with all data
+        await updateRequestStatus(requestId, {
+            eventType: "finish",
+            tokenUsage: tokenTracker.get(),
+            duration: Date.now() - startTime,
+        });
 
-        console.log(`✅ [${requestId}] Analysis completed successfully in ${duration}ms`);
+        console.log(`✅ [${requestId}] Analysis completed successfully in ${Date.now() - startTime}ms`);
     } catch (error) {
         const duration = Date.now() - startTime;
         console.error(`❌ [${requestId}] Analysis failed after ${duration}ms:`, error);
-        await updateRequestStatus(requestId, { error: (error as Error).message, tokenUsage: tokenTracker.get() });
+        await updateRequestStatus(requestId, { eventType: "error", error: (error as Error).message, duration: Date.now() - startTime, tokenUsage: tokenTracker.get() });
     }
 }

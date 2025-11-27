@@ -1,6 +1,6 @@
 ﻿import { ChatPromptTemplate } from "@langchain/core/prompts";
 import { getStockDataTool, getIndicatorsTool } from "@/services/tools";
-import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
+import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse, MarketContext } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
 import { ENV } from "@/config";
 
@@ -157,7 +157,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 symbol: ticker,
                 start_date: startDateStr,
                 end_date: dateStr,
-                marketConfig: market.config,
+                market: market,
             });
             stockData = normalizeLineEndings(stockData);
             console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
@@ -165,7 +165,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             console.log(`📊 Fetching technical indicators for ${ticker}`);
             // 解析指標列表並並行獲取
             // 輔助函數：獲取單個指標
-            const fetchIndicator = async (indicator: string, ticker: string, date: string, lookBackDays: number) => {
+            const fetchIndicator = async (indicator: string, ticker: string, date: string, lookBackDays: number, market: MarketContext) => {
                 const trimmedIndicator = indicator.trim();
                 console.log(`📊 Fetching indicator: ${trimmedIndicator}`);
                 try {
@@ -174,6 +174,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                         indicator: trimmedIndicator,
                         curr_date: date,
                         look_back_days: lookBackDays,
+                        market: market,
                     });
                     console.log(`✅ Fetched indicator: ${trimmedIndicator}`);
                     return result;
@@ -210,12 +211,12 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             const indicatorList = [...normalIndicators, ...bbandsIndicators];
 
             // 並行執行普通指標
-            const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, dateStr, lookBackDays));
+            const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, dateStr, lookBackDays, market));
 
             // 順序執行 BBANDS 相關指標（實際上只調用一次，但返回三個結果）
             const bbandsResults = [];
             for (const indicator of bbandsIndicators) {
-                const result = await fetchIndicator(indicator, ticker, dateStr, lookBackDays);
+                const result = await fetchIndicator(indicator, ticker, dateStr, lookBackDays, market);
                 bbandsResults.push(result);
             }
 

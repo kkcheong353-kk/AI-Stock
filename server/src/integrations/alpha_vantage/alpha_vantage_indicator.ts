@@ -1,3 +1,4 @@
+import { MarketContext } from "@/types";
 import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_INDICATOR } from "./alpha_vantage_common";
 
 /**
@@ -80,7 +81,7 @@ export function getIndicator(
     indicator: string,
     currDate: string,
     lookBackDays: number,
-    marketConfig?: any,
+    market?: MarketContext,
     interval: string = "daily",
     timePeriod: number = 14,
     seriesType: string = "close"
@@ -203,15 +204,13 @@ export function getIndicator(
                 // Alpha Vantage doesn't have direct VWMA, so we'll return an informative message
                 const description = `VWMA calculation requires OHLCV data and is not directly available from Alpha Vantage API.\nThis indicator would need to be calculated from the raw stock data using volume-weighted price averaging.\n\n${indicatorDescriptions.vwma}`;
                 if (DATA_FORMAT_INDICATOR === "csv") {
-                    resolve(
-                        `## VWMA (Volume Weighted Moving Average) for ${symbol}:\n\n${description}`
-                    );
+                    resolve(`## VWMA (Volume Weighted Moving Average) for ${symbol}:\n\n${description}`);
                 } else {
                     resolve({
                         indicator: "VWMA",
                         symbol: symbol,
                         data: [],
-                        description
+                        description,
                     });
                 }
                 return;
@@ -318,7 +317,7 @@ export function getIndicator(
             } else {
                 // JSON format processing
                 // Parse JSON data and extract values for the date range
-                const jsonData = typeof data === 'string' ? JSON.parse(data) : data;
+                const jsonData = typeof data === "string" ? JSON.parse(data) : data;
 
                 // Map indicators to their technical analysis keys and field names
                 const techKeyMap: Record<string, string> = {

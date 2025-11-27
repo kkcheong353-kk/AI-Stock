@@ -1,14 +1,15 @@
 import { tool } from "@langchain/core/tools";
 import { routeToVendor } from "@/integrations";
+import { MarketContext } from "@/types";
 
 export const getStockDataTool = tool(
     async (args: unknown) => {
-        const { symbol, start_date, end_date, marketConfig } = args as { symbol: string; start_date: string; end_date: string; marketConfig: any };
-        console.log(`📊 Tool called: getStockData for ${symbol} from ${start_date} to ${end_date} (market: ${marketConfig?.type})`);
+        const { symbol, start_date, end_date, market } = args as { symbol: string; start_date: string; end_date: string; market?: MarketContext };
+        console.log(`📊 Tool called: getStockData for ${symbol} from ${start_date} to ${end_date} (market: ${market?.marketType})`);
 
         try {
             // Use the routing system similar to Python's route_to_vendor
-            const result = await routeToVendor("get_stock_data", symbol, start_date, end_date, marketConfig);
+            const result = await routeToVendor("get_stock_data", symbol, start_date, end_date, market);
             return result;
         } catch (error) {
             console.error(`❌ Failed to get stock data for ${symbol}:`, error);
@@ -35,12 +36,12 @@ export const getStockDataTool = tool(
                     type: "string",
                     description: "End date in yyyy-mm-dd format",
                 },
-                marketConfig: {
+                market: {
                     type: "object",
                     description: "Market configuration object containing market type and settings",
                 },
             },
-            required: ["symbol", "start_date", "end_date", "marketConfig"],
+            required: ["symbol", "start_date", "end_date"],
         },
     }
 );

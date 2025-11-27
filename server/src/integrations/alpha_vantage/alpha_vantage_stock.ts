@@ -1,6 +1,7 @@
 // Alpha Vantage stock data functions
 // Provides stock data through Alpha Vantage API
 
+import { MarketContext } from "@/types";
 import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_STOCK } from "./alpha_vantage_common";
 
 /**
@@ -44,7 +45,7 @@ import { makeApiRequest, filterCsvByDateRange, DATA_FORMAT_STOCK } from "./alpha
  * 2025-11-14,150.00,155.00,148.00,152.00,1000000
  * 2025-11-13,149.00,153.00,147.00,151.00,950000
  */
-export async function getStock(symbol: string, startDate: string, endDate: string, marketConfig?: any): Promise<any> {
+export async function getStock(symbol: string, startDate: string, endDate: string, market?: MarketContext): Promise<any> {
     console.log(`📊 Fetching stock data for ${symbol}`);
 
     // Parse dates to determine the range
@@ -67,9 +68,9 @@ export async function getStock(symbol: string, startDate: string, endDate: strin
     } else {
         // JSON format processing
         const jsonData = await makeApiRequest("TIME_SERIES_DAILY", params);
-        console.log("raw jsonData");//, jsonData);
+        console.log("raw jsonData"); //, jsonData);
         console.log(jsonData.substring(0, 1000) + (jsonData.length > 1000 ? "..." : ""));
-        const parsedData = typeof jsonData === 'string' ? JSON.parse(jsonData) : jsonData;
+        const parsedData = typeof jsonData === "string" ? JSON.parse(jsonData) : jsonData;
 
         // Parse JSON data and extract values for the date range
         const timeSeriesKey = "Time Series (Daily)";
@@ -92,7 +93,7 @@ export async function getStock(symbol: string, startDate: string, endDate: strin
                     high: values["2. high"],
                     low: values["3. low"],
                     close: values["4. close"],
-                    volume: values["5. volume"]
+                    volume: values["5. volume"],
                 });
             }
         }

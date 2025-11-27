@@ -1,15 +1,16 @@
 import { tool } from "@langchain/core/tools";
 import { routeToVendor } from "@/integrations";
+import { MarketContext } from "@/types";
 
 export const getIndicatorsTool = tool(
     async (args: unknown) => {
-        const { symbol, indicator, curr_date, look_back_days, marketConfig } = args as { symbol: string; indicator: string; curr_date: string; look_back_days?: number; marketConfig: any };
+        const { symbol, indicator, curr_date, look_back_days, market } = args as { symbol: string; indicator: string; curr_date: string; look_back_days?: number; market?: MarketContext };
         const lookBack = look_back_days || 30;
-        console.log(`📊 Tool called: getIndicators for ${symbol}, indicator: ${indicator}, date: ${curr_date}, look_back: ${lookBack} (market: ${marketConfig?.type})`);
+        console.log(`📊 Tool called: getIndicators for ${symbol}, indicator: ${indicator}, date: ${curr_date}, look_back: ${lookBack} (market: ${market?.marketType})`);
 
         try {
             // Route to appropriate vendor implementation
-            const result = await routeToVendor("get_indicators", symbol, indicator, curr_date, lookBack, marketConfig);
+            const result = await routeToVendor("get_indicators", symbol, indicator, curr_date, lookBack, market);
             return result;
         } catch (error) {
             console.error(`❌ getIndicators tool failed:`, error);
@@ -40,12 +41,12 @@ export const getIndicatorsTool = tool(
                     description: "how many days to look back",
                     default: 30,
                 },
-                marketConfig: {
+                market: {
                     type: "object",
                     description: "Market configuration object containing market type and settings",
                 },
             },
-            required: ["symbol", "indicator", "curr_date", "marketConfig"],
+            required: ["symbol", "indicator", "curr_date"],
         },
     }
 );

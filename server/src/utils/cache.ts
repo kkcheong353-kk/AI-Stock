@@ -214,8 +214,8 @@ function _buildCacheFilePath(marketType: string, ticker: string, tradingDateStr:
 
     // Conditionally include phase directory based on ENV config
     if (ENV.CACHE_USE_PHASE_SEPARATION) {
-        return path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr, phase, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
+        return path.join(__dirname, "..", "..", "logs", marketType, ticker, tradingDateStr, phase, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
     } else {
-        return path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
+        return path.join(__dirname, "..", "..", "logs", marketType, ticker, tradingDateStr, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
     }
 }

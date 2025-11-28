@@ -354,10 +354,7 @@ ${market.config.category === "stock" ? "股票" : market.config.category === "co
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        const reportId = await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
-        if (reportId) {
-            analysisResult.reportId = reportId;
-        }
+        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
 
         return analysisResult;
     } catch (error) {

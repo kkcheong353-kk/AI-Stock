@@ -47,20 +47,22 @@ export async function saveAnalysisCache(
         requestId?: string; // Deprecated, kept for compatibility if needed, but not used for linking
         round?: number;
     }
-): Promise<string | null> {
-    try {
-        const round = options?.round;
+): Promise<string> {
+    const round = options?.round;
+    let reportId: string | null = null;
 
-        // 1. Always save to file cache (fast, offline-capable)
-        _saveToFile(market, ticker, analysisType, result, round);
+    // 1. Always save to MongoDB first to get the ID
+    // Note: We no longer depend on requestId for saving to MongoDB
+    reportId = await _saveToMongoDB(market, ticker, analysisType, result, round);
 
-        // 2. Always save to MongoDB (persistent, queryable) and return ID
-        // Note: We no longer depend on requestId for saving to MongoDB
-        return await _saveToMongoDB(market, ticker, analysisType, result, round);
-    } catch (error) {
-        console.error(`❌ Failed to save ${analysisType} cache:`, error);
-        return null;
-    }
+    // 2. Add ID to result (guaranteed to exist if no error thrown)
+    result.reportId = reportId;
+
+    // 3. Always save to file cache (fast, offline-capable)
+    // Now the file cache will include the reportId if MongoDB save was successful
+    _saveToFile(market, ticker, analysisType, result, round);
+
+    return reportId;
 }
 
 // ============================================================================
@@ -214,6 +216,11 @@ async function _saveToMongoDB(market: MarketContext, ticker: string, analysisTyp
     }
 
     const updatedReport = await AnalysisReport.findOneAndUpdate(query, reportData, { upsert: true, new: true });
+
+    if (!updatedReport || !updatedReport._id) {
+        throw new Error(`Failed to save ${analysisType} report to MongoDB: No report returned or missing _id`);
+    }
+
     console.log(`💾 Saved ${analysisType} report to MongoDB (ID: ${updatedReport._id}, Phase: ${phase}, Timestamp: ${phaseTimestamp})`);
 
     return updatedReport._id.toString();

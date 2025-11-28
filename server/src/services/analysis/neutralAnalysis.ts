@@ -138,10 +138,7 @@ NEUTRAL ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        const reportId = await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId, round: roundCount });
-        if (reportId) {
-            analysisResult.reportId = reportId;
-        }
+        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId, round: roundCount });
 
         return analysisResult;
     } catch (error) {

@@ -191,7 +191,8 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
 
             if (market.config.category === "stock") {
                 // 股票市場指標
-                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+                //normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "rsi", "atr", "vwma"];
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
             } else if (market.config.category === "commodity") {
                 // 商品市場指標 - 可能更關注波動性和趨勢

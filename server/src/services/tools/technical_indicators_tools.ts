@@ -15,7 +15,8 @@ export const getIndicatorsTool = tool(
         } catch (error) {
             console.error(`❌ getIndicators tool failed:`, error);
             // Return a fallback message instead of throwing to avoid breaking the analysis
-            return `無法獲取指標 ${indicator} 的數據：${(error as Error).message}。請嘗試其他指標或稍後重試。`;
+            //return `無法獲取指標 ${indicator} 的數據：${(error as Error).message}。請嘗試其他指標或稍後重試。`;
+            throw Error(`無法獲取指標 ${indicator} 的數據：${(error as Error).message}。請嘗試其他指標或稍後重試。`);
         }
     },
     {

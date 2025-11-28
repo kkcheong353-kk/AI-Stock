@@ -1,10 +1,16 @@
 import { ref, reactive, computed } from "vue";
-import type { WorkflowStep, GlobalInfo } from "@/types";
+import type { WorkflowStep, AnalysisMetaInfo } from "@/types";
 import { API_BASE_URL, API_ENDPOINTS } from "@/config/api";
 
 export function useWorkflow() {
     const workflow = ref<WorkflowStep[]>([]);
-    const globalInfo = reactive<GlobalInfo>({
+    const analysisMetaInfo = reactive<AnalysisMetaInfo>({
+        ticker: null,
+        tradingDateStr: null,
+        marketType: null,
+        proposal: null,
+        riskLevel: null,
+        createdAt: null,
         error: null,
         totalDuration: null,
         totalTokenUsage: null,
@@ -46,13 +52,20 @@ export function useWorkflow() {
                     case "initial":
                         // Receive complete initial state
                         workflow.value = data.workflow;
-                        globalInfo.totalTokenUsage = data.tokenUsage;
-                        globalInfo.totalDuration = data.duration;
+                        analysisMetaInfo.totalTokenUsage = data.tokenUsage;
+                        analysisMetaInfo.totalDuration = data.duration;
                         status.value = data.status;
+                        // 整合請求資訊
+                        analysisMetaInfo.ticker = data.ticker;
+                        analysisMetaInfo.tradingDateStr = data.tradingDateStr;
+                        analysisMetaInfo.marketType = data.marketType;
+                        analysisMetaInfo.proposal = data.proposal;
+                        analysisMetaInfo.riskLevel = data.riskLevel;
+                        analysisMetaInfo.createdAt = data.createdAt;
 
                         if (data.status === "completed" || data.status === "failed") {
                             loading.value = false;
-                            globalInfo.error = data.error;
+                            analysisMetaInfo.error = data.error;
                             eventSource.close();
                         }
                         break;
@@ -70,11 +83,11 @@ export function useWorkflow() {
                         }
 
                         if (data.tokenUsage) {
-                            globalInfo.totalTokenUsage = data.tokenUsage;
+                            analysisMetaInfo.totalTokenUsage = data.tokenUsage;
                         }
 
                         if (data.duration) {
-                            globalInfo.totalDuration = data.duration;
+                            analysisMetaInfo.totalDuration = data.duration;
                         }
 
                         status.value = data.status;
@@ -83,10 +96,17 @@ export function useWorkflow() {
                     case "finish":
                         // Final completion event
                         if (data.tokenUsage) {
-                            globalInfo.totalTokenUsage = data.tokenUsage;
+                            analysisMetaInfo.totalTokenUsage = data.tokenUsage;
                         }
                         if (data.duration) {
-                            globalInfo.totalDuration = data.duration;
+                            analysisMetaInfo.totalDuration = data.duration;
+                        }
+                        // Update proposal and riskLevel if provided in finish event
+                        if (data.proposal) {
+                            analysisMetaInfo.proposal = data.proposal;
+                        }
+                        if (data.riskLevel) {
+                            analysisMetaInfo.riskLevel = data.riskLevel;
                         }
                         status.value = data.status;
                         loading.value = false;
@@ -94,7 +114,7 @@ export function useWorkflow() {
                         break;
 
                     case "error":
-                        globalInfo.error = data.error;
+                        analysisMetaInfo.error = data.error;
                         status.value = 'error';
                         loading.value = false;
                         eventSource.close();
@@ -107,7 +127,7 @@ export function useWorkflow() {
 
         eventSource.onerror = (error) => {
             console.error("SSE connection error:", error);
-            globalInfo.error = "Connection error";
+            analysisMetaInfo.error = "Connection error";
             loading.value = false;
             eventSource.close();
         };
@@ -133,16 +153,22 @@ export function useWorkflow() {
             step.status = "idle";
             step.report = undefined;
         });
-        globalInfo.error = null;
-        globalInfo.totalDuration = null;
-        globalInfo.totalTokenUsage = null;
+        analysisMetaInfo.error = null;
+        analysisMetaInfo.totalDuration = null;
+        analysisMetaInfo.totalTokenUsage = null;
+        analysisMetaInfo.ticker = null;
+        analysisMetaInfo.tradingDateStr = null;
+        analysisMetaInfo.marketType = null;
+        analysisMetaInfo.proposal = null;
+        analysisMetaInfo.riskLevel = null;
+        analysisMetaInfo.createdAt = null;
         status.value = 'pending';
     }
 
     return {
         // State
         workflow,
-        globalInfo,
+        analysisMetaInfo,
         loading,
         currentRequestId,
         status,

@@ -2,7 +2,7 @@ import { jsPDF } from "jspdf";
 import html2canvas from "html2canvas";
 import dayjs from "dayjs";
 import { formatDuration, formatNumber } from "./formatters";
-import type { WorkflowStep, GlobalInfo } from "@/types";
+import type { WorkflowStep, AnalysisMetaInfo } from "@/types";
 
 // Helper to get colors for PDF based on analysis type
 function getStepStyle(analysisType: string) {
@@ -47,7 +47,7 @@ async function loadFont(url: string): Promise<string> {
     return window.btoa(binary);
 }
 
-export async function exportToPDF(ticker: string, date: Date, workflow: WorkflowStep[], globalInfo: GlobalInfo, chartElement: HTMLElement | null) {
+export async function exportToPDF(analysisMetaInfo: AnalysisMetaInfo, workflow: WorkflowStep[], chartElement: HTMLElement | null) {
     // Filter completed steps with reports
     const completedSteps = workflow.filter((step) => step.status === "completed" && step.report);
 
@@ -55,11 +55,8 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
         throw new Error("沒有可導出的報告");
     }
 
-    const dateForPDF = new Date(date);
-    dateForPDF.setHours(0, 0, 0, 0);
-    const dateString = dateForPDF.toISOString().split("T")[0];
-
-    // Initialize jsPDF
+    // Use current export time for the PDF filename
+    const exportDate = new Date();
     const doc = new jsPDF({
         orientation: "portrait",
         unit: "mm",
@@ -176,7 +173,10 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
         doc.setFontSize(20);
         doc.setFont("NotoSansTC", "bold");
         doc.setTextColor("#2563eb");
-        const titleText = `${ticker} 股票分析報告 - ${dayjs(dateForPDF).format("YYYY/MM/DD")}`;
+        const marketType = analysisMetaInfo.marketType || "未指定";
+        const ticker = analysisMetaInfo.ticker || "未知";
+        const tradingDate = analysisMetaInfo.tradingDateStr ? dayjs(analysisMetaInfo.tradingDateStr).format("YYYY/MM/DD") : "未指定";
+        const titleText = `${ticker} 股票分析報告 - ${tradingDate}`;
         const titleX = (pageWidth - doc.getTextWidth(titleText)) / 2;
         doc.text(titleText, titleX, cursorY);
         doc.setDrawColor("#2563eb");
@@ -185,8 +185,44 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
         cursorY += 20;
         doc.setFont("NotoSansTC", "normal");
 
+        // Analysis Info Section
+        doc.setFillColor("#f8fafc");
+        doc.setDrawColor("#e2e8f0");
+        doc.roundedRect(margin, cursorY, contentWidth, 50, 3, 3, "FD");
+
+        cursorY += 8;
+        doc.setFontSize(12);
+        doc.setFont("NotoSansTC", "bold");
+        doc.setTextColor("#1e293b");
+        doc.text("分析資訊", margin + 5, cursorY);
+        doc.setFont("NotoSansTC", "normal");
+
+        cursorY += 8;
+        const infoColWidth = contentWidth / 3;
+
+        const drawInfo = (label: string, value: string, x: number) => {
+            doc.setFontSize(9);
+            doc.setTextColor("#64748b");
+            doc.text(label, x, cursorY);
+
+            doc.setFontSize(10);
+            doc.setTextColor("#1e293b");
+            doc.text(value, x, cursorY + 5);
+        };
+
+        drawInfo("市場類型", analysisMetaInfo.marketType || "未指定", margin + 5);
+        drawInfo("交易日期", tradingDate, margin + 5 + infoColWidth);
+        drawInfo("分析提案", analysisMetaInfo.proposal || "無", margin + 5 + infoColWidth * 2);
+
+        cursorY += 15;
+        drawInfo("風險等級", analysisMetaInfo.riskLevel !== null ? analysisMetaInfo.riskLevel.toString() : "-", margin + 5);
+        drawInfo("建立時間", analysisMetaInfo.createdAt ? dayjs(analysisMetaInfo.createdAt).format("YYYY/MM/DD HH:mm") : "-", margin + 5 + infoColWidth);
+        drawInfo("匯出時間", dayjs(exportDate).format("YYYY/MM/DD HH:mm"), margin + 5 + infoColWidth * 2);
+
+        cursorY += 20;
+
         // Summary Section
-        if (globalInfo.totalDuration && globalInfo.totalTokenUsage) {
+        if (analysisMetaInfo.totalDuration && analysisMetaInfo.totalTokenUsage) {
             doc.setFillColor("#f0f9ff");
             doc.setDrawColor("#0ea5e9");
             doc.roundedRect(margin, cursorY, contentWidth, 35, 3, 3, "FD");
@@ -215,10 +251,10 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
                 doc.text(label, x + (colWidth - lblWidth) / 2, cursorY + 6);
             };
 
-            drawStat("總處理時間", formatDuration(globalInfo.totalDuration), "#059669", margin);
-            drawStat("輸入 Token", formatNumber(globalInfo.totalTokenUsage.inputTokens), "#2563eb", margin + colWidth);
-            drawStat("輸出 Token", formatNumber(globalInfo.totalTokenUsage.outputTokens), "#ea580c", margin + colWidth * 2);
-            drawStat("總 Token", formatNumber(globalInfo.totalTokenUsage.totalTokens), "#7c3aed", margin + colWidth * 3);
+            drawStat("總處理時間", formatDuration(analysisMetaInfo.totalDuration), "#059669", margin);
+            drawStat("輸入 Token", formatNumber(analysisMetaInfo.totalTokenUsage.inputTokens), "#2563eb", margin + colWidth);
+            drawStat("輸出 Token", formatNumber(analysisMetaInfo.totalTokenUsage.outputTokens), "#ea580c", margin + colWidth * 2);
+            drawStat("總 Token", formatNumber(analysisMetaInfo.totalTokenUsage.totalTokens), "#7c3aed", margin + colWidth * 3);
 
             cursorY += 25;
         }
@@ -327,7 +363,7 @@ export async function exportToPDF(ticker: string, date: Date, workflow: Workflow
             doc.text(`第 ${i} 頁 / 共 ${totalPages} 頁`, pageWidth / 2, pageHeight - 10, { align: "center" });
         }
 
-        doc.save(`${ticker}_${dateString}_analysis_report.pdf`);
+        doc.save(`${marketType}_${ticker}_analysis_report_${tradingDate}.pdf`);
     } catch (error) {
         console.error("❌ [PDF] Failed to generate PDF:", error);
         throw error;

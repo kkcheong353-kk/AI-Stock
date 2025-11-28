@@ -14,7 +14,7 @@ export interface RequestData {
     marketType: string;
     status: string;
     progress: number;
-    createdAt: string;
+    createdAt: string | null;
     proposal?: string | null;
     riskLevel?: number | null;
 }

@@ -29,7 +29,16 @@ export interface AnalysisResult {
     rawData?: Record<string, any>;
 }
 
-export interface GlobalInfo {
+export interface AnalysisMetaInfo {
+    // 請求基本資訊
+    ticker: string | null;
+    tradingDateStr: string | null;
+    marketType: string | null;
+    createdAt: string | null;
+    // 分析結果資訊
+    proposal: string | null;
+    riskLevel: number | null;
+    // 執行狀態資訊
     error: string | null;
     totalDuration: number | null;
     totalTokenUsage: {

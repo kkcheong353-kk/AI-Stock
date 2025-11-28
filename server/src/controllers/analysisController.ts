@@ -135,6 +135,13 @@ export const getStatusStream = async (req: Request, res: Response) => {
                 duration: request.duration,
                 error: request.error,
                 timestamp: new Date().toISOString(),
+                // 整合請求資訊到主要物件中
+                ticker: request.ticker,
+                tradingDateStr: request.tradingDateStr,
+                marketType: request.marketType,
+                proposal: request.proposal,
+                riskLevel: request.riskLevel,
+                createdAt: request.createdAt?.toISOString(),
             })}\n\n`
         );
 
@@ -191,6 +198,8 @@ export const getRequests = async (req: Request, res: Response) => {
                 status: 1,
                 progress: 1,
                 createdAt: 1,
+                proposal: 1,
+                riskLevel: 1,
                 _id: 0 // 不返回 MongoDB 的 _id 字段
             });
 
@@ -202,7 +211,9 @@ export const getRequests = async (req: Request, res: Response) => {
             marketType: analysisRequest.marketType,
             status: analysisRequest.status,
             progress: analysisRequest.progress || 0,
-            createdAt: analysisRequest.createdAt?.toISOString() || new Date().toISOString()
+            createdAt: analysisRequest.createdAt?.toISOString() || null,
+            proposal: analysisRequest.proposal,
+            riskLevel: analysisRequest.riskLevel
         }));
 
         res.json({

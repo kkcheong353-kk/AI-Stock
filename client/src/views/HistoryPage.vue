@@ -45,13 +45,13 @@
 
           <Column field="ticker" header="代碼" sortable style="width: 120px">
             <template #body="slotProps">
-              <span class="font-mono font-bold">{{ slotProps.data.ticker }}</span>
+              <span class="font-mono font-bold">{{ slotProps.data.ticker || '未指定' }}</span>
             </template>
           </Column>
 
           <Column field="tradingDateStr" header="交易日期" sortable style="width: 120px">
             <template #body="slotProps">
-              {{ slotProps.data.tradingDateStr }}
+              {{ slotProps.data.tradingDateStr || '未指定' }}
             </template>
           </Column>
 
@@ -75,10 +75,9 @@
 
           <Column field="riskLevel" header="風險" sortable style="width: 100px">
             <template #body="slotProps">
-              <div v-if="slotProps.data.riskLevel !== null && slotProps.data.riskLevel !== undefined"
-                class="flex items-center gap-2">
-                <span :class="getRiskLevelColorClass(slotProps.data.riskLevel)">{{ slotProps.data.riskLevel }}</span>
-              </div>
+              <Tag v-if="slotProps.data.riskLevel !== null && slotProps.data.riskLevel !== undefined"
+                :value="formatRiskLevel(slotProps.data.riskLevel)"
+                :severity="getRiskLevelSeverity(slotProps.data.riskLevel)" />
               <span v-else class="text-gray-400">-</span>
             </template>
           </Column>
@@ -123,6 +122,16 @@ import InputText from 'primevue/inputtext'
 import { FilterMatchMode } from '@primevue/core/api'
 import dayjs from 'dayjs'
 import { LoadingIndicator } from '@/components/ui'
+import {
+  getMarketTypeLabel,
+  getMarketTypeSeverity,
+  getStatusLabel,
+  getStatusSeverity,
+  getProposalSeverity,
+  getRiskLevelSeverity,
+  formatRiskLevel,
+  formatDate
+} from '@/utils/analysisDisplayHelpers'
 
 // 使用歷史查詢 store
 const historyStore = useHistoryStore()
@@ -148,63 +157,6 @@ watch(requests, (newRequests) => {
 watch(loading, (newLoading) => {
   console.log('Loading state changed:', newLoading)
 })
-
-function getMarketTypeLabel(marketType: string): string {
-  const labels: Record<string, string> = {
-    'US': '美股',
-    'HK': '港股',
-    'TW': '台股'
-  }
-  return labels[marketType] || marketType
-}
-
-function getMarketTypeSeverity(marketType: string): string {
-  const severities: Record<string, string> = {
-    'US': 'success',
-    'HK': 'warning',
-    'TW': 'info'
-  }
-  return severities[marketType] || 'secondary'
-}
-
-function getStatusLabel(status: string): string {
-  const labels: Record<string, string> = {
-    'pending': '等待中',
-    'processing': '處理中',
-    'completed': '已完成',
-    'failed': '失敗'
-  }
-  return labels[status] || status
-}
-
-function getStatusSeverity(status: string): string {
-  const severities: Record<string, string> = {
-    'pending': 'secondary',
-    'processing': 'info',
-    'completed': 'success',
-    'failed': 'danger'
-  }
-  return severities[status] || 'secondary'
-}
-
-function getProposalSeverity(proposal: string): string {
-  const severities: Record<string, string> = {
-    '買入': 'success',
-    '持有': 'warning',
-    '賣出': 'danger'
-  }
-  return severities[proposal] || 'secondary'
-}
-
-function getRiskLevelColorClass(risk: number): string {
-  if (risk >= 70) return 'text-red-500 font-bold'
-  if (risk >= 40) return 'text-orange-500 font-bold'
-  return 'text-green-500 font-bold'
-}
-
-function formatDate(dateString: string): string {
-  return dayjs(dateString).format('YYYY-MM-DD HH:mm')
-}
 
 function viewRequest(request: RequestData) {
   // Navigate to analysis detail page

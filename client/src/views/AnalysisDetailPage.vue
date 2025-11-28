@@ -1,26 +1,70 @@
 <template>
   <div class="p-4 max-w-7xl mx-auto">
     <!-- Page Header -->
-    <div class="flex items-center justify-between mb-4">
+    <div class="flex items-center justify-between mb-0">
       <div>
         <h1 class="text-2xl font-bold text-primary">分析詳情</h1>
-        <p class="text-gray-600 mt-1">
+        <!-- <p class="text-gray-600 mt-1">
           請求 ID: {{ $route.params.requestId }}
-          <span v-if="currentTicker" class="ml-2">• 股票代碼: {{ currentTicker }}</span>
-        </p>
+        </p> -->
       </div>
       <div class="flex gap-2">
         <Button label="返回" icon="pi pi-arrow-left" @click="goBack" severity="secondary" />
-        <Button label="重新整理" icon="pi pi-refresh" @click="refreshPage" severity="info" />
+        <!-- <Button label="重新整理" icon="pi pi-refresh" @click="refreshPage" severity="info" /> -->
       </div>
     </div>
 
+    <!-- Request Info Card -->
+    <Card v-if="analysisMetaInfo.ticker" class="mb-4">
+      <template #title>
+        <i class="pi pi-info-circle mr-2"></i>
+        基本資訊
+      </template>
+      <template #content>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div>
+            <label class="text-sm font-medium text-gray-600">市場類型</label>
+            <p class="text-lg">{{ analysisMetaInfo.marketType || '未指定' }}</p>
+          </div>
+          <div>
+            <label class="text-sm font-medium text-gray-600">股票代碼</label>
+            <p class="text-lg font-semibold text-primary">{{ analysisMetaInfo.ticker || '未指定' }}</p>
+          </div>
+          <div>
+            <label class="text-sm font-medium text-gray-600">交易日期</label>
+            <p class="text-lg">{{ analysisMetaInfo.tradingDateStr ? formatDate(analysisMetaInfo.tradingDateStr) : '未指定' }}</p>
+          </div>
+          <div>
+            <label class="text-sm font-medium text-gray-600">分析提案</label>
+            <div class="mt-1">
+              <Tag v-if="analysisMetaInfo.proposal" :value="analysisMetaInfo.proposal"
+                :severity="getProposalSeverity(analysisMetaInfo.proposal)" />
+              <span v-else class="text-gray-400">無提案內容</span>
+            </div>
+          </div>
+          <div>
+            <label class="text-sm font-medium text-gray-600">風險等級</label>
+            <div class="mt-1">
+              <Tag v-if="analysisMetaInfo.riskLevel !== null && analysisMetaInfo.riskLevel !== undefined"
+                :value="formatRiskLevel(analysisMetaInfo.riskLevel)"
+                :severity="getRiskLevelSeverity(analysisMetaInfo.riskLevel)" class="text-sm" />
+              <span v-else class="text-gray-400">-</span>
+            </div>
+          </div>
+          <div>
+            <label class="text-sm font-medium text-gray-600">建立時間</label>
+            <p class="text-lg">{{ formatDateTime(analysisMetaInfo.createdAt) }}</p>
+          </div>
+        </div>
+      </template>
+    </Card>
+
     <!-- Error Display -->
-    <Card v-if="globalInfo.error" class="mb-4 bg-red-50">
+    <Card v-if="analysisMetaInfo.error" class="mb-4 bg-red-50">
       <template #content>
         <div class="text-red-600">
           <i class="pi pi-exclamation-triangle mr-2"></i>
-          {{ globalInfo.error }}
+          {{ analysisMetaInfo.error }}
         </div>
       </template>
     </Card>
@@ -36,11 +80,11 @@
       class="mb-4" />
 
     <!-- Summary Card -->
-    <SummaryCard v-if="globalInfo.totalTokenUsage" :tokenUsage="globalInfo.totalTokenUsage"
-      :duration="globalInfo.totalDuration" class="mb-4" />
+    <SummaryCard v-if="analysisMetaInfo.totalTokenUsage" :tokenUsage="analysisMetaInfo.totalTokenUsage"
+      :duration="analysisMetaInfo.totalDuration" class="mb-4" />
 
     <!-- Charts -->
-    <StockChart v-if="chartSeries.length > 0" ref="stockChartRef" :ticker="currentTicker" :chartSeries="chartSeries"
+    <StockChart v-if="chartSeries.length > 0" ref="stockChartRef" :ticker="analysisMetaInfo.ticker || '未知'" :chartSeries="chartSeries"
       class="mb-4" />
     <RSIChart v-if="rsiSeries.length > 0" :rsiSeries="rsiSeries" class="mb-4" />
     <ATRChart v-if="atrSeries.length > 0" :atrSeries="atrSeries" class="mb-4" />
@@ -62,6 +106,7 @@ import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { marked } from 'marked'
 import Card from 'primevue/card'
 import Button from 'primevue/button'
+import Tag from 'primevue/tag'
 import { useWorkflow } from '@/composables/useWorkflow'
 import { useChart } from '@/composables/useChart'
 import { exportToPDF } from '@/utils/pdfExport'
@@ -71,6 +116,13 @@ import StockChart from '@/components/charts/StockChart.vue'
 import RSIChart from '@/components/charts/RSIChart.vue'
 import ATRChart from '@/components/charts/ATRChart.vue'
 import ReportList from '@/components/analysis/ReportList.vue'
+import {
+  formatDateTime,
+  getRiskLevelSeverity,
+  formatDate,
+  formatRiskLevel,
+  getProposalSeverity
+} from '@/utils/analysisDisplayHelpers'
 
 // Configure marked
 marked.setOptions({
@@ -85,7 +137,7 @@ const router = useRouter()
 // Composables
 const {
   workflow,
-  globalInfo,
+  analysisMetaInfo,
   loading,
   currentRequestId,
   status,
@@ -99,8 +151,6 @@ const {
 const { chartSeries, rsiSeries, atrSeries } = useChart(workflow)
 
 // Local state
-const currentTicker = ref('')
-const currentDate = ref<Date>(new Date())
 const exporting = ref(false)
 const stockChartRef = ref<any>(null)
 
@@ -139,10 +189,8 @@ async function handleExport() {
   exporting.value = true
   try {
     await exportToPDF(
-      currentTicker.value,
-      currentDate.value,
+      analysisMetaInfo,
       workflow.value,
-      globalInfo,
       stockChartRef.value?.chartElement
     )
   } catch (error) {
@@ -151,4 +199,7 @@ async function handleExport() {
     exporting.value = false
   }
 }
+
+// Helper functions
+// (已移除 formatDate 函數，使用共用模組中的版本)
 </script>

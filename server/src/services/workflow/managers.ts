@@ -113,7 +113,7 @@ export async function updateAnalysisRequestStatus(
         }
 
         // Update in MongoDB
-        await AnalysisRequest.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
+        const updatedRequest = await AnalysisRequest.findOneAndUpdate({ requestId }, updateData, { upsert: true, new: true });
         console.log(
             `📊 Updated request ${requestId}: ${overallStatus} (${progress}%) ${options.tokenUsage ? `| Tokens: ${options.tokenUsage.totalTokens}` : ""}${
                 options.duration ? ` | Duration: ${options.duration}ms` : ""
@@ -122,7 +122,7 @@ export async function updateAnalysisRequestStatus(
 
         // Emit real-time SSE event
         const eventType = options.eventType || "update";
-        statusEmitter.emit(`status:${requestId}`, {
+        const eventData: any = {
             type: eventType,
             requestId,
             status: overallStatus,
@@ -138,7 +138,19 @@ export async function updateAnalysisRequestStatus(
             duration: options.duration,
             error: updateData.error,
             timestamp: new Date().toISOString(),
-        });
+        };
+
+        // Add proposal and riskLevel for finish events - get from updated request
+        if (eventType === "finish" && overallStatus === "completed") {
+            if (updatedRequest?.proposal) {
+                eventData.proposal = updatedRequest.proposal;
+            }
+            if (updatedRequest?.riskLevel !== undefined && updatedRequest?.riskLevel !== null) {
+                eventData.riskLevel = updatedRequest.riskLevel;
+            }
+        }
+
+        statusEmitter.emit(`status:${requestId}`, eventData);
     } catch (error) {
         console.error(`❌ Failed to update request status in MongoDB:`, error);
     }

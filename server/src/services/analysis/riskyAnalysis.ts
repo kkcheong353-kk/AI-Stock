@@ -110,7 +110,7 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
 中性分析師的最後論點：
 {neutralLastPoint}
 
-請基於提供的數據為 {ticker} 在 {date} 提供 Risky Analyst 的風險評估觀點。`,
+請基於提供的數據為 {ticker} 在 {dateStr} 提供 Risky Analyst 的風險評估觀點。`,
             ],
         ]);
 
@@ -124,7 +124,7 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
             safeLastPoint: safeLastPoint,
             neutralLastPoint: neutralLastPoint,
             ticker: ticker,
-            date: dateStr,
+            dateStr: dateStr,
         })) as LangChainResponse;
 
         // Prepend analyst identifier to content
@@ -146,4 +146,3 @@ RISKY ANALYSIS PROPOSAL: **買入/持有/賣出**
         throw error;
     }
 };
-

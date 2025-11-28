@@ -179,9 +179,9 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
 
         // 統一處理數據類型（只做一次檢查）
         const newsData = {
-            ticker,
-            date: dateStr,
-            timestamp: new Date().toISOString(),
+            // ticker,
+            // dateStr: dateStr,
+            // timestamp: new Date().toISOString(),
             companyNews: typeof companyNews === "string" ? companyNews : JSON.stringify(companyNews),
             globalNews: typeof globalNews === "string" ? globalNews : JSON.stringify(globalNews),
         };

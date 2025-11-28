@@ -96,7 +96,7 @@ BULL ANALYSIS PROPOSAL: **買入/持有/賣出**
 辯論歷史：{debateHistory}
 最後熊市論點：{currentResponse}
 
-請基於提供的數據為 {ticker} 在 {date} 生成 Bull Analyst 的投資論點。`,
+請基於提供的數據為 {ticker} 在 {dateStr} 生成 Bull Analyst 的投資論點。`,
             ],
         ]);
 
@@ -104,7 +104,7 @@ BULL ANALYSIS PROPOSAL: **買入/持有/賣出**
         const result = (await chain.invoke({
             ...combinedData,
             ticker: ticker,
-            date: dateStr,
+            dateStr: dateStr,
         })) as LangChainResponse;
 
         // Prepend analyst identifier to content
@@ -126,4 +126,3 @@ BULL ANALYSIS PROPOSAL: **買入/持有/賣出**
         throw error;
     }
 };
-

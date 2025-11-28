@@ -130,8 +130,8 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
 
         // 統一處理數據類型（只做一次檢查）
         const fundamentalsData = {
-            ticker,
-            date: dateStr,
+            // ticker,
+            // dateStr: dateStr,
             fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals),
             balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
             cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
@@ -220,4 +220,3 @@ ${market.config.category === "stock" ? "損益表：" : market.config.category =
         throw error;
     }
 };
-

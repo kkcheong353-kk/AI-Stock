@@ -99,7 +99,7 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
 基本面分析報告：
 {fundamentalsContent}
 
-對於公司 {ticker} 在 {date} 的投資決策和計劃是什麼？`,
+對於公司 {ticker} 在 {dateStr} 的投資決策和計劃是什麼？`,
             ],
         ]);
 
@@ -110,7 +110,7 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
             newsContent: newsContent,
             fundamentalsContent: fundamentalsContent,
             ticker: ticker,
-            date: dateStr,
+            dateStr: dateStr,
         })) as LangChainResponse;
 
         const finalContent = String(result.content);
@@ -131,4 +131,3 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
         throw error;
     }
 };
-

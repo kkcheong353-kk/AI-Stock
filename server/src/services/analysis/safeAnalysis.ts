@@ -124,7 +124,7 @@ SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
             riskyLastResponse: riskyLastResponse,
             neutralLastResponse: neutralLastResponse,
             ticker: ticker,
-            date: dateStr,
+            dateStr: dateStr,
         })) as LangChainResponse;
 
         // Prepend analyst identifier to content
@@ -146,4 +146,3 @@ SAFE ANALYSIS PROPOSAL: **買入/持有/賣出**
         throw error;
     }
 };
-

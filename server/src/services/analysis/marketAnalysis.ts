@@ -266,9 +266,9 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
 
         // 統一處理數據類型（只做一次檢查）
         const marketData = {
-            ticker,
-            date: dateStr,
-            timestamp: new Date().toISOString(),
+            // ticker,
+            // dateStr: dateStr,
+            // timestamp: new Date().toISOString(),
             stockData: typeof stockData === "string" ? stockData : JSON.stringify(stockData),
             indicators: typeof indicators === "string" ? indicators : indicators,
         };

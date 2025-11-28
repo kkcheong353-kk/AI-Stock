@@ -85,9 +85,9 @@
 
     <!-- Charts -->
     <StockChart v-if="chartSeries.length > 0" ref="stockChartRef" :ticker="analysisMetaInfo.ticker || '未知'" :chartSeries="chartSeries"
-      class="mb-4" />
-    <RSIChart v-if="rsiSeries.length > 0" :rsiSeries="rsiSeries" class="mb-4" />
-    <ATRChart v-if="atrSeries.length > 0" :atrSeries="atrSeries" class="mb-4" />
+      :chartOptions="chartOptions" class="mb-4" />
+    <RSIChart v-if="rsiSeries.length > 0" ref="rsiChartRef" :rsiSeries="rsiSeries" :rsiOptions="rsiChartOptions" class="mb-4" />
+    <ATRChart v-if="atrSeries.length > 0" ref="atrChartRef" :atrSeries="atrSeries" :atrOptions="atrChartOptions" class="mb-4" />
 
     <!-- Report List -->
     <ReportList :completedSteps="completedSteps" class="mb-4" />
@@ -101,7 +101,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { marked } from 'marked'
 import Card from 'primevue/card'
@@ -148,11 +148,13 @@ const {
   reset
 } = useWorkflow()
 
-const { chartSeries, rsiSeries, atrSeries } = useChart(workflow)
+const { chartSeries, rsiSeries, atrSeries, chartOptions, rsiChartOptions, atrChartOptions } = useChart(workflow, computed(() => analysisMetaInfo.ticker || '未知'))
 
 // Local state
 const exporting = ref(false)
 const stockChartRef = ref<any>(null)
+const rsiChartRef = ref<any>(null)
+const atrChartRef = ref<any>(null)
 
 // Get requestId from route params
 const requestId = route.params.requestId as string
@@ -191,7 +193,9 @@ async function handleExport() {
     await exportToPDF(
       analysisMetaInfo,
       workflow.value,
-      stockChartRef.value?.chartElement
+      stockChartRef.value?.chartElement,
+      rsiChartRef.value?.chartElement,
+      atrChartRef.value?.chartElement
     )
   } catch (error) {
     console.error('Export failed:', error)

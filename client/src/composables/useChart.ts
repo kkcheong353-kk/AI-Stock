@@ -1,35 +1,5 @@
 import { computed, type Ref } from "vue";
-import type { WorkflowStep } from "@/types";
-
-interface ChartDataPoint {
-    x: number;
-    y: number | number[];
-}
-
-interface ChartSeries {
-    name: string;
-    type?: string;
-    data: ChartDataPoint[];
-    color?: string;
-    strokeWidth?: number;
-    dashArray?: number | number[];
-    lineCap?: string;
-    opacity?: number;
-    showInLegend?: boolean;
-    fillColor?: string;
-}
-
-interface Indicators {
-    ema?: { timestamp: string; value: number }[];
-    sma?: { timestamp: string; value: number }[];
-    rsi?: { timestamp: string; value: number }[];
-    atr?: { timestamp: string; value: number }[];
-    bollinger?: {
-        upper: { timestamp: string; value: number }[];
-        middle: { timestamp: string; value: number }[];
-        lower: { timestamp: string; value: number }[];
-    };
-}
+import type { WorkflowStep, ChartDataPoint, ChartSeries } from "@/types";
 
 export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
     // Find market analysis step
@@ -38,7 +8,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
     });
 
     // Parse stock data from CSV string
-    function parseStockDataForChart(csvData: string) {
+    function parseStockDataForChart(csvData: string): ChartDataPoint[] {
         try {
             const lines = csvData.trim().split('\n')
 
@@ -89,7 +59,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
     }
 
     // Parse indicators from string
-    function parseIndicatorsForChart(indicatorsString: string) {
+    function parseIndicatorsForChart(indicatorsString: string): { [key: string]: ChartDataPoint[] } {
         const indicators: { [key: string]: { x: number, y: number }[] } = {}
 
         // 按 --- 分割不同指標
@@ -209,10 +179,13 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         // Add Bollinger Bands area (if upper and lower bands exist)
         if (indicators.boll_ub && indicators.boll_lb) {
             // Create Bollinger Bands area data
-            const bollBandData = indicators.boll_ub.map((point, index) => ({
-                x: point.x,
-                y: [indicators.boll_lb![index]?.y || point.y, point.y]
-            }));
+            const bollBandData: ChartDataPoint[] = indicators.boll_ub.map((point, index) => {
+                const lowerValue = indicators.boll_lb![index]?.y ?? point.y;
+                return {
+                    x: point.x,
+                    y: [lowerValue, point.y] as number[]
+                };
+            });
 
             series.push({
                 data: bollBandData,
@@ -305,15 +278,15 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                     highlightDataSeries: true
                 },
             },
-            title: {
-                text: `${ticker?.value || '股票'} 股票價格圖表`,
-                align: 'left',
-                style: {
-                    fontSize: '16px',
-                    fontWeight: 'bold',
-                    color: '#2563eb'
-                }
-            },
+            // title: {
+            //     text: `${ticker?.value || '股票'} 股票價格圖表`,
+            //     align: 'left',
+            //     style: {
+            //         fontSize: '16px',
+            //         fontWeight: 'bold',
+            //         color: '#2563eb'
+            //     }
+            // },
             xaxis: {
                 type: 'datetime',
                 labels: {
@@ -380,15 +353,15 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         legend: {
             show: false
         },
-        title: {
-            text: 'RSI (相對強弱指標)',
-            align: 'left',
-            style: {
-                fontSize: '14px',
-                fontWeight: 'bold',
-                color: '#6366f1'
-            }
-        },
+        // title: {
+        //     text: 'RSI (相對強弱指標)',
+        //     align: 'left',
+        //     style: {
+        //         fontSize: '14px',
+        //         fontWeight: 'bold',
+        //         color: '#6366f1'
+        //     }
+        // },
         xaxis: {
             type: 'datetime',
             labels: {
@@ -472,15 +445,15 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         legend: {
             show: false
         },
-        title: {
-            text: 'ATR (平均真實波幅)',
-            align: 'left',
-            style: {
-                fontSize: '14px',
-                fontWeight: 'bold',
-                color: '#f59e0b'
-            }
-        },
+        // title: {
+        //     text: 'ATR (平均真實波幅)',
+        //     align: 'left',
+        //     style: {
+        //         fontSize: '14px',
+        //         fontWeight: 'bold',
+        //         color: '#f59e0b'
+        //     }
+        // },
         xaxis: {
             type: 'datetime',
             labels: {

@@ -47,7 +47,7 @@ async function loadFont(url: string): Promise<string> {
     return window.btoa(binary);
 }
 
-export async function exportToPDF(analysisMetaInfo: AnalysisMetaInfo, workflow: WorkflowStep[], chartElement: HTMLElement | null) {
+export async function exportToPDF(analysisMetaInfo: AnalysisMetaInfo, workflow: WorkflowStep[], chartElement: HTMLElement | null, rsiChartElement?: HTMLElement | null, atrChartElement?: HTMLElement | null) {
     // Filter completed steps with reports
     const completedSteps = workflow.filter((step) => step.status === "completed" && step.report);
 
@@ -102,6 +102,54 @@ export async function exportToPDF(analysisMetaInfo: AnalysisMetaInfo, workflow: 
 
             doc.setFont("NotoSansTC", "normal");
             cursorY += 6;
+        };
+
+        // Helper: Add Chart
+        const addChart = async (chartElement: HTMLElement, title: string, color: string): Promise<void> => {
+            try {
+                const canvasElement = chartElement.querySelector(".apexcharts-canvas");
+                if (!canvasElement) {
+                    return;
+                }
+
+                // Check if we need a new page
+                const estimatedHeight = title === "股票價格圖表" ? 100 : 60;
+                if (cursorY + estimatedHeight > pageHeight - margin) {
+                    doc.addPage();
+                    cursorY = margin;
+                }
+
+                addTitle(title, color);
+
+                // 隱藏工具列以獲得更乾淨的 PDF 輸出
+                const toolbarElement = chartElement.querySelector(".apexcharts-toolbar") as HTMLElement;
+                const originalDisplay = toolbarElement?.style.display;
+                if (toolbarElement) {
+                    toolbarElement.style.display = "none";
+                }
+
+                try {
+                    // Capture and add chart image
+                    const chartCanvas = await html2canvas(canvasElement as HTMLElement, {
+                        scale: 2,
+                        useCORS: true,
+                        allowTaint: false,
+                    });
+                    const imgData = chartCanvas.toDataURL("image/png");
+                    const imgProps = doc.getImageProperties(imgData);
+                    const pdfImgHeight = (imgProps.height * contentWidth) / imgProps.width;
+
+                    doc.addImage(imgData, "PNG", margin, cursorY, contentWidth, pdfImgHeight);
+                    cursorY += pdfImgHeight + 10;
+                } finally {
+                    // 恢復工具列的可見性
+                    if (toolbarElement) {
+                        toolbarElement.style.display = originalDisplay || "";
+                    }
+                }
+            } catch (error) {
+                console.error(`❌ [PDF] Failed to export ${title}:`, error);
+            }
         };
 
         // Helper: Draw Rich Text (handles bold and wrapping)
@@ -259,33 +307,22 @@ export async function exportToPDF(analysisMetaInfo: AnalysisMetaInfo, workflow: 
             cursorY += 25;
         }
 
-        // --- Chart ---
+        // --- Charts ---
+        // Export all available charts
+        doc.addPage();
+        cursorY = margin;
+        doc.outline.add(null, "圖表", { pageNumber: doc.getNumberOfPages() });
+
         if (chartElement) {
-            try {
-                const canvasElement = chartElement.querySelector(".apexcharts-canvas");
-                if (canvasElement) {
-                    if (cursorY + 100 > pageHeight - margin) {
-                        doc.addPage();
-                        cursorY = margin;
-                    }
+            await addChart(chartElement, "股票價格圖表", "#2563eb");
+        }
 
-                    addTitle("股票價格圖表", "#2563eb");
+        if (rsiChartElement) {
+            await addChart(rsiChartElement, "RSI 指標圖表", "#6366f1");
+        }
 
-                    const chartCanvas = await html2canvas(canvasElement as HTMLElement, {
-                        scale: 2,
-                        useCORS: true,
-                        allowTaint: false,
-                    });
-                    const imgData = chartCanvas.toDataURL("image/png");
-                    const imgProps = doc.getImageProperties(imgData);
-                    const pdfImgHeight = (imgProps.height * contentWidth) / imgProps.width;
-
-                    doc.addImage(imgData, "PNG", margin, cursorY, contentWidth, pdfImgHeight);
-                    cursorY += pdfImgHeight + 10;
-                }
-            } catch (error) {
-                console.error("❌ [PDF] Failed to export chart image:", error);
-            }
+        if (atrChartElement) {
+            await addChart(atrChartElement, "ATR 指標圖表", "#f59e0b");
         }
 
         // --- Workflow Steps ---

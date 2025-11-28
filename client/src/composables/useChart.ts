@@ -308,17 +308,75 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             },
             tooltip: {
                 enabled: true,
+                shared: true,
+                intersect: false,  // 不僅僅顯示交點處的數據
+                followCursor: true,  // 跟隨滑鼠游標
                 theme: 'light',
                 x: {
                     format: 'yyyy-MM-dd HH:mm'
                 },
-                y: {
-                    formatter: (value: number) => {
-                        if (typeof value === 'number' && !isNaN(value)) {
-                            return `$${value.toFixed(2)}`;
+                custom: function({ series, seriesIndex, dataPointIndex, w }: any) {
+                    // 如果沒有有效的數據點索引，返回空
+                    if (dataPointIndex === -1) return '';
+
+                    // 使用滑鼠位置最近的數據點來確定日期
+                    let targetDate: number | null = null;
+                    let targetIndex = dataPointIndex;
+
+                    // 找到最接近滑鼠位置的數據點
+                    w.config.series.forEach((s: any, index: number) => {
+                        if (s.data && s.data[targetIndex]) {
+                            const point = s.data[targetIndex];
+                            if (point && point.x) {
+                                targetDate = point.x;
+                            }
                         }
-                        return '$0.00'; // 默認值
-                    }
+                    });
+
+                    if (!targetDate) return '';
+
+                    const date = new Date(targetDate).toLocaleDateString('zh-TW');
+                    let tooltipContent = `<div style="padding: 10px; background: white; border: 1px solid #ddd; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                        <div style="font-weight: bold; margin-bottom: 8px; color: #333;">${date}</div>`;
+
+                    // 顯示所有系列的數據，找到最接近日期的數據點
+                    w.config.series.forEach((s: any, index: number) => {
+                        if (s.data && s.data.length > 0) {
+                            // 找到最接近目標日期的數據點
+                            let closestPoint: { point: any; index: number } | null = null;
+                            let minDiff = Infinity;
+
+                            s.data.forEach((point: any, idx: number) => {
+                                if (point && point.x && targetDate) {
+                                    const diff = Math.abs(point.x - targetDate);
+                                    if (diff < minDiff) {
+                                        minDiff = diff;
+                                        closestPoint = { point, index: idx };
+                                    }
+                                }
+                            });
+
+                            if (closestPoint) {
+                                const value = closestPoint.point.y;
+                                const name = s.name;
+
+                                if (name === '價格' && Array.isArray(value)) {
+                                    const [open, high, low, close] = value;
+                                    tooltipContent += `<div style="margin: 4px 0; color: #2563eb;">
+                                        <span style="font-weight: bold;">${name}:</span>
+                                        開 $${open.toFixed(2)} 高 $${high.toFixed(2)} 低 $${low.toFixed(2)} 收 $${close.toFixed(2)}
+                                    </div>`;
+                                } else if (typeof value === 'number') {
+                                    tooltipContent += `<div style="margin: 4px 0;">
+                                        <span style="font-weight: bold; color: ${w.config.colors[index]};">${name}:</span> $${value.toFixed(2)}
+                                    </div>`;
+                                }
+                            }
+                        }
+                    });
+
+                    tooltipContent += '</div>';
+                    return tooltipContent;
                 }
             },
             plotOptions: {

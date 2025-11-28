@@ -10,6 +10,7 @@ export enum MarketPhase {
     PRE_MARKET = "pre-market",
     INTRADAY = "intraday",
     POST_MARKET = "post-market",
+    CLOSED = "closed",
 }
 
 export interface MarketConfig {

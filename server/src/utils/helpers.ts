@@ -97,8 +97,8 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
         nextMonday.setDate(marketTime.getDate() + daysToAdd);
         tradingDateStr = format(nextMonday, "yyyy-MM-dd");
 
-        phase = MarketPhase.PRE_MARKET;
-        description = "Weekend (Next Monday Prep)";
+        phase = MarketPhase.CLOSED;
+        description = "Weekend (Closed)";
         cacheTTL = 2 * 60 * 60 * 1000; // 2 hours TTL for weekend updates
     } else {
         // Weekday Logic
@@ -118,24 +118,34 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
             description = "Post-market";
             cacheTTL = 10 * 60 * 1000; // 10 mins
         } else {
-            // Closed / Overnight (> PostMarketEnd)
-            // Roll to Next Trading Day
-            const isFriday = dayOfWeek === 5;
-            const daysToAdd = isFriday ? 3 : 1; // Fri -> +3 (Mon), Mon-Thu -> +1 (Next Day)
+            // Closed / Overnight
+            if (currentMinutes < preMarketStart) {
+                // Early Morning (Before Pre-market) of the CURRENT trading day
+                // Do NOT roll to next day.
+                // tradingDateStr remains as format(marketTime, "yyyy-MM-dd") (which is the default)
 
-            const nextTradingDay = new Date(marketTime);
-            nextTradingDay.setDate(marketTime.getDate() + daysToAdd);
-            tradingDateStr = format(nextTradingDay, "yyyy-MM-dd");
-
-            phase = MarketPhase.PRE_MARKET;
-            description = "Market Closed (Next Day Prep)";
-
-            if (isFriday) {
-                // Friday Night -> Weekend Logic (Short TTL)
-                cacheTTL = 2 * 60 * 60 * 1000; // 2 hours
-            } else {
-                // Weekday Night -> Long TTL
+                phase = MarketPhase.CLOSED;
+                description = "Market Closed (Early Morning)";
                 cacheTTL = 12 * 60 * 60 * 1000; // 12 hours
+            } else {
+                // Late Night (After Post-market) -> Roll to Next Trading Day
+                const isFriday = dayOfWeek === 5;
+                const daysToAdd = isFriday ? 3 : 1; // Fri -> +3 (Mon), Mon-Thu -> +1 (Next Day)
+
+                const nextTradingDay = new Date(marketTime);
+                nextTradingDay.setDate(marketTime.getDate() + daysToAdd);
+                tradingDateStr = format(nextTradingDay, "yyyy-MM-dd");
+
+                phase = MarketPhase.CLOSED;
+                description = "Market Closed (Next Day Prep)";
+
+                if (isFriday) {
+                    // Friday Night -> Weekend Logic (Short TTL)
+                    cacheTTL = 12 * 60 * 60 * 1000; // 12 hours
+                } else {
+                    // Weekday Night -> Long TTL
+                    cacheTTL = 12 * 60 * 60 * 1000; // 12 hours
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import AnalysisPage from '@/views/AnalysisPage.vue'
+import AnalysisDetailPage from '@/views/AnalysisDetailPage.vue'
 import HistoryPage from '@/views/HistoryPage.vue'
 import SettingsPage from '@/views/SettingsPage.vue'
 import LoginPage from '@/views/LoginPage.vue'
@@ -15,6 +16,12 @@ const router = createRouter({
       path: '/analysis',
       name: 'analysis',
       component: AnalysisPage
+    },
+    {
+      path: '/analysis/:requestId',
+      name: 'analysis-detail',
+      component: AnalysisDetailPage,
+      props: true
     },
     {
       path: '/history',

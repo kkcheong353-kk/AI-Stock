@@ -1,8 +1,9 @@
 import { Request, Response } from "express";
 import * as crypto from "crypto";
 import { AnalysisRequest, AnalysisReport } from "@/models";
-import { generateWorkflow, processAnalysis, statusEmitter, updateAnalysisRequestStatus } from "@/services/workflow";
+import { generateWorkflow, processAnalysis, statusEmitter } from "@/services/workflow";
 import { MarketType } from "@/types";
+import { updateAnalysisRequestStatus } from "@/services/workflow/managers";
 import { getMarketPhase } from "@/utils/helpers";
 
 export const analyzeRequest = async (req: Request, res: Response) => {
@@ -173,7 +174,11 @@ export const getStatusStream = async (req: Request, res: Response) => {
     }
 };
 
-export const getAnalysisRequests = async (req: Request, res: Response) => {
+/**
+ * 獲取所有歷史查詢記錄
+ * GET /requests
+ */
+export const getRequests = async (req: Request, res: Response) => {
     try {
         // 查詢所有請求記錄，按創建時間降序排列
         const analysisRequests = await AnalysisRequest.find({})
@@ -219,5 +224,5 @@ export const getAnalysisRequests = async (req: Request, res: Response) => {
 export const analysisController = {
     analyzeRequest,
     getStatusStream,
-    getRequests: getAnalysisRequests,
+    getRequests,
 };

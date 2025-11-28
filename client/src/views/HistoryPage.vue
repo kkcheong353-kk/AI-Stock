@@ -108,6 +108,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useHistoryStore, type RequestData } from '@/stores/historyStore'
 import { storeToRefs } from 'pinia'
 import Card from 'primevue/card'
@@ -125,6 +126,7 @@ import { LoadingIndicator } from '@/components/ui'
 
 // 使用歷史查詢 store
 const historyStore = useHistoryStore()
+const router = useRouter()
 
 // 從 store 獲取響應式數據
 const { requests, loading, error } = storeToRefs(historyStore)
@@ -205,8 +207,8 @@ function formatDate(dateString: string): string {
 }
 
 function viewRequest(request: RequestData) {
-  // TODO: Navigate to analysis page with this request data
-  console.log('View request:', request)
+  // Navigate to analysis detail page
+  router.push(`/analysis/${request.requestId}`)
 }
 
 function reAnalyze(request: RequestData) {

@@ -13,6 +13,9 @@ export function useWorkflow() {
     const currentRequestId = ref<string | null>(null);
     const status = ref('pending');
 
+    // SSE connection reference
+    let currentEventSource: EventSource | null = null;
+
     // Computed properties
     const completedSteps = computed(() => {
         return workflow.value.filter((step) => step.status === "completed" && step.report);
@@ -26,7 +29,13 @@ export function useWorkflow() {
 
     // SSE connection
     function connectSSE(requestId: string) {
+        // Close existing connection if any
+        if (currentEventSource) {
+            currentEventSource.close();
+        }
+
         const eventSource = new EventSource(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_STATUS_STREAM(requestId)}`);
+        currentEventSource = eventSource;
 
         eventSource.onmessage = (event) => {
             try {
@@ -106,8 +115,20 @@ export function useWorkflow() {
         return eventSource;
     }
 
+    // Disconnect SSE
+    function disconnectSSE() {
+        if (currentEventSource) {
+            console.log('Disconnecting SSE connection');
+            currentEventSource.close();
+            currentEventSource = null;
+        }
+    }
+
     // Reset workflow state
     function reset() {
+        // Disconnect SSE when resetting
+        disconnectSSE();
+
         workflow.value.forEach((step) => {
             step.status = "idle";
             step.report = undefined;
@@ -132,6 +153,7 @@ export function useWorkflow() {
 
         // Methods
         connectSSE,
+        disconnectSSE,
         reset,
     };
 }

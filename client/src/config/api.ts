@@ -12,6 +12,7 @@ export const API_ENDPOINTS = {
     ANALYSIS_STATUS_STREAM: (requestId: string) => `/api/analysis/status/${requestId}`,
     ANALYSIS_REQUESTS: "/api/analysis/requests",
     ANALYSIS_RETRY: (requestId: string) => `/api/analysis/retry/${requestId}`,
+    ANALYSIS_DELETE: (requestId: string) => `/api/analysis/${requestId}`,
 } as const;
 
 // API 超時設定（毫秒）

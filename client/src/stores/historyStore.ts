@@ -119,6 +119,34 @@ export const useHistoryStore = defineStore("history", () => {
         error.value = null;
     }
 
+    async function deleteRequest(requestId: string) {
+        try {
+            const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_DELETE(requestId)}`, {
+                method: "DELETE",
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.error || "Failed to delete request");
+            }
+
+            const result = await response.json();
+
+            // 從本地狀態中移除該請求
+            const index = requests.value.findIndex((r) => r.requestId === requestId);
+            if (index !== -1) {
+                requests.value.splice(index, 1);
+            }
+
+            console.log("Request deleted:", result);
+            return result;
+        } catch (err) {
+            error.value = err instanceof Error ? err.message : "刪除失敗";
+            console.error("Failed to delete request:", err);
+            throw err;
+        }
+    }
+
     return {
         // 狀態
         requests,
@@ -133,6 +161,7 @@ export const useHistoryStore = defineStore("history", () => {
         // 動作
         fetchRequests,
         reAnalyze,
+        deleteRequest,
         clearError,
         reset,
     };

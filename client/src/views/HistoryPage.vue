@@ -95,6 +95,8 @@
                   v-tooltip.top="'查看詳情'" :disabled="loading" />
                 <Button v-if="slotProps.data.status === 'failed'" icon="pi pi-refresh" text rounded severity="success"
                   @click="reAnalyze(slotProps.data)" v-tooltip.top="'重新分析'" :disabled="loading" />
+                <Button icon="pi pi-trash" text rounded severity="danger" @click="confirmDelete(slotProps.data)"
+                  v-tooltip.top="'刪除記錄'" :disabled="loading" />
               </div>
             </template>
           </Column>
@@ -135,10 +137,14 @@ import {
   formatDate,
   formatDateTime
 } from '@/utils/analysisDisplayHelpers'
+import { useConfirmDialog } from '@/composables/useConfirmDialog'
+import { useToast } from '@/composables/useToast'
 
 // 使用歷史查詢 store
 const historyStore = useHistoryStore()
 const router = useRouter()
+const { confirm } = useConfirmDialog()
+const toast = useToast()
 
 // 從 store 獲取響應式數據
 const { requests, loading, error } = storeToRefs(historyStore)
@@ -173,5 +179,28 @@ function reAnalyze(request: RequestData) {
 function refreshData() {
   console.log('手動重新載入歷史記錄...')
   historyStore.fetchRequests()
+}
+
+async function confirmDelete(request: RequestData) {
+  await confirm({
+    title: '確認刪除',
+    message: `確定要刪除此分析記錄嗎?`,
+    details: `股票: ${request.ticker} | 日期: ${request.tradingDateStr}`,
+    confirmLabel: '刪除',
+    cancelLabel: '取消',
+    severity: 'danger',
+    onConfirm: async () => {
+      await handleDelete(request.requestId)
+    }
+  })
+}
+
+async function handleDelete(requestId: string) {
+  try {
+    await historyStore.deleteRequest(requestId)
+    toast.success('刪除成功', '分析記錄已刪除')
+  } catch (err) {
+    toast.error('刪除失敗', err instanceof Error ? err.message : '無法刪除記錄')
+  }
 }
 </script>

@@ -130,6 +130,7 @@ import {
   formatRiskLevel,
   getProposalSeverity
 } from '@/utils/analysisDisplayHelpers'
+import { useToast } from '@/composables/useToast'
 
 // Configure marked
 marked.setOptions({
@@ -159,6 +160,7 @@ const {
 } = useWorkflow()
 
 const { chartSeries, rsiSeries, atrSeries, chartOptions, rsiChartOptions, atrChartOptions } = useChart(workflow, computed(() => analysisMetaInfo.ticker || '未知'))
+const toast = useToast()
 
 // Local state
 const exporting = ref(false)
@@ -207,8 +209,10 @@ async function handleExport() {
       rsiChartRef.value?.chartElement,
       atrChartRef.value?.chartElement
     )
+    toast.success('匯出成功', 'PDF 報告已下載')
   } catch (error) {
     console.error('Export failed:', error)
+    toast.error('匯出失敗', error instanceof Error ? error.message : '無法匯出 PDF 報告')
   } finally {
     exporting.value = false
   }

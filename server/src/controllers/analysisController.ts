@@ -190,8 +190,8 @@ export const getStatusStream = async (req: Request, res: Response) => {
  */
 export const getRequests = async (req: Request, res: Response) => {
     try {
-        // 查詢所有請求記錄，按創建時間降序排列
-        const analysisRequests = await AnalysisRequest.find({}).sort({ createdAt: -1 }).select({
+        // 查詢所有請求記錄，按創建時間降序排列 (過濾已刪除的記錄)
+        const analysisRequests = await AnalysisRequest.find({ isDeleted: false }).sort({ createdAt: -1 }).select({
             requestId: 1,
             ticker: 1,
             tradingDateStr: 1,
@@ -241,7 +241,7 @@ export const retryRequest = async (req: Request, res: Response) => {
 
     try {
         // 1. Find existing request
-        const request = await AnalysisRequest.findOne({ requestId });
+        const request = await AnalysisRequest.findOne({ requestId, isDeleted: false });
 
         if (!request) {
             console.warn(`⚠️ [${requestId}] Request not found for retry`);
@@ -291,9 +291,48 @@ export const retryRequest = async (req: Request, res: Response) => {
     }
 };
 
+export const deleteRequest = async (req: Request, res: Response) => {
+    const { requestId } = req.params;
+
+    try {
+        // 查找請求(只查詢未刪除的)
+        const request = await AnalysisRequest.findOne({
+            requestId,
+            isDeleted: false,
+        });
+
+        if (!request) {
+            return res.status(404).json({
+                success: false,
+                error: "Request not found or already deleted",
+            });
+        }
+
+        // Soft delete: 同時設定兩個欄位
+        request.isDeleted = true;
+        request.deletedAt = new Date();
+        await request.save();
+
+        console.log(`🗑️ [${requestId}] Request soft deleted at ${request.deletedAt}`);
+
+        res.json({
+            success: true,
+            message: "Request deleted successfully",
+            requestId,
+        });
+    } catch (error) {
+        console.error(`❌ [${requestId}] Failed to delete request:`, error);
+        res.status(500).json({
+            success: false,
+            error: "Failed to delete request",
+        });
+    }
+};
+
 export const analysisController = {
     analyzeRequest,
     getStatusStream,
     getRequests,
     retryRequest,
+    deleteRequest,
 };

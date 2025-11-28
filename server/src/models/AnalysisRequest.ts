@@ -42,11 +42,14 @@ export const AnalysisRequestSchema = new mongoose.Schema(
         startTime: { type: Date, default: null }, // 開始處理時間
         proposal: { type: String, enum: ["買入", "持有", "賣出"], default: null },
         riskLevel: { type: Number, default: null },
+        isDeleted: { type: Boolean, default: false, index: true }, // Soft delete flag
+        deletedAt: { type: Date, default: null }, // Soft delete timestamp
     },
     { timestamps: true }
 );
 
 // Add compound index for ticker, trading date, and market type queries
 AnalysisRequestSchema.index({ ticker: 1, tradingDate: 1, marketType: 1 });
+AnalysisRequestSchema.index({ isDeleted: 1 });
 
 export const AnalysisRequest = mongoose.model("AnalysisRequest", AnalysisRequestSchema);

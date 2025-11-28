@@ -8,13 +8,15 @@
         <table v-if="value.length > 0" class="w-full text-sm border-collapse border border-gray-300">
           <thead class="bg-gray-50">
             <tr>
-              <th v-for="header in getTableHeaders(value[0])" :key="header" class="px-3 py-2 text-left font-semibold text-gray-700 border border-gray-300">
+              <th v-for="header in getTableHeaders(value[0])" :key="header"
+                class="px-3 py-2 text-left font-semibold text-gray-700 border border-gray-300">
                 {{ header }}
               </th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(item, index) in value.slice(0, 5)" :key="index" class="border-b border-gray-200 hover:bg-gray-50">
+            <tr v-for="(item, index) in value.slice(0, 5)" :key="index"
+              class="border-b border-gray-200 hover:bg-gray-50">
               <td v-for="header in getTableHeaders(value[0])" :key="header" class="px-3 py-2 border border-gray-300">
                 <span v-if="typeof item[header] === 'object'" class="text-xs bg-gray-100 px-2 py-1 rounded">
                   {{ truncateText(JSON.stringify(item[header]), 50) }}
@@ -74,8 +76,8 @@ const truncateText = (text: string, maxLength: number): string => {
 </script>
 
 <style scoped>
-.dynamic-json-table {
+/* .dynamic-json-table {
   max-height: 600px;
   overflow-y: auto;
-}
+} */
 </style>

@@ -1,5 +1,6 @@
 <template>
-    <Fieldset :legend="step.label" :toggleable="true" class="mb-4">
+    <Fieldset :legend="step.label" :toggleable="true" class="mb-4 min-w-0"
+        :pt="{ content: { class: 'max-w-full overflow-hidden' } }">
         <!-- Metadata -->
         <div v-if="step.report" class="mb-3 p-3 rounded-lg border-l-4" :class="getStepColorClass(step.analysisType)">
             <div class="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
@@ -35,8 +36,10 @@
                     <NewsDataTable
                         v-if="(dataKey === 'companyNews' || dataKey === 'globalNews') && typeof dataValue === 'string'"
                         :newsJson="dataValue" />
-                    <DynamicJsonTable v-else-if="typeof dataValue === 'object'" :jsonData="dataValue" />
-                    <div v-else class="text-sm text-gray-500">{{ dataValue }}</div>
+                    <DynamicJsonTable v-else-if="shouldUseJsonTable(dataKey, dataValue)"
+                        :jsonData="getJsonData(dataValue)" />
+                    <!-- <DynamicJsonTable v-else-if="typeof dataValue === 'object'" :jsonData="dataValue" /> -->
+                    <!-- <div v-else class="text-sm text-gray-500">{{ dataValue }}</div> -->
                 </div>
             </template>
         </div>
@@ -69,5 +72,30 @@ function getDataTitle(dataKey: string): string {
         'incomeStatement': '損益表'
     }
     return titleMap[dataKey] || dataKey
+}
+
+function shouldUseJsonTable(dataKey: string, dataValue: any): boolean {
+    // 只檢查 dataKey 是否為指定的類型
+    const jsonDataKeys = ['fundamentals', 'balanceSheet', 'cashflow', 'incomeStatement']
+    return jsonDataKeys.includes(dataKey)
+}
+
+function getJsonData(dataValue: any): any {
+    // 如果已經是物件，直接返回
+    if (typeof dataValue === 'object' && dataValue !== null) {
+        return dataValue
+    }
+
+    // 如果是字串，嘗試解析 JSON（只解析一次）
+    if (typeof dataValue === 'string') {
+        try {
+            return JSON.parse(dataValue)
+        } catch {
+            // 如果解析失敗，返回空物件或原始值
+            return {}
+        }
+    }
+
+    return dataValue
 }
 </script>

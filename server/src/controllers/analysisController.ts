@@ -234,8 +234,66 @@ export const getRequests = async (req: Request, res: Response) => {
     }
 };
 
+export const retryRequest = async (req: Request, res: Response) => {
+    const { requestId } = req.params;
+
+    console.log(`🔄 [${requestId}] Received retry request`);
+
+    try {
+        // 1. Find existing request
+        const request = await AnalysisRequest.findOne({ requestId });
+
+        if (!request) {
+            console.warn(`⚠️ [${requestId}] Request not found for retry`);
+            return res.status(404).json({ error: "Request not found" });
+        }
+
+        // 2. Reset status and error
+        request.status = "pending";
+        request.error = undefined;
+        request.progress = 0;
+        request.startTime = new Date(); // Reset start time
+        request.duration = null as any; // Reset duration
+
+        // 3. Regenerate workflow (to reset step statuses)
+        // Note: We regenerate to ensure fresh state, but processAnalysis will hit cache for completed steps
+        const marketType = request.marketType as MarketType;
+        const newWorkflow = generateWorkflow(marketType);
+        request.workflow = newWorkflow as any; // Cast to any to avoid Mongoose DocumentArray type mismatch
+
+        // 4. Save reset request
+        await request.save();
+
+        // 5. Re-calculate context (in case date/phase changed - though unlikely for retry, good practice)
+        // User instruction: Use createdAt as it preserves the original request timestamp with precision
+        if (!request.createdAt) {
+            throw new Error("Request missing creation time (createdAt)");
+        }
+        const analysisTime = request.createdAt;
+        const marketContext = getMarketPhase(marketType, analysisTime);
+
+        // 6. Start Background Processing
+        processAnalysis(requestId, request.ticker, analysisTime, marketContext, newWorkflow).catch((err) => {
+            console.error(`❌ [${requestId}] Background retry processing failed:`, err);
+            updateAnalysisRequestStatus(requestId, { error: err.message, stepStatus: "failed" });
+        });
+
+        // 7. Return success immediately
+        res.json({
+            requestId,
+            message: "Retry started. Use GET /status/:requestId to check progress.",
+            status: "pending",
+            workflow: newWorkflow,
+        });
+    } catch (error) {
+        console.error(`❌ [${requestId}] Failed to retry analysis:`, error);
+        res.status(500).json({ error: "Failed to retry analysis" });
+    }
+};
+
 export const analysisController = {
     analyzeRequest,
     getStatusStream,
     getRequests,
+    retryRequest,
 };

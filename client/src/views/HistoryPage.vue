@@ -84,16 +84,18 @@
 
           <Column field="createdAt" header="查詢時間" sortable style="width: 160px">
             <template #body="slotProps">
-              {{ formatDate(slotProps.data.createdAt) }}
+              {{ formatDateTime(slotProps.data.createdAt) }}
             </template>
           </Column>
 
           <Column header="操作" style="width: 120px">
             <template #body="slotProps">
-              <Button icon="pi pi-eye" text rounded severity="info" @click="viewRequest(slotProps.data)"
-                v-tooltip="'查看詳情'" :disabled="loading" />
-              <Button icon="pi pi-refresh" text rounded severity="success" @click="reAnalyze(slotProps.data)"
-                v-tooltip="'重新分析'" :disabled="loading || slotProps.data.status === 'processing'" />
+              <div class="flex gap-2">
+                <Button icon="pi pi-eye" text rounded severity="info" @click="viewRequest(slotProps.data)"
+                  v-tooltip.top="'查看詳情'" :disabled="loading" />
+                <Button v-if="slotProps.data.status === 'failed'" icon="pi pi-refresh" text rounded severity="success"
+                  @click="reAnalyze(slotProps.data)" v-tooltip.top="'重新分析'" :disabled="loading" />
+              </div>
             </template>
           </Column>
         </DataTable>
@@ -130,7 +132,8 @@ import {
   getProposalSeverity,
   getRiskLevelSeverity,
   formatRiskLevel,
-  formatDate
+  formatDate,
+  formatDateTime
 } from '@/utils/analysisDisplayHelpers'
 
 // 使用歷史查詢 store

@@ -32,7 +32,8 @@
           </div>
           <div>
             <label class="text-sm font-medium text-gray-600">交易日期</label>
-            <p class="text-lg">{{ analysisMetaInfo.tradingDateStr ? formatDate(analysisMetaInfo.tradingDateStr) : '未指定' }}</p>
+            <p class="text-lg">{{ analysisMetaInfo.tradingDateStr ? formatDate(analysisMetaInfo.tradingDateStr) : '未指定'
+            }}</p>
           </div>
           <div>
             <label class="text-sm font-medium text-gray-600">分析提案</label>
@@ -60,11 +61,14 @@
     </Card>
 
     <!-- Error Display -->
-    <Card v-if="analysisMetaInfo.error" class="mb-4 bg-red-50">
+    <Card v-if="analysisMetaInfo.error" class="mb-4 bg-red-50 border border-red-200">
       <template #content>
-        <div class="text-red-600">
-          <i class="pi pi-exclamation-triangle mr-2"></i>
-          {{ analysisMetaInfo.error }}
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div class="text-red-600 flex items-center">
+            <i class="pi pi-exclamation-triangle mr-2 text-xl"></i>
+            <span class="font-medium">{{ analysisMetaInfo.error }}</span>
+          </div>
+          <Button label="重新分析" icon="pi pi-refresh" @click="handleRetry" severity="danger" :disabled="loading" />
         </div>
       </template>
     </Card>
@@ -84,10 +88,12 @@
       :duration="analysisMetaInfo.totalDuration" class="mb-4" />
 
     <!-- Charts -->
-    <StockChart v-if="chartSeries.length > 0" ref="stockChartRef" :ticker="analysisMetaInfo.ticker || '未知'" :chartSeries="chartSeries"
-      :chartOptions="chartOptions" class="mb-4" />
-    <RSIChart v-if="rsiSeries.length > 0" ref="rsiChartRef" :rsiSeries="rsiSeries" :rsiOptions="rsiChartOptions" class="mb-4" />
-    <ATRChart v-if="atrSeries.length > 0" ref="atrChartRef" :atrSeries="atrSeries" :atrOptions="atrChartOptions" class="mb-4" />
+    <StockChart v-if="chartSeries.length > 0" ref="stockChartRef" :ticker="analysisMetaInfo.ticker || '未知'"
+      :chartSeries="chartSeries" :chartOptions="chartOptions" class="mb-4" />
+    <RSIChart v-if="rsiSeries.length > 0" ref="rsiChartRef" :rsiSeries="rsiSeries" :rsiOptions="rsiChartOptions"
+      class="mb-4" />
+    <ATRChart v-if="atrSeries.length > 0" ref="atrChartRef" :atrSeries="atrSeries" :atrOptions="atrChartOptions"
+      class="mb-4" />
 
     <!-- Report List -->
     <ReportList :completedSteps="completedSteps" class="mb-4" />
@@ -116,6 +122,7 @@ import StockChart from '@/components/charts/StockChart.vue'
 import RSIChart from '@/components/charts/RSIChart.vue'
 import ATRChart from '@/components/charts/ATRChart.vue'
 import ReportList from '@/components/analysis/ReportList.vue'
+import { useHistoryStore } from '@/stores/historyStore'
 import {
   formatDateTime,
   getRiskLevelSeverity,
@@ -133,6 +140,9 @@ marked.setOptions({
 // Route and Router
 const route = useRoute()
 const router = useRouter()
+
+// Stores
+const historyStore = useHistoryStore()
 
 // Composables
 const {
@@ -204,6 +214,17 @@ async function handleExport() {
   }
 }
 
-// Helper functions
-// (已移除 formatDate 函數，使用共用模組中的版本)
+async function handleRetry() {
+  if (!requestId) return
+
+  // Call store action with requestId
+  await historyStore.reAnalyze({
+    requestId: requestId,
+    status: status.value
+  } as any)
+
+  // Reconnect SSE to pick up new progress
+  disconnectSSE()
+  setTimeout(() => connectSSE(requestId), 500)
+}
 </script>

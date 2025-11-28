@@ -17,6 +17,7 @@ export interface RequestData {
     createdAt: string | null;
     proposal?: string | null;
     riskLevel?: number | null;
+    error?: string;
 }
 
 export const useHistoryStore = defineStore("history", () => {
@@ -63,26 +64,45 @@ export const useHistoryStore = defineStore("history", () => {
         if (reqIndex === -1) return;
 
         try {
-            // 更新狀態為處理中
-            requests.value[reqIndex]!.status = "processing";
-            requests.value[reqIndex]!.progress = 0;
+            // Update status to processing
+            const targetRequest = requests.value[reqIndex];
+            if (targetRequest) {
+                targetRequest.status = "processing";
+                targetRequest.progress = 0;
+            }
 
-            // TODO: 調用重新分析 API
-            // const response = await fetch(`${API_BASE_URL}/requests/${request.requestId}/reanalyze`, {
-            //   method: 'POST'
-            // })
-            // if (!response.ok) throw new Error('Failed to re-analyze')
+            // Call retry API
+            const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_RETRY(request.requestId)}`, {
+                method: "POST",
+            });
 
-            // 模擬重新分析過程
-            await new Promise((resolve) => setTimeout(resolve, 2000));
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.error || "Failed to re-analyze");
+            }
 
-            // 更新狀態為完成
-            requests.value[reqIndex]!.status = "completed";
-            requests.value[reqIndex]!.progress = 100;
+            const result = await response.json();
+            console.log("Retry started:", result);
+
+            // Update local state with response data
+            // The API returns { requestId, status, workflow, ... }
+            if (requests.value[reqIndex]) {
+                const updatedRequest = requests.value[reqIndex];
+                if (updatedRequest) {
+                    updatedRequest.status = result.status;
+                    updatedRequest.progress = 0;
+                    updatedRequest.error = undefined;
+                    // We might want to update other fields if the API returns them,
+                    // but for now status and error are the most important for immediate feedback.
+                }
+            }
         } catch (err) {
-            // 更新狀態為失敗
-            requests.value[reqIndex]!.status = "failed";
-            requests.value[reqIndex]!.progress = 0;
+            // Update status to failed
+            const failedRequest = requests.value[reqIndex];
+            if (failedRequest) {
+                failedRequest.status = "failed";
+                failedRequest.progress = 0;
+            }
 
             error.value = err instanceof Error ? err.message : "重新分析失敗";
             console.error("Failed to re-analyze:", err);

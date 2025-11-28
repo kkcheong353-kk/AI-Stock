@@ -1,6 +1,6 @@
 <template>
-    <Card v-if="atrSeries.length > 0" class="mb-6">
-        <template #title>ATR 指標</template>
+    <Card v-if="atrSeries.length > 0" class="mb-0">
+        <!-- <template #title>ATR 指標</template> -->
 
         <template #content>
             <apexchart ref="chartRef" type="line" height="200" :options="atrOptions" :series="atrSeries" />

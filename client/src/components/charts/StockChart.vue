@@ -1,5 +1,5 @@
 <template>
-    <Card v-if="chartSeries.length > 0" class="mb-6">
+    <Card v-if="chartSeries.length > 0" class="mb-0">
         <template #title>
             <div class="flex items-center justify-between">
                 <span>{{ ticker }} 股價走勢圖</span>

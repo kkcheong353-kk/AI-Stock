@@ -256,6 +256,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                 type: "candlestick",
                 height: 400,
                 id: "main-chart",
+                group: "sync-group",  // 同步圖表群組
                 toolbar: {
                     show: true,
                     tools: {
@@ -407,6 +408,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             type: "line",
             height: 200,
             id: "rsi-chart",
+            group: "sync-group",  // 同步圖表群組
             toolbar: {
                 show: false,
             },
@@ -499,6 +501,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             type: "line",
             height: 200,
             id: "atr-chart",
+            group: "sync-group",  // 同步圖表群組
             toolbar: {
                 show: false,
             },

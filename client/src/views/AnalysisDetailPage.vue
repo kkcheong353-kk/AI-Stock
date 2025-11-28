@@ -4,13 +4,9 @@
     <div class="flex items-center justify-between mb-0">
       <div>
         <h1 class="text-2xl font-bold text-primary">分析詳情</h1>
-        <!-- <p class="text-gray-600 mt-1">
-          請求 ID: {{ $route.params.requestId }}
-        </p> -->
       </div>
       <div class="flex gap-2">
         <Button label="返回" icon="pi pi-arrow-left" @click="goBack" severity="secondary" />
-        <!-- <Button label="重新整理" icon="pi pi-refresh" @click="refreshPage" severity="info" /> -->
       </div>
     </div>
 
@@ -63,7 +59,7 @@
     <!-- Error Display -->
     <Card v-if="analysisMetaInfo.error" class="mb-4 bg-red-50 border border-red-200">
       <template #content>
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex flex-col items-center justify-between gap-4">
           <div class="text-red-600 flex items-center">
             <i class="pi pi-exclamation-triangle mr-2 text-xl"></i>
             <span class="font-medium">{{ analysisMetaInfo.error }}</span>
@@ -221,14 +217,31 @@ async function handleExport() {
 async function handleRetry() {
   if (!requestId) return
 
-  // Call store action with requestId
-  await historyStore.reAnalyze({
-    requestId: requestId,
-    status: status.value
-  } as any)
+  try {
+    // 保存原始錯誤訊息
+    const originalError = analysisMetaInfo.error
 
-  // Reconnect SSE to pick up new progress
-  disconnectSSE()
-  setTimeout(() => connectSSE(requestId), 500)
+    // 立即清空錯誤訊息,改善用戶體驗
+    analysisMetaInfo.error = null
+
+    // Call store action with requestId
+    await historyStore.reAnalyze({
+      requestId: requestId,
+      status: status.value
+    } as any)
+
+    // Reconnect SSE to pick up new progress
+    disconnectSSE()
+    setTimeout(() => connectSSE(requestId), 500)
+
+    toast.success('重新分析', '已開始重新分析')
+  } catch (err) {
+    console.error('Failed to retry:', err)
+
+    // 恢復錯誤訊息 - 使用新的錯誤訊息
+    analysisMetaInfo.error = err instanceof Error ? err.message : '無法啟動重新分析'
+
+    toast.error('重新分析失敗', err instanceof Error ? err.message : '無法啟動重新分析')
+  }
 }
 </script>

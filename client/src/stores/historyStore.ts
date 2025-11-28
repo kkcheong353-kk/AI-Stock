@@ -58,20 +58,23 @@ export const useHistoryStore = defineStore("history", () => {
     }
 
     async function reAnalyze(request: RequestData) {
+        // 防止重複觸發
         if (request.status === "processing") return;
 
+        // 查找本地陣列中的索引（可能不存在，例如在 DetailPage）
         const reqIndex = requests.value.findIndex((r) => r.requestId === request.requestId);
-        if (reqIndex === -1) return;
 
         try {
-            // Update status to processing
-            const targetRequest = requests.value[reqIndex];
-            if (targetRequest) {
-                targetRequest.status = "processing";
-                targetRequest.progress = 0;
+            // 如果在本地陣列中，先樂觀更新 UI 狀態
+            if (reqIndex !== -1) {
+                const targetRequest = requests.value[reqIndex];
+                if (targetRequest) {
+                    targetRequest.status = "processing";
+                    targetRequest.progress = 0;
+                }
             }
 
-            // Call retry API
+            // 呼叫 API（核心業務邏輯，不依賴本地狀態）
             const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_RETRY(request.requestId)}`, {
                 method: "POST",
             });
@@ -84,28 +87,28 @@ export const useHistoryStore = defineStore("history", () => {
             const result = await response.json();
             console.log("Retry started:", result);
 
-            // Update local state with response data
-            // The API returns { requestId, status, workflow, ... }
-            if (requests.value[reqIndex]) {
+            // 如果在本地陣列中，更新狀態
+            if (reqIndex !== -1 && requests.value[reqIndex]) {
                 const updatedRequest = requests.value[reqIndex];
                 if (updatedRequest) {
                     updatedRequest.status = result.status;
                     updatedRequest.progress = 0;
                     updatedRequest.error = undefined;
-                    // We might want to update other fields if the API returns them,
-                    // but for now status and error are the most important for immediate feedback.
                 }
             }
         } catch (err) {
-            // Update status to failed
-            const failedRequest = requests.value[reqIndex];
-            if (failedRequest) {
-                failedRequest.status = "failed";
-                failedRequest.progress = 0;
+            // 如果在本地陣列中，更新失敗狀態
+            if (reqIndex !== -1) {
+                const failedRequest = requests.value[reqIndex];
+                if (failedRequest) {
+                    failedRequest.status = "failed";
+                    failedRequest.progress = 0;
+                }
             }
 
             error.value = err instanceof Error ? err.message : "重新分析失敗";
             console.error("Failed to re-analyze:", err);
+            throw err; // 重新拋出錯誤，讓呼叫者可以處理（例如顯示 Toast）
         }
     }
 

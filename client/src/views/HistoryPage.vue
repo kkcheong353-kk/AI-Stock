@@ -172,8 +172,14 @@ function viewRequest(request: RequestData) {
   router.push(`/analysis/${request.requestId}`)
 }
 
-function reAnalyze(request: RequestData) {
-  historyStore.reAnalyze(request)
+async function reAnalyze(request: RequestData) {
+  try {
+    await historyStore.reAnalyze(request)
+    toast.success('重新分析', '已開始重新分析')
+  } catch (err) {
+    console.error('Failed to re-analyze:', err)
+    toast.error('重新分析失敗', err instanceof Error ? err.message : '無法啟動重新分析')
+  }
 }
 
 function refreshData() {

@@ -10,103 +10,106 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
     // Parse stock data from CSV string
     function parseStockDataForChart(csvData: string): ChartDataPoint[] {
         try {
-            const lines = csvData.trim().split('\n')
+            const lines = csvData.trim().split("\n");
 
             if (lines.length < 2) {
-                console.warn('⚠️ [Chart] Not enough data lines in CSV (need at least header + 1 data line)')
-                return []
+                console.warn("⚠️ [Chart] Not enough data lines in CSV (need at least header + 1 data line)");
+                return [];
             }
 
-            const headers = lines[0]?.split(',')
+            const headers = lines[0]?.split(",");
 
             if (!headers || headers.length < 5) {
-                console.warn('⚠️ [Chart] Invalid headers or not enough columns (need at least 5: timestamp,open,high,low,close)')
-                return []
+                console.warn("⚠️ [Chart] Invalid headers or not enough columns (need at least 5: timestamp,open,high,low,close)");
+                return [];
             }
 
-            const data = lines.slice(1).map((line, index) => {
-                const values = line.split(',')
+            const data = lines
+                .slice(1)
+                .map((line, index) => {
+                    const values = line.split(",");
 
-                if (values.length < 5) {
-                    console.warn(`⚠️ [Chart] Line ${index + 1} has insufficient columns:`, values.length)
-                    return null
-                }
+                    if (values.length < 5) {
+                        console.warn(`⚠️ [Chart] Line ${index + 1} has insufficient columns:`, values.length);
+                        return null;
+                    }
 
-                const timestamp = values[0]?.trim()
-                const open = values[1]?.trim()
-                const high = values[2]?.trim()
-                const low = values[3]?.trim()
-                const close = values[4]?.trim()
+                    const timestamp = values[0]?.trim();
+                    const open = values[1]?.trim();
+                    const high = values[2]?.trim();
+                    const low = values[3]?.trim();
+                    const close = values[4]?.trim();
 
-                if (!timestamp || !open || !high || !low || !close) {
-                    console.warn(`⚠️ [Chart] Line ${index + 1} has missing values:`, { timestamp, open, high, low, close })
-                    return null
-                }
+                    if (!timestamp || !open || !high || !low || !close) {
+                        console.warn(`⚠️ [Chart] Line ${index + 1} has missing values:`, { timestamp, open, high, low, close });
+                        return null;
+                    }
 
-                const parsedData = {
-                    x: new Date(timestamp).getTime(),
-                    y: [parseFloat(open), parseFloat(high), parseFloat(low), parseFloat(close)]
-                }
+                    const parsedData = {
+                        x: new Date(timestamp).getTime(),
+                        y: [parseFloat(open), parseFloat(high), parseFloat(low), parseFloat(close)],
+                    };
 
-                return parsedData
-            }).filter(item => item !== null)
+                    return parsedData;
+                })
+                .filter((item) => item !== null);
 
-            return data
+            return data;
         } catch (error) {
-            console.error('❌ [Chart] Error parsing stock data for chart:', error)
-            return []
+            console.error("❌ [Chart] Error parsing stock data for chart:", error);
+            return [];
         }
     }
 
     // Parse indicators from string
     function parseIndicatorsForChart(indicatorsString: string): { [key: string]: ChartDataPoint[] } {
-        const indicators: { [key: string]: { x: number, y: number }[] } = {}
+        const indicators: { [key: string]: { x: number; y: number }[] } = {};
 
         // 按 --- 分割不同指標
-        const sections = indicatorsString.split('---').map(section => section.trim())
+        const sections = indicatorsString.split("---").map((section) => section.trim());
 
-        sections.forEach(section => {
-            const lines = section.split('\n').filter(line => line.trim())
-            if (lines.length === 0) return
+        sections.forEach((section) => {
+            const lines = section.split("\n").filter((line) => line.trim());
+            if (lines.length === 0) return;
 
-            const indicatorName = lines[0]?.replace(':', '').toLowerCase()
-            if (!indicatorName) return
+            const indicatorName = lines[0]?.replace(":", "").toLowerCase();
+            if (!indicatorName) return;
 
-            const data: { x: number, y: number }[] = []
+            const data: { x: number; y: number }[] = [];
 
             // 找到數據開始行
-            let dataStartIndex = -1
+            let dataStartIndex = -1;
             for (let i = 0; i < lines.length; i++) {
-                if (lines[i]?.includes(':')) {
-                    const parts = lines[i]?.split(':')
+                if (lines[i]?.includes(":")) {
+                    const parts = lines[i]?.split(":");
                     if (parts && parts.length === 2 && parts[1] && !isNaN(parseFloat(parts[1].trim()))) {
-                        dataStartIndex = i
-                        break
+                        dataStartIndex = i;
+                        break;
                     }
                 }
             }
 
             if (dataStartIndex !== -1) {
                 for (let i = dataStartIndex; i < lines.length; i++) {
-                    const line = lines[i]?.trim()
-                    if (line && line.includes(':')) {
-                        const [date, value] = line.split(':').map(s => s.trim())
+                    const line = lines[i]?.trim();
+                    if (line && line.includes(":")) {
+                        const [date, value] = line.split(":").map((s) => s.trim());
                         if (date && value && !isNaN(parseFloat(value))) {
                             data.push({
                                 x: new Date(date).getTime(),
-                                y: parseFloat(value)
-                            })
+                                y: parseFloat(value),
+                            });
                         }
                     }
                 }
             }
 
             if (data.length > 0) {
-                indicators[indicatorName] = data
+                indicators[indicatorName] = data;
             }
-        })
+        });
 
-        return indicators
+        return indicators;
     }
 
     // Chart series for candlestick + indicators
@@ -123,42 +126,42 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         if (indicators.close_10_ema) {
             series.push({
                 data: indicators.close_10_ema,
-                name: '10日EMA',
-                type: 'line',
-                color: '#6b7280',  // 灰色
+                name: "10日EMA",
+                type: "line",
+                color: "#6b7280", // 灰色
                 strokeWidth: 1,
-                dashArray: [2, 2],  // 點線
-                lineCap: 'round',
+                dashArray: [2, 2], // 點線
+                lineCap: "round",
                 opacity: 0.5,
-                showInLegend: true
+                showInLegend: true,
             });
         }
 
         if (indicators.close_50_sma) {
             series.push({
                 data: indicators.close_50_sma,
-                name: '50日SMA',
-                type: 'line',
-                color: '#f97316',  // 橙色
+                name: "50日SMA",
+                type: "line",
+                color: "#f97316", // 橙色
                 strokeWidth: 1,
-                dashArray: 0,  // 實線
-                lineCap: 'round',
+                dashArray: 0, // 實線
+                lineCap: "round",
                 opacity: 0.5,
-                showInLegend: true
+                showInLegend: true,
             });
         }
 
         if (indicators.close_200_sma) {
             series.push({
                 data: indicators.close_200_sma,
-                name: '200日SMA',
-                type: 'line',
-                color: '#dc2626',  // 紅色
+                name: "200日SMA",
+                type: "line",
+                color: "#dc2626", // 紅色
                 strokeWidth: 1,
-                dashArray: [5, 5],  // 虛線
-                lineCap: 'round',
+                dashArray: [5, 5], // 虛線
+                lineCap: "round",
                 opacity: 0.5,
-                showInLegend: true
+                showInLegend: true,
             });
         }
 
@@ -166,13 +169,13 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         if (indicators.boll) {
             series.push({
                 data: indicators.boll,
-                name: '布林帶中線',
-                type: 'line',
-                color: '#2196f3',
+                name: "布林帶中線",
+                type: "line",
+                color: "#2196f3",
                 strokeWidth: 1,
-                dashArray: [10, 5, 2, 5],  // 自定義虛線模式
-                lineCap: 'round',
-                showInLegend: true
+                dashArray: [10, 5, 2, 5], // 自定義虛線模式
+                lineCap: "round",
+                showInLegend: true,
             });
         }
 
@@ -183,17 +186,17 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                 const lowerValue = indicators.boll_lb![index]?.y ?? point.y;
                 return {
                     x: point.x,
-                    y: [lowerValue, point.y] as number[]
+                    y: [lowerValue, point.y] as number[],
                 };
             });
 
             series.push({
                 data: bollBandData,
-                name: '布林帶通道',
-                type: 'rangeArea',
-                fillColor: '#e3f2fd',
+                name: "布林帶通道",
+                type: "rangeArea",
+                fillColor: "#e3f2fd",
                 strokeWidth: 0,
-                opacity: 0.9  // 添加 opacity 屬性
+                opacity: 0.9, // 添加 opacity 屬性
             });
         }
 
@@ -202,8 +205,8 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         if (stockData.length > 0) {
             series.push({
                 data: stockData,
-                name: '價格',
-                type: 'candlestick'
+                name: "價格",
+                type: "candlestick",
             });
         }
 
@@ -218,12 +221,14 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         const indicators = parseIndicatorsForChart(step.report.rawData.indicators || "");
         if (!indicators.rsi) return [];
 
-        return [{
-            data: indicators.rsi,
-            name: 'RSI',
-            type: 'line',
-            color: '#6366f1'  // 藍紫色
-        }];
+        return [
+            {
+                data: indicators.rsi,
+                name: "RSI",
+                type: "line",
+                color: "#6366f1", // 藍紫色
+            },
+        ];
     });
 
     // ATR series
@@ -234,21 +239,23 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         const indicators = parseIndicatorsForChart(step.report.rawData.indicators || "");
         if (!indicators.atr) return [];
 
-        return [{
-            data: indicators.atr,
-            name: 'ATR',
-            type: 'line',
-            color: '#f59e0b'  // 橙色
-        }];
+        return [
+            {
+                data: indicators.atr,
+                name: "ATR",
+                type: "line",
+                color: "#f59e0b", // 橙色
+            },
+        ];
     });
 
     // Chart options
     const chartOptions = computed(() => {
         return {
             chart: {
-                type: 'candlestick',
+                type: "candlestick",
                 height: 400,
-                id: 'main-chart',
+                id: "main-chart",
                 toolbar: {
                     show: true,
                     tools: {
@@ -258,24 +265,24 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                         zoomin: true,
                         zoomout: true,
                         pan: true,
-                        reset: true
-                    }
-                }
+                        reset: true,
+                    },
+                },
             },
-            colors: chartSeries.value.map(s => s.color || s.fillColor || '#008FFB'), // 從系列屬性動態映射顏色
+            colors: chartSeries.value.map((s) => s.color || s.fillColor || "#008FFB"), // 從系列屬性動態映射顏色
             stroke: {
-                width: chartSeries.value.map(s => s.strokeWidth ?? 1), // 從系列屬性動態映射 stroke 寬度
-                curve: 'straight',
-                dashArray: chartSeries.value.map(s => s.dashArray ?? 0),  // 虛線模式
-                lineCap: chartSeries.value.map(s => s.lineCap ?? 'butt')   // 線條端點樣式
+                width: chartSeries.value.map((s) => s.strokeWidth ?? 1), // 從系列屬性動態映射 stroke 寬度
+                curve: "straight",
+                dashArray: chartSeries.value.map((s) => s.dashArray ?? 0), // 虛線模式
+                lineCap: chartSeries.value.map((s) => s.lineCap ?? "butt"), // 線條端點樣式
             },
             legend: {
                 show: true,
-                position: 'top',
-                horizontalAlign: 'left',
-                customLegendItems: chartSeries.value.filter(s => s.showInLegend).map(s => s.name),
+                position: "top",
+                horizontalAlign: "left",
+                customLegendItems: chartSeries.value.filter((s) => s.showInLegend).map((s) => s.name),
                 onItemHover: {
-                    highlightDataSeries: true
+                    highlightDataSeries: true,
                 },
             },
             // title: {
@@ -288,36 +295,36 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             //     }
             // },
             xaxis: {
-                type: 'datetime',
+                type: "datetime",
                 labels: {
-                    format: 'yyyy-MM-dd'
-                }
+                    format: "yyyy-MM-dd",
+                },
             },
             yaxis: {
                 tooltip: {
-                    enabled: true
+                    enabled: true,
                 },
                 labels: {
                     formatter: (value: number) => {
-                        if (typeof value === 'number' && !isNaN(value)) {
+                        if (typeof value === "number" && !isNaN(value)) {
                             return value.toFixed(2);
                         }
-                        return '0.00'; // 默認值
-                    }
-                }
+                        return "0.00"; // 默認值
+                    },
+                },
             },
             tooltip: {
                 enabled: true,
                 shared: true,
-                intersect: false,  // 不僅僅顯示交點處的數據
-                followCursor: true,  // 跟隨滑鼠游標
-                theme: 'light',
+                intersect: false, // 不僅僅顯示交點處的數據
+                followCursor: true, // 跟隨滑鼠游標
+                theme: "light",
                 x: {
-                    format: 'yyyy-MM-dd HH:mm'
+                    format: "yyyy-MM-dd HH:mm",
                 },
-                custom: function({ series, seriesIndex, dataPointIndex, w }: any) {
+                custom: function ({ series, seriesIndex, dataPointIndex, w }: any) {
                     // 如果沒有有效的數據點索引，返回空
-                    if (dataPointIndex === -1) return '';
+                    if (dataPointIndex === -1) return "";
 
                     // 使用滑鼠位置最近的數據點來確定日期
                     let targetDate: number | null = null;
@@ -333,9 +340,9 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                         }
                     });
 
-                    if (!targetDate) return '';
+                    if (!targetDate) return "";
 
-                    const date = new Date(targetDate).toLocaleDateString('zh-TW');
+                    const date = new Date(targetDate).toLocaleDateString("zh-TW");
                     let tooltipContent = `<div style="padding: 10px; background: white; border: 1px solid #ddd; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
                         <div style="font-weight: bold; margin-bottom: 8px; color: #333;">${date}</div>`;
 
@@ -343,7 +350,8 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                     w.config.series.forEach((s: any, index: number) => {
                         if (s.data && s.data.length > 0) {
                             // 找到最接近目標日期的數據點
-                            let closestPoint: { point: any; index: number } | null = null;
+                            //let closestPoint: { point: any; index: number } | null = null;
+                            let closestPoint: any | null = null;
                             let minDiff = Infinity;
 
                             s.data.forEach((point: any, idx: number) => {
@@ -360,13 +368,13 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                                 const value = closestPoint.point.y;
                                 const name = s.name;
 
-                                if (name === '價格' && Array.isArray(value)) {
+                                if (name === "價格" && Array.isArray(value)) {
                                     const [open, high, low, close] = value;
                                     tooltipContent += `<div style="margin: 4px 0; color: #2563eb;">
                                         <span style="font-weight: bold;">${name}:</span>
                                         開 $${open.toFixed(2)} 高 $${high.toFixed(2)} 低 $${low.toFixed(2)} 收 $${close.toFixed(2)}
                                     </div>`;
-                                } else if (typeof value === 'number') {
+                                } else if (typeof value === "number") {
                                     tooltipContent += `<div style="margin: 4px 0;">
                                         <span style="font-weight: bold; color: ${w.config.colors[index]};">${name}:</span> $${value.toFixed(2)}
                                     </div>`;
@@ -375,41 +383,41 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                         }
                     });
 
-                    tooltipContent += '</div>';
+                    tooltipContent += "</div>";
                     return tooltipContent;
-                }
+                },
             },
             plotOptions: {
                 candlestick: {
                     colors: {
-                        upward: '#10b981', // 漲 - 綠色
-                        downward: '#ef4444' // 跌 - 紅色
-                    }
-                }
+                        upward: "#10b981", // 漲 - 綠色
+                        downward: "#ef4444", // 跌 - 紅色
+                    },
+                },
             },
             fill: {
-                opacity: chartSeries.value.map(s => s.opacity ?? 1)  // 從系列的 opacity 屬性映射，未定義則使用 1（不透明）
-            }
+                opacity: chartSeries.value.map((s) => s.opacity ?? 1), // 從系列的 opacity 屬性映射，未定義則使用 1（不透明）
+            },
         };
     });
 
     // RSI chart options
     const rsiChartOptions = computed(() => ({
         chart: {
-            type: 'line',
+            type: "line",
             height: 200,
-            id: 'rsi-chart',
+            id: "rsi-chart",
             toolbar: {
-                show: false
-            }
+                show: false,
+            },
         },
-        colors: ['#6366f1'],
+        colors: ["#6366f1"],
         stroke: {
             width: 2,
-            curve: 'straight'
+            curve: "straight",
         },
         legend: {
-            show: false
+            show: false,
         },
         // title: {
         //     text: 'RSI (相對強弱指標)',
@@ -421,10 +429,10 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         //     }
         // },
         xaxis: {
-            type: 'datetime',
+            type: "datetime",
             labels: {
-                show: false  // 隱藏 x 軸標籤，因為主圖已經顯示
-            }
+                show: false, // 隱藏 x 軸標籤，因為主圖已經顯示
+            },
         },
         yaxis: {
             min: 0,
@@ -432,76 +440,76 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             tickAmount: 4,
             labels: {
                 formatter: (value: number) => {
-                    if (typeof value === 'number' && !isNaN(value)) {
+                    if (typeof value === "number" && !isNaN(value)) {
                         return value.toFixed(0);
                     }
-                    return '0';
-                }
+                    return "0";
+                },
             },
             title: {
-                text: 'RSI',
+                text: "RSI",
                 style: {
-                    color: '#6366f1'
-                }
-            }
+                    color: "#6366f1",
+                },
+            },
         },
         annotations: {
             yaxis: [
                 {
                     y: 70,
-                    borderColor: '#ef4444',
+                    borderColor: "#ef4444",
                     label: {
-                        borderColor: '#ef4444',
+                        borderColor: "#ef4444",
                         style: {
-                            color: '#fff',
-                            background: '#ef4444'
+                            color: "#fff",
+                            background: "#ef4444",
                         },
-                        text: '超買 (70)'
-                    }
+                        text: "超買 (70)",
+                    },
                 },
                 {
                     y: 30,
-                    borderColor: '#10b981',
+                    borderColor: "#10b981",
                     label: {
-                        borderColor: '#10b981',
+                        borderColor: "#10b981",
                         style: {
-                            color: '#fff',
-                            background: '#10b981'
+                            color: "#fff",
+                            background: "#10b981",
                         },
-                        text: '超賣 (30)'
-                    }
-                }
-            ]
+                        text: "超賣 (30)",
+                    },
+                },
+            ],
         },
         tooltip: {
             enabled: true,
-            theme: 'light',
+            theme: "light",
             x: {
-                format: 'yyyy-MM-dd'
+                format: "yyyy-MM-dd",
             },
             y: {
-                formatter: (value: number) => `RSI: ${value.toFixed(2)}`
-            }
-        }
+                formatter: (value: number) => `RSI: ${value.toFixed(2)}`,
+            },
+        },
     }));
 
     // ATR chart options
     const atrChartOptions = computed(() => ({
         chart: {
-            type: 'line',
+            type: "line",
             height: 200,
-            id: 'atr-chart',
+            id: "atr-chart",
             toolbar: {
-                show: false
-            }
+                show: false,
+            },
         },
-        colors: ['#f59e0b'],
+        colors: ["#f59e0b"],
         stroke: {
             width: 2,
-            curve: 'straight'
+            curve: "straight",
         },
         legend: {
-            show: false
+            show: false,
         },
         // title: {
         //     text: 'ATR (平均真實波幅)',
@@ -513,37 +521,37 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         //     }
         // },
         xaxis: {
-            type: 'datetime',
+            type: "datetime",
             labels: {
-                show: false  // 隱藏 x 軸標籤，因為主圖已經顯示
-            }
+                show: false, // 隱藏 x 軸標籤，因為主圖已經顯示
+            },
         },
         yaxis: {
             labels: {
                 formatter: (value: number) => {
-                    if (typeof value === 'number' && !isNaN(value)) {
+                    if (typeof value === "number" && !isNaN(value)) {
                         return value.toFixed(2);
                     }
-                    return '0.00';
-                }
+                    return "0.00";
+                },
             },
             title: {
-                text: 'ATR',
+                text: "ATR",
                 style: {
-                    color: '#f59e0b'
-                }
-            }
+                    color: "#f59e0b",
+                },
+            },
         },
         tooltip: {
             enabled: true,
-            theme: 'light',
+            theme: "light",
             x: {
-                format: 'yyyy-MM-dd'
+                format: "yyyy-MM-dd",
             },
             y: {
-                formatter: (value: number) => `ATR: $${value.toFixed(2)}`
-            }
-        }
+                formatter: (value: number) => `ATR: $${value.toFixed(2)}`,
+            },
+        },
     }));
 
     return {

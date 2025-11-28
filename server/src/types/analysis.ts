@@ -14,6 +14,7 @@ export interface AnalysisResult {
     riskLevel?: number | null; // 0-100
     metadata: AnalysisMetadata;
     rawData?: any;
+    reportId?: string; // MongoDB _id of the saved report
 }
 
 // Forward declare AnalysisContext for WorkflowStep handler

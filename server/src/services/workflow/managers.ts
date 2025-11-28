@@ -50,6 +50,9 @@ export async function updateAnalysisRequestStatus(
                     if (options.report.riskLevel !== undefined && options.report.riskLevel !== null) {
                         workflow[stepIndex].riskLevel = options.report.riskLevel;
                     }
+                    if (options.report.reportId) {
+                        workflow[stepIndex].reportId = options.report.reportId;
+                    }
                 }
 
                 workflow[stepIndex].updatedAt = new Date();

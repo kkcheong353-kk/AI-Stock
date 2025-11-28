@@ -102,12 +102,15 @@ export const getStatusStream = async (req: Request, res: Response) => {
             return;
         }
 
-        // 2. Query all completed Reports
-        const reports = await AnalysisReport.find({ requestId }).sort({ createdAt: 1 });
+        // 2. Collect all report IDs from workflow
+        const reportIds = request.workflow.map((step: any) => step.reportId).filter((id: any) => id); // Filter out null/undefined
 
-        // 3. Merge workflow with reports
+        // 3. Query all related Reports in one go
+        const reports = await AnalysisReport.find({ _id: { $in: reportIds } });
+
+        // 4. Merge workflow with reports
         const workflowWithReports = request.workflow.map((step: any) => {
-            const report = reports.find((r) => r.analysisType === step.analysisType && (r.round || null) === (step.params?.round || null));
+            const report = step.reportId ? reports.find((r) => r._id.toString() === step.reportId) : null;
 
             return {
                 ...step.toObject(),
@@ -188,46 +191,45 @@ export const getStatusStream = async (req: Request, res: Response) => {
 export const getRequests = async (req: Request, res: Response) => {
     try {
         // 查詢所有請求記錄，按創建時間降序排列
-        const analysisRequests = await AnalysisRequest.find({})
-            .sort({ createdAt: -1 })
-            .select({
-                requestId: 1,
-                ticker: 1,
-                tradingDateStr: 1,
-                marketType: 1,
-                status: 1,
-                progress: 1,
-                createdAt: 1,
-                proposal: 1,
-                riskLevel: 1,
-                _id: 0 // 不返回 MongoDB 的 _id 字段
-            });
+        const analysisRequests = await AnalysisRequest.find({}).sort({ createdAt: -1 }).select({
+            requestId: 1,
+            ticker: 1,
+            tradingDateStr: 1,
+            marketType: 1,
+            marketPhase: 1,
+            status: 1,
+            progress: 1,
+            createdAt: 1,
+            proposal: 1,
+            riskLevel: 1,
+            _id: 0, // 不返回 MongoDB 的 _id 字段
+        });
 
         // 格式化數據以匹配前端接口
-        const formattedAnalysisRequests = analysisRequests.map(analysisRequest => ({
+        const formattedAnalysisRequests = analysisRequests.map((analysisRequest) => ({
             requestId: analysisRequest.requestId,
             ticker: analysisRequest.ticker,
             tradingDateStr: analysisRequest.tradingDateStr,
             marketType: analysisRequest.marketType,
+            marketPhase: analysisRequest.marketPhase,
             status: analysisRequest.status,
             progress: analysisRequest.progress || 0,
             createdAt: analysisRequest.createdAt?.toISOString() || null,
             proposal: analysisRequest.proposal,
-            riskLevel: analysisRequest.riskLevel
+            riskLevel: analysisRequest.riskLevel,
         }));
 
         res.json({
             success: true,
             data: formattedAnalysisRequests,
-            count: formattedAnalysisRequests.length
+            count: formattedAnalysisRequests.length,
         });
-
     } catch (error) {
         console.error("獲取歷史查詢記錄失敗:", error);
         res.status(500).json({
             success: false,
             message: "獲取歷史記錄失敗",
-            error: process.env.NODE_ENV === "development" ? (error as Error).message : undefined
+            error: process.env.NODE_ENV === "development" ? (error as Error).message : undefined,
         });
     }
 };

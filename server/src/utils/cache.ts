@@ -44,22 +44,22 @@ export async function saveAnalysisCache(
     analysisType: string,
     result: AnalysisResult,
     options?: {
-        requestId?: string;
+        requestId?: string; // Deprecated, kept for compatibility if needed, but not used for linking
         round?: number;
     }
-): Promise<void> {
+): Promise<string | null> {
     try {
         const round = options?.round;
 
         // 1. Always save to file cache (fast, offline-capable)
         _saveToFile(market, ticker, analysisType, result, round);
 
-        // 2. Optionally save to MongoDB (persistent, queryable)
-        if (options?.requestId) {
-            await _saveToMongoDB(market, ticker, analysisType, result, options.requestId, round);
-        }
+        // 2. Always save to MongoDB (persistent, queryable) and return ID
+        // Note: We no longer depend on requestId for saving to MongoDB
+        return await _saveToMongoDB(market, ticker, analysisType, result, round);
     } catch (error) {
         console.error(`❌ Failed to save ${analysisType} cache:`, error);
+        return null;
     }
 }
 
@@ -156,6 +156,7 @@ async function _getFromMongoDB(market: MarketContext, ticker: string, analysisTy
         riskLevel: report.riskLevel,
         metadata: report.metadata as any,
         rawData: report.rawData,
+        reportId: report._id.toString(), // Return MongoDB ID
     };
 }
 
@@ -177,11 +178,11 @@ function _saveToFile(market: MarketContext, ticker: string, analysisType: string
     console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${tradingDateStr}${phaseInfo} (${phaseTimestamp})${round !== undefined ? ` (round ${round})` : ""}`);
 }
 
-async function _saveToMongoDB(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, requestId: string, round?: number): Promise<void> {
+async function _saveToMongoDB(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, round?: number): Promise<string> {
     const { tradingDate, tradingDateStr, marketDate, marketDateStr, marketType, phaseTimestamp, phase } = market;
 
     const reportData = {
-        requestId,
+        // requestId, // Removed
         ticker,
         tradingDate,
         tradingDateStr,
@@ -199,8 +200,23 @@ async function _saveToMongoDB(market: MarketContext, ticker: string, analysisTyp
         round: round || null,
     };
 
-    await AnalysisReport.findOneAndUpdate({ requestId, analysisType, round: round || null }, reportData, { upsert: true, new: true });
-    console.log(`💾 Saved ${analysisType} report to MongoDB for request ${requestId} (Phase: ${phase}, Timestamp: ${phaseTimestamp})`);
+    // Upsert based on composite key: ticker + tradingDate + analysisType + round + (optional) marketPhase
+    // This ensures we have one report per phase per day for each type
+    const query: any = {
+        ticker,
+        tradingDateStr,
+        analysisType,
+        round: round || null,
+    };
+
+    if (ENV.CACHE_USE_PHASE_SEPARATION) {
+        query.marketPhase = phase;
+    }
+
+    const updatedReport = await AnalysisReport.findOneAndUpdate(query, reportData, { upsert: true, new: true });
+    console.log(`💾 Saved ${analysisType} report to MongoDB (ID: ${updatedReport._id}, Phase: ${phase}, Timestamp: ${phaseTimestamp})`);
+
+    return updatedReport._id.toString();
 }
 
 // ============================================================================

@@ -123,7 +123,10 @@ RESEARCH MANAGER ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
+        const reportId = await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
+        if (reportId) {
+            analysisResult.reportId = reportId;
+        }
 
         return analysisResult;
     } catch (error) {

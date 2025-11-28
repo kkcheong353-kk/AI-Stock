@@ -3,7 +3,7 @@ import { MarketType, ProposalType, MarketPhase } from "@/types";
 
 export const AnalysisReportSchema = new mongoose.Schema(
     {
-        requestId: { type: String, required: true },
+        // requestId: { type: String, required: true }, // Removed requestId linkage
         ticker: { type: String, required: true },
 
         tradingDate: { type: Date, required: true }, // Standardized Date (UTC 00:00:00)
@@ -35,7 +35,7 @@ export const AnalysisReportSchema = new mongoose.Schema(
 
 // 複合索引，加速查詢
 AnalysisReportSchema.index({ ticker: 1, tradingDate: 1, analysisType: 1, round: 1 });
-AnalysisReportSchema.index({ requestId: 1 });
+// AnalysisReportSchema.index({ requestId: 1 }); // Removed requestId index
 AnalysisReportSchema.index({ marketPhase: 1 }); // Useful for querying by phase
 AnalysisReportSchema.index({ marketType: 1 }); // Useful for querying by market type
 AnalysisReportSchema.index({ proposal: 1 }); // Useful for querying by proposal type

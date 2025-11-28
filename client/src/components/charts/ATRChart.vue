@@ -1,5 +1,5 @@
 <template>
-    <Card v-if="atrSeries.length > 0" class="mb-0">
+    <Card v-if="atrSeries.length > 0" class="mb-0!" :pt="{ body: { class: 'py-0!' } }">
         <!-- <template #title>ATR 指標</template> -->
 
         <template #content>

@@ -1,5 +1,5 @@
 <template>
-    <Card v-if="rsiSeries.length > 0" class="mb-0">
+    <Card v-if="rsiSeries.length > 0" class="mb-0!" :pt="{ body: { class: 'py-0!' } }">
         <!-- <template #title>RSI 指標</template> -->
 
         <template #content>

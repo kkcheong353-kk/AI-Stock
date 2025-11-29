@@ -43,7 +43,7 @@ async function handleAnalyze(ticker: string, date: Date, marketType: string) {
     const result = await startAnalysis(ticker, date, marketType)
 
     // Navigate to analysis detail page
-    router.push(`/analysis/${result.requestId}`)
+    router.push(`/analysis/${result.data.requestId}`)
   } catch (err) {
     const errorInfo = handleError(err, { defaultTitle: '分析失敗' })
     error.value = errorInfo.displayMessage

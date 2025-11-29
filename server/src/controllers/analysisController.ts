@@ -63,9 +63,9 @@ export const startAnalysis = async (req: Request, res: Response) => {
         // 4. Return Request ID immediately
         res.json({
             success: true,
+            message: "Analysis started",
             data: {
                 requestId,
-                message: "Analysis started. Use GET /status/:requestId to check progress.",
                 status: "pending",
                 workflow, // Return initial workflow
             },
@@ -268,9 +268,9 @@ export const retryAnalysis = async (req: Request, res: Response) => {
         // 7. Return success immediately
         res.json({
             success: true,
+            message: "Analysis retried",
             data: {
                 requestId,
-                message: "Analysis retried",
                 status: "pending",
                 workflow: newWorkflow,
             },
@@ -315,7 +315,9 @@ export const deleteRequest = async (req: Request, res: Response) => {
         res.json({
             success: true,
             message: "Request deleted successfully",
-            requestId,
+            data: {
+                requestId,
+            },
         });
     } catch (error) {
         console.error(`❌ [${requestId}] Failed to delete request:`, error);

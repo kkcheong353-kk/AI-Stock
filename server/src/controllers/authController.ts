@@ -106,15 +106,18 @@ export const login = async (req: Request, res: Response) => {
 
         res.json({
             success: true,
-            token,
-            user: {
-                userId: user._id,
-                username: user.username,
-                email: user.email,
-                displayName: user.displayName,
-                role: user.role,
-                tel: user.tel,
-                isEmailVerified: user.isEmailVerified,
+            message: "Login successful",
+            data: {
+                token,
+                user: {
+                    userId: user._id,
+                    username: user.username,
+                    email: user.email,
+                    displayName: user.displayName,
+                    role: user.role,
+                    tel: user.tel,
+                    isEmailVerified: user.isEmailVerified,
+                },
             },
         });
     } catch (error) {
@@ -313,7 +316,9 @@ export const getCurrentUser = async (req: Request, res: Response) => {
 
         res.json({
             success: true,
-            user,
+            data: {
+                user,
+            },
         });
     } catch (error) {
         console.error("Get current user error:", error);
@@ -348,14 +353,17 @@ export const updateProfile = async (req: Request, res: Response) => {
 
         res.json({
             success: true,
-            user: {
-                userId: user._id,
-                username: user.username,
-                email: user.email,
-                displayName: user.displayName,
-                role: user.role,
-                tel: user.tel,
-                isEmailVerified: user.isEmailVerified,
+            message: "Profile updated successfully",
+            data: {
+                user: {
+                    userId: user._id,
+                    username: user.username,
+                    email: user.email,
+                    displayName: user.displayName,
+                    role: user.role,
+                    tel: user.tel,
+                    isEmailVerified: user.isEmailVerified,
+                },
             },
         });
     } catch (error) {

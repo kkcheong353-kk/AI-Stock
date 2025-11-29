@@ -19,10 +19,10 @@ export const useAuthStore = defineStore("auth", () => {
         error.value = null;
         try {
             const response = await axiosInstance.post<AuthResponse>(API_ENDPOINTS.AUTH_LOGIN, credentials);
-            if (response.data.success && response.data.token && response.data.user) {
-                token.value = response.data.token;
-                user.value = response.data.user;
-                localStorage.setItem("authToken", response.data.token);
+            if (response.data.success && response.data.data?.token && response.data.data?.user) {
+                token.value = response.data.data.token;
+                user.value = response.data.data.user;
+                localStorage.setItem("authToken", response.data.data.token);
                 return true;
             } else {
                 const errorMessage = response.data.error || "Login failed";
@@ -70,9 +70,9 @@ export const useAuthStore = defineStore("auth", () => {
 
         isLoading.value = true;
         try {
-            const response = await axiosInstance.get<{ success: boolean; user: User }>(API_ENDPOINTS.AUTH_ME);
-            if (response.data.success && response.data.user) {
-                user.value = response.data.user;
+            const response = await axiosInstance.get<{ success: boolean; data: { user: User } }>(API_ENDPOINTS.AUTH_ME);
+            if (response.data.success && response.data.data?.user) {
+                user.value = response.data.data.user;
             } else {
                 logout();
             }

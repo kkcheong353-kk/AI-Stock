@@ -85,7 +85,7 @@ export const useHistoryStore = defineStore("history", () => {
             if (reqIndex !== -1 && requests.value[reqIndex]) {
                 const updatedRequest = requests.value[reqIndex];
                 if (updatedRequest) {
-                    updatedRequest.status = result.status;
+                    updatedRequest.status = result.data.status;
                     updatedRequest.progress = 0;
                     updatedRequest.error = undefined;
                 }

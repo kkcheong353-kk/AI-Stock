@@ -23,8 +23,14 @@ export interface RegisterData {
 
 export interface AuthResponse {
     success: boolean;
-    token?: string;
-    user?: User;
     message?: string;
     error?: string;
+    data?: {
+        token?: string;
+        user?: User;
+        // For registration response
+        userId?: string;
+        username?: string;
+        email?: string;
+    };
 }

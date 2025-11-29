@@ -52,7 +52,7 @@ export function getStatusSeverity(status: string): string {
 export function getProposalSeverity(proposal: string): string {
   const severities: Record<string, string> = {
     '買入': 'success',
-    '持有': 'warning',
+    '持有': 'warn',
     '賣出': 'danger'
   }
   return severities[proposal] || 'secondary'

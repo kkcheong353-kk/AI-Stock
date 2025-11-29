@@ -50,6 +50,5 @@ export const AnalysisRequestSchema = new mongoose.Schema(
 
 // Add compound index for ticker, trading date, and market type queries
 AnalysisRequestSchema.index({ ticker: 1, tradingDate: 1, marketType: 1 });
-AnalysisRequestSchema.index({ isDeleted: 1 });
 
 export const AnalysisRequest = mongoose.model("AnalysisRequest", AnalysisRequestSchema);

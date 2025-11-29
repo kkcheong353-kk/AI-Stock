@@ -26,7 +26,7 @@ export const AnalysisRequestSchema = new mongoose.Schema(
                     llmModel: String, // "quick" or "deep" - determines which LLM to use
                     round: Number,
                 },
-                reportId: { type: String, default: null }, // Link to AnalysisReport
+                reportId: { type: Schema.Types.ObjectId, ref: "AnalysisReport", default: null }, // Link to AnalysisReport
                 proposal: { type: String, enum: ["買入", "持有", "賣出"], default: null },
                 riskLevel: { type: Number, default: null },
                 updatedAt: { type: Date },

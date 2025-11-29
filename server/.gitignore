@@ -10,6 +10,7 @@ yarn-error.log*
 .env.development.local
 .env.test.local
 .env.production.local
+.env.prod
 
 # Logs
 logs
@@ -80,7 +81,6 @@ ehthumbs.db
 Thumbs.db
 
 # Database backups
-backups/
-
-# Temp directories
-temp/
+backups/dev/
+backups/prod/
+backups/temp/

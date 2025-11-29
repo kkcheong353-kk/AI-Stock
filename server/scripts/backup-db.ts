@@ -19,8 +19,16 @@ import { format } from "date-fns";
 import dotenv from "dotenv";
 import { createWriteStream } from "fs";
 
-// 載入環境變數
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+// 解析命令列參數
+const args = process.argv.slice(2);
+const isProd = args.includes("--env=prod");
+
+// 根據環境載入對應的 .env 檔案
+const envFile = isProd ? ".env.prod" : ".env";
+dotenv.config({ path: path.resolve(__dirname, `../${envFile}`) });
+
+const ENV_NAME = isProd ? "🔴 生產環境 (PRODUCTION)" : "🟢 開發環境 (DEVELOPMENT)";
+const BACKUP_SUBDIR = isProd ? "prod" : "dev";
 
 /**
  * 壓縮目錄為 ZIP 檔案
@@ -62,6 +70,17 @@ function checkMongoDumpAvailable(): boolean {
 
 async function backupDatabase() {
     try {
+        // 0. 顯示環境資訊
+        console.log("=".repeat(60));
+        console.log(`🌐 ${ENV_NAME}`);
+        console.log("=".repeat(60));
+
+        // 如果是生產環境,額外確認
+        if (isProd) {
+            console.log("⚠️  您即將備份生產環境資料庫!");
+            console.log("請確認您有權限執行此操作\n");
+        }
+
         // 1. 檢查 mongodump 是否可用
         console.log("🔍 檢查 mongodump 工具...");
         if (!checkMongoDumpAvailable()) {
@@ -78,7 +97,12 @@ async function backupDatabase() {
         console.log("✅ mongodump 工具已就緒\n");
 
         // 2. 讀取 MongoDB 連接資訊
-        const mongoUri = process.env.MONGODB_URI || "mongodb://localhost:27017/tradingagent";
+        const mongoUri = process.env.MONGODB_URI;
+        if (!mongoUri) {
+            console.error("❌ 找不到 MONGODB_URI 環境變數!");
+            console.error(`請在 ${envFile} 中設定 MONGODB_URI`);
+            process.exit(1);
+        }
         console.log("🔌 MongoDB URI:", mongoUri.replace(/\/\/.*@/, "//*****@")); // 隱藏密碼
 
         // 3. 建立時間戳記
@@ -88,11 +112,11 @@ async function backupDatabase() {
         const timestamp = format(now, "yyyyMMdd_HHmmss_SSS");
 
         // 4. 建立目標目錄結構
-        const backupDir = path.join(__dirname, "../backups", String(year), month);
+        const backupDir = path.join(__dirname, "../backups", BACKUP_SUBDIR, String(year), month);
         const backupFile = path.join(backupDir, `${timestamp}.zip`);
-        const tempDir = path.join(__dirname, "../temp", `backup_${timestamp}`);
+        const tempDir = path.join(__dirname, "../backups/temp", `backup_${timestamp}`);
 
-        console.log(`📁 備份目錄: ${backupDir}`);
+        console.log(`📁 備份目錄: backups/${BACKUP_SUBDIR}/${year}/${month}/`);
         console.log(`📦 備份檔案: ${path.basename(backupFile)}`);
 
         // 建立目錄

@@ -88,15 +88,27 @@ npx ts-node -r tsconfig-paths/register scripts/seed-users.ts
 
 ### 使用方式
 
+**開發環境 (預設):**
+
 ```bash
 npm run backup:db
 ```
 
+**生產環境:**
+
+```bash
+npm run backup:db:prod
+```
+
+> [!WARNING]
+> 生產環境備份會使用 `.env.prod` 中的設定,並將備份儲存在 `backups-prod/` 目錄。
+
 ### 備份檔案位置
 
-備份檔案會儲存在 `backups/年份/月份/` 目錄下,檔名格式為 `yyyyMMdd_HHmmss_sss.zip`
+-   **開發環境**: `backups/dev/年份/月份/yyyyMMdd_HHmmss_sss.zip`
+-   **生產環境**: `backups/prod/年份/月份/yyyyMMdd_HHmmss_sss.zip`
 
-範例: `backups/2025/01/20250129_214530_123.zip`
+範例: `backups/dev/2025/01/20250129_214530_123.zip`
 
 ### 系統需求
 
@@ -120,17 +132,33 @@ npm run backup:db
 
 ### 使用方式
 
-**使用最新備份:**
+**開發環境 (使用最新備份):**
 
 ```bash
 npm run restore:db
 ```
 
-**指定備份檔案:**
+**開發環境 (指定備份檔案):**
 
 ```bash
-npm run restore:db -- --file=backups/2025/01/20250129_214530_123.zip
+npm run restore:db -- --file=backups/dev/2025/01/20250129_214530_123.zip
 ```
+
+**生產環境 (使用最新備份):**
+
+```bash
+npm run restore:db:prod
+```
+
+**生產環境 (指定備份檔案):**
+
+```bash
+npm run restore:db:prod -- --file=backups/prod/2025/01/20250129_214530_123.zip
+```
+
+> [!CAUTION] > **生產環境還原需要輸入完整確認詞**
+>
+> 為了防止誤操作,還原生產環境時需要輸入 `RESTORE PRODUCTION` (而非 `yes`) 來確認。
 
 ### 注意事項
 

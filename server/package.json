@@ -9,7 +9,9 @@
     "dev": "ts-node-dev -r tsconfig-paths/register --respawn --transpile-only --quiet src/server.ts",
     "seed:users": "ts-node -r tsconfig-paths/register scripts/seed-users.ts",
     "backup:db": "ts-node -r tsconfig-paths/register scripts/backup-db.ts",
+    "backup:db:prod": "ts-node -r tsconfig-paths/register scripts/backup-db.ts --env=prod",
     "restore:db": "ts-node -r tsconfig-paths/register scripts/restore-db.ts",
+    "restore:db:prod": "ts-node -r tsconfig-paths/register scripts/restore-db.ts --env=prod",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

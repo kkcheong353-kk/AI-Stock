@@ -19,14 +19,22 @@ import path from "path";
 import dotenv from "dotenv";
 import readline from "readline/promises";
 
-// 載入環境變數
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+// 解析命令列參數
+const args = process.argv.slice(2);
+const isProd = args.some((arg) => arg === "--env=prod");
+
+// 根據環境載入對應的 .env 檔案
+const envFile = isProd ? ".env.prod" : ".env";
+dotenv.config({ path: path.resolve(__dirname, `../${envFile}`) });
+
+const ENV_NAME = isProd ? "🔴 生產環境 (PRODUCTION)" : "🟢 開發環境 (DEVELOPMENT)";
+const BACKUP_SUBDIR = isProd ? "prod" : "dev";
 
 /**
  * 找出最新的備份檔案
  */
 async function findLatestBackup(): Promise<string | null> {
-    const backupRoot = path.join(__dirname, "../backups");
+    const backupRoot = path.join(__dirname, "../backups", BACKUP_SUBDIR);
     const allFiles: string[] = [];
 
     // 遞迴搜尋所有 .zip 檔案
@@ -92,6 +100,18 @@ function checkMongoRestoreAvailable(): boolean {
 
 async function restoreDatabase() {
     try {
+        // 0. 顯示環境資訊
+        console.log("=".repeat(60));
+        console.log(`🌐 ${ENV_NAME}`);
+        console.log("=".repeat(60));
+
+        // 如果是生產環境,額外警告
+        if (isProd) {
+            console.log("⚠️  您即將還原生產環境資料庫!");
+            console.log("此操作將完全覆蓋生產環境的所有資料!");
+            console.log("請確認您有權限並充分理解此操作的影響\n");
+        }
+
         // 1. 檢查 mongorestore 是否可用
         console.log("🔍 檢查 mongorestore 工具...");
         if (!checkMongoRestoreAvailable()) {
@@ -142,7 +162,11 @@ async function restoreDatabase() {
 
         // 4. 詢問使用者確認
         console.log("\n" + "=".repeat(60));
-        console.log("⚠️  警告: 此操作將覆蓋現有資料庫!");
+        if (isProd) {
+            console.log("⚠️  警告: 此操作將覆蓋生產環境資料庫!");
+        } else {
+            console.log("⚠️  警告: 此操作將覆蓋現有資料庫!");
+        }
         console.log("=".repeat(60));
 
         const rl = readline.createInterface({
@@ -150,20 +174,34 @@ async function restoreDatabase() {
             output: process.stdout,
         });
 
-        const answer = await rl.question("是否繼續? (yes/no): ");
+        // 生產環境需要輸入完整的確認詞
+        let confirmText = "yes";
+        let promptText = "是否繼續? (yes/no): ";
+
+        if (isProd) {
+            confirmText = "RESTORE PRODUCTION";
+            promptText = `請輸入 "${confirmText}" 以確認還原生產環境: `;
+        }
+
+        const answer = await rl.question(promptText);
         rl.close();
 
-        if (answer.toLowerCase() !== "yes") {
+        if (answer !== confirmText) {
             console.log("\n❌ 還原已取消");
             process.exit(0);
         }
 
         // 5. 讀取 MongoDB 連接資訊
-        const mongoUri = process.env.MONGODB_URI || "mongodb://localhost:27017/tradingagent";
+        const mongoUri = process.env.MONGODB_URI;
+        if (!mongoUri) {
+            console.error("❌ 找不到 MONGODB_URI 環境變數!");
+            console.error(`請在 ${envFile} 中設定 MONGODB_URI`);
+            process.exit(1);
+        }
         console.log("\n🔌 MongoDB URI:", mongoUri.replace(/\/\/.*@/, "//*****@")); // 隱藏密碼
 
         // 6. 解壓縮備份檔案
-        const tempDir = path.join(__dirname, "../temp", `restore_${Date.now()}`);
+        const tempDir = path.join(__dirname, "../backups/temp", `restore_${Date.now()}`);
         await fs.mkdir(tempDir, { recursive: true });
 
         console.log("\n📦 解壓縮備份檔案...");

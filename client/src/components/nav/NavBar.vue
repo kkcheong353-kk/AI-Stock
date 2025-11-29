@@ -21,18 +21,19 @@
         <!-- Desktop User Menu -->
         <div class="hidden md:flex items-center space-x-4">
           <template v-if="authStore.isAuthenticated">
-            <div class="relative group">
+            <div class="relative" @mouseenter="showDropdown" @mouseleave="hideDropdown">
               <button class="flex items-center space-x-2 text-gray-700 hover:text-primary focus:outline-none">
                 <span class="font-medium">{{ authStore.user?.displayName || authStore.user?.username }}</span>
                 <i class="pi pi-chevron-down text-xs"></i>
               </button>
               <!-- Dropdown -->
-              <div
-                class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 hidden group-hover:block border border-gray-100">
-                <router-link to="/profile"
-                  class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Profile</router-link>
-                <button @click="handleLogout"
-                  class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Logout</button>
+              <div v-show="isDropdownVisible" class="absolute right-0 top-full pt-2 w-48">
+                <div class="bg-white rounded-md shadow-lg py-1 border border-gray-100">
+                  <router-link to="/profile"
+                    class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Profile</router-link>
+                  <button @click="handleLogout"
+                    class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Logout</button>
+                </div>
               </div>
             </div>
           </template>
@@ -91,6 +92,10 @@ const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
 const showMobileMenu = ref(false)
+const isDropdownVisible = ref(false)
+
+// 用於延遲隱藏 dropdown 的 timer
+let hideDropdownTimer: ReturnType<typeof setTimeout> | null = null
 
 const menuItems = [
   {
@@ -126,5 +131,23 @@ function handleLogout() {
   authStore.logout()
   closeMobileMenu()
   router.push('/login')
+}
+
+// 顯示 dropdown
+function showDropdown() {
+  // 清除任何待執行的隱藏計時器
+  if (hideDropdownTimer) {
+    clearTimeout(hideDropdownTimer)
+    hideDropdownTimer = null
+  }
+  isDropdownVisible.value = true
+}
+
+// 隱藏 dropdown (帶延遲)
+function hideDropdown() {
+  // 設定延遲隱藏,給使用者時間移動滑鼠到 dropdown
+  hideDropdownTimer = setTimeout(() => {
+    isDropdownVisible.value = false
+  }, 200) // 200ms 延遲
 }
 </script>

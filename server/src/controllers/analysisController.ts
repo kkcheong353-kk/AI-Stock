@@ -113,7 +113,10 @@ export const getStatusStream = async (req: Request, res: Response) => {
 
         // 4. Merge workflow with reports
         const workflowWithReports = request.workflow.map((step: any) => {
-            const report = step.reportId ? reports.find((r) => r._id.toString() === step.reportId) : null;
+            // 使用 ObjectId.equals() 進行嚴格的 ObjectId 比對
+            const report = step.reportId ? reports.find((r) => r._id.equals(step.reportId)) : null;
+            // const report = step.reportId ? reports.find((r) => r._id.toString() === step.reportId.toString()) : null;
+            // console.log("report", JSON.stringify(report));
 
             return {
                 ...step.toObject(),
@@ -128,6 +131,7 @@ export const getStatusStream = async (req: Request, res: Response) => {
                     : null,
             };
         });
+        //console.log("workflowWithReports", JSON.stringify(workflowWithReports));
 
         // 4. Send initial state
         res.write(

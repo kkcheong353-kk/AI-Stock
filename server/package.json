@@ -7,6 +7,7 @@
     "build": "tsc && tsc-alias",
     "start": "node dist/server.js",
     "dev": "ts-node-dev -r tsconfig-paths/register --respawn --transpile-only --quiet src/server.ts",
+    "seed:users": "ts-node -r tsconfig-paths/register scripts/seed-users.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

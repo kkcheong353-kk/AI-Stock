@@ -78,3 +78,9 @@ jspm_packages/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Database backups
+backups/
+
+# Temp directories
+temp/

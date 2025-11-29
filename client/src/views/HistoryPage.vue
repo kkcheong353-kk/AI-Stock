@@ -93,10 +93,10 @@
               <div class="flex gap-2">
                 <Button icon="pi pi-eye" severity="secondary" text rounded v-tooltip.top="'查看詳情'"
                   @click="viewRequest(slotProps.data)" />
-                <Button icon="pi pi-refresh" severity="info" text rounded v-tooltip.top="'重新分析'"
-                  :disabled="slotProps.data.status === 'processing'" @click="reAnalyze(slotProps.data)" />
+                <Button v-if="slotProps.data.status === 'failed'" icon="pi pi-refresh" text rounded severity="success"
+                  @click="reAnalyze(slotProps.data)" v-tooltip.top="'重新分析'" :disabled="loading" />
                 <Button icon="pi pi-trash" severity="danger" text rounded v-tooltip.top="'刪除'"
-                  @click="confirmDelete(slotProps.data)" />
+                  :disabled="slotProps.data.status === 'processing'" @click="confirmDelete(slotProps.data)" />
               </div>
             </template>
           </Column>

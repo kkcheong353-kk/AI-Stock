@@ -73,9 +73,7 @@ function _getFromFile(market: MarketContext, ticker: string, analysisType: strin
     const { tradingDateStr, cacheTTL, marketType, phase } = market;
 
     // Determine directory path based on ENV config
-    const dirPath = ENV.CACHE_USE_PHASE_SEPARATION
-        ? path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr, phase)
-        : path.join(__dirname, "..", "logs", marketType, ticker, tradingDateStr);
+    const dirPath = _buildCacheDirPath(marketType, ticker, tradingDateStr, phase);
 
     if (!fs.existsSync(dirPath)) {
         return null;
@@ -101,8 +99,6 @@ function _getFromFile(market: MarketContext, ticker: string, analysisType: strin
     const age = Date.now() - stats.mtimeMs;
 
     // Check TTL
-    // NOTE: Future consideration - may want to make TTL phase-dependent
-    // e.g., different TTL for pre-market, market, post-market, weekend
     if (age >= cacheTTL) {
         console.log(`⌛ File cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr}`);
         return null;
@@ -115,13 +111,11 @@ function _getFromFile(market: MarketContext, ticker: string, analysisType: strin
 }
 
 async function _getFromMongoDB(market: MarketContext, ticker: string, analysisType: string, round?: number): Promise<AnalysisResult | null> {
-    const { tradingDateStr, cacheTTL, phase } = market;
-
-    console.log(`🔍 Checking MongoDB for cached ${analysisType} analysis...`);
+    const { tradingDate, tradingDateStr, cacheTTL, phase } = market;
 
     const query: any = {
         ticker,
-        tradingDateStr,
+        tradingDate,  // Use Date object to match the index
         analysisType,
     };
 
@@ -136,17 +130,15 @@ async function _getFromMongoDB(market: MarketContext, ticker: string, analysisTy
 
     // Sort by phaseTimestamp (descending) to get the latest version first
     // Then by createdAt as a secondary sort
-    const report = await AnalysisReport.findOne(query).sort({ phaseTimestamp: -1, createdAt: -1 });
+    const report = await AnalysisReport.findOne(query).sort({ tradingDate: -1, phaseTimestamp: -1, createdAt: -1 });
 
     if (!report) {
         return null;
     }
 
-    const age = Date.now() - report.createdAt.getTime();
-    // NOTE: Future consideration - may want to make TTL phase-dependent
-    // e.g., different TTL for pre-market, market, post-market, weekend
+    const age = Date.now() - report.updatedAt.getTime();
     if (age >= cacheTTL) {
-        console.log(`⌛ MongoDB cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr}`);
+        console.log(`⌛ MongoDB cache expired for ${analysisType} analysis for ${ticker} on ${tradingDateStr} (age: ${age}ms >= TTL: ${cacheTTL}ms)`);
         return null;
     }
 
@@ -204,41 +196,53 @@ async function _saveToMongoDB(market: MarketContext, ticker: string, analysisTyp
 
     // Upsert based on composite key: ticker + tradingDate + analysisType + round + (optional) marketPhase
     // This ensures we have one report per phase per day for each type
-    const query: any = {
-        ticker,
-        tradingDateStr,
-        analysisType,
-        round: round || null,
-    };
+    // const query: any = {
+    //     ticker,
+    //     tradingDateStr,
+    //     analysisType,
+    //     // phaseTimestamp,
+    //     round: round || null,
+    // };
 
-    if (ENV.CACHE_USE_PHASE_SEPARATION) {
-        query.marketPhase = phase;
-    }
+    // if (ENV.CACHE_USE_PHASE_SEPARATION) {
+    //     query.marketPhase = phase;
+    // }
 
-    const updatedReport = await AnalysisReport.findOneAndUpdate(query, reportData, { upsert: true, new: true });
+    // const updatedReport = await AnalysisReport.findOneAndUpdate(query, reportData, { upsert: true, new: true });
 
-    if (!updatedReport || !updatedReport._id) {
+    // if (!updatedReport || !updatedReport._id) {
+    //     throw new Error(`Failed to save ${analysisType} report to MongoDB: No report returned or missing _id`);
+    // }
+    // Create new document instead of upsert
+    const newReport = await AnalysisReport.create(reportData);
+
+    if (!newReport || !newReport._id) {
         throw new Error(`Failed to save ${analysisType} report to MongoDB: No report returned or missing _id`);
     }
 
-    console.log(`💾 Saved ${analysisType} report to MongoDB (ID: ${updatedReport._id}, Phase: ${phase}, Timestamp: ${phaseTimestamp})`);
+    console.log(`💾 Saved ${analysisType} report to MongoDB (ID: ${newReport._id}, Phase: ${phase}, Timestamp: ${phaseTimestamp})`);
 
-    return updatedReport._id.toString();
+    return newReport._id.toString();
 }
 
 // ============================================================================
 // Internal Helpers - Utilities
 // ============================================================================
 
+function _buildCacheDirPath(marketType: string, ticker: string, tradingDateStr: string, phase: string): string {
+    // Conditionally include phase directory based on ENV config
+    if (ENV.CACHE_USE_PHASE_SEPARATION) {
+        return path.join(__dirname, "..", "..", "logs", marketType, ticker, tradingDateStr, phase);
+    } else {
+        return path.join(__dirname, "..", "..", "logs", marketType, ticker, tradingDateStr);
+    }
+}
+
 function _buildCacheFilePath(marketType: string, ticker: string, tradingDateStr: string, phaseTimestamp: string, phase: string, analysisType: string, round?: number): string {
     const roundSuffix = round !== undefined ? `_round${round}` : "";
     // Include phaseTimestamp in filename to preserve all versions (e.g., _0930, _1600)
     const timestampSuffix = `_${phaseTimestamp.replace(":", "")}`;
 
-    // Conditionally include phase directory based on ENV config
-    if (ENV.CACHE_USE_PHASE_SEPARATION) {
-        return path.join(__dirname, "..", "..", "logs", marketType, ticker, tradingDateStr, phase, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
-    } else {
-        return path.join(__dirname, "..", "..", "logs", marketType, ticker, tradingDateStr, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
-    }
+    const dirPath = _buildCacheDirPath(marketType, ticker, tradingDateStr, phase);
+    return path.join(dirPath, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
 }

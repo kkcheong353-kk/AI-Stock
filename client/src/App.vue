@@ -13,15 +13,22 @@ import NavBar from '@/components/nav/NavBar.vue'
 import { ConfirmationDialog, ToastNotification } from '@/components/ui'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useToast } from '@/composables/useToast'
+import { useAuthStore } from '@/stores/authStore'
 
 const confirmDialogRef = ref()
 const toastRef = ref()
 
 const { setDialogRef } = useConfirmDialog()
 const { setToastRef } = useToast()
+const authStore = useAuthStore()
 
-onMounted(() => {
+onMounted(async () => {
   setDialogRef(confirmDialogRef.value)
   setToastRef(toastRef.value)
+
+  // 如果有 token，獲取當前用戶信息
+  if (authStore.isAuthenticated) {
+    await authStore.fetchCurrentUser()
+  }
 })
 </script>

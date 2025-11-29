@@ -28,10 +28,12 @@
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '@/composables/useAuth';
+import { useErrorHandler } from '@/composables/useErrorHandler';
 
 const route = useRoute();
 const router = useRouter();
 const { verifyEmail, isLoading, error } = useAuth();
+const { handleError } = useErrorHandler();
 const success = ref(false);
 
 onMounted(async () => {
@@ -43,7 +45,7 @@ onMounted(async () => {
                 success.value = true;
             }
         } catch (err) {
-            // Error handled by useAuth
+            handleError(err, { defaultTitle: 'Verification Failed' });
         }
     }
 });

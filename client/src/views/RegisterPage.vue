@@ -106,11 +106,13 @@
 import { ref, reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/authStore';
-import { useToast } from 'primevue/usetoast';
+import { useToast } from '@/composables/useToast';
+import { useErrorHandler } from '@/composables/useErrorHandler';
 
 const router = useRouter();
 const authStore = useAuthStore();
 const toast = useToast();
+const { handleError } = useErrorHandler();
 
 const form = reactive({
     username: '',
@@ -167,24 +169,21 @@ const validateForm = () => {
 const handleRegister = async () => {
     if (!validateForm()) return;
 
-    const success = await authStore.register({
-        username: form.username,
-        email: form.email,
-        password: form.password,
-        displayName: form.displayName,
-        tel: form.tel
-    });
-
-    if (success) {
-        toast.add({
-            severity: 'success',
-            summary: 'Registration Successful',
-            detail: 'Please check your email to verify your account.',
-            life: 5000
+    try {
+        await authStore.register({
+            username: form.username,
+            email: form.email,
+            password: form.password,
+            displayName: form.displayName,
+            tel: form.tel
         });
+
+        toast.success('Registration Successful', 'Please check your email to verify your account.', 5000);
         setTimeout(() => {
             router.push('/login');
         }, 2000);
+    } catch (err) {
+        handleError(err, { defaultTitle: 'Registration Failed' });
     }
 };
 </script>

@@ -42,10 +42,12 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { useAuth } from '@/composables/useAuth';
+import { useErrorHandler } from '@/composables/useErrorHandler';
 
 const email = ref('');
 const successMessage = ref('');
 const { forgotPassword, isLoading, error } = useAuth();
+const { handleError } = useErrorHandler();
 
 const handleSubmit = async () => {
     successMessage.value = '';
@@ -55,7 +57,7 @@ const handleSubmit = async () => {
             successMessage.value = response.message || 'If an account with that email exists, a password reset link has been sent.';
         }
     } catch (err) {
-        // Error is handled by useAuth
+        handleError(err, { defaultTitle: 'Request Failed' });
     }
 };
 </script>

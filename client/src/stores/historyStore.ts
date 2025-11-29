@@ -52,6 +52,7 @@ export const useHistoryStore = defineStore("history", () => {
         } catch (err: any) {
             error.value = err.response?.data?.error || err.message || "載入歷史記錄失敗";
             console.error("Failed to fetch requests:", err);
+            throw err; // Re-throw for component handling
         } finally {
             loading.value = false;
         }
@@ -100,7 +101,6 @@ export const useHistoryStore = defineStore("history", () => {
             }
 
             const errorMessage = err.response?.data?.error || err.message || "重新分析失敗";
-            error.value = errorMessage;
             console.error("Failed to re-analyze:", err);
             throw new Error(errorMessage); // 重新拋出錯誤，讓呼叫者可以處理（例如顯示 Toast）
         }
@@ -131,7 +131,6 @@ export const useHistoryStore = defineStore("history", () => {
             return result;
         } catch (err: any) {
             const errorMessage = err.response?.data?.error || err.message || "刪除失敗";
-            error.value = errorMessage;
             console.error("Failed to delete request:", err);
             throw new Error(errorMessage);
         }

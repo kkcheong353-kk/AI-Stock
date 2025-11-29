@@ -25,12 +25,14 @@ export const useAuthStore = defineStore("auth", () => {
                 localStorage.setItem("authToken", response.data.token);
                 return true;
             } else {
-                error.value = response.data.error || "Login failed";
-                return false;
+                const errorMessage = response.data.error || "Login failed";
+                error.value = errorMessage;
+                throw new Error(errorMessage);
             }
         } catch (err: any) {
-            error.value = err.response?.data?.error || "Login failed";
-            return false;
+            const errorMessage = err.response?.data?.error || "Login failed";
+            error.value = errorMessage;
+            throw err;
         } finally {
             isLoading.value = false;
         }
@@ -44,12 +46,14 @@ export const useAuthStore = defineStore("auth", () => {
             if (response.data.success) {
                 return true;
             } else {
-                error.value = response.data.error || "Registration failed";
-                return false;
+                const errorMessage = response.data.error || "Registration failed";
+                error.value = errorMessage;
+                throw new Error(errorMessage);
             }
         } catch (err: any) {
-            error.value = err.response?.data?.error || "Registration failed";
-            return false;
+            const errorMessage = err.response?.data?.error || "Registration failed";
+            error.value = errorMessage;
+            throw err;
         } finally {
             isLoading.value = false;
         }

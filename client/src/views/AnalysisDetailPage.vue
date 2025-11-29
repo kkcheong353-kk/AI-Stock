@@ -127,6 +127,7 @@ import {
   getProposalSeverity
 } from '@/utils/analysisDisplayHelpers'
 import { useToast } from '@/composables/useToast'
+import { useErrorHandler } from '@/composables/useErrorHandler'
 
 // Configure marked
 marked.setOptions({
@@ -157,6 +158,7 @@ const {
 
 const { chartSeries, rsiSeries, atrSeries, chartOptions, rsiChartOptions, atrChartOptions } = useChart(workflow, computed(() => analysisMetaInfo.ticker || '未知'))
 const toast = useToast()
+const { handleError } = useErrorHandler()
 
 // Local state
 const exporting = ref(false)
@@ -241,7 +243,7 @@ async function handleRetry() {
     // 恢復錯誤訊息 - 使用新的錯誤訊息
     analysisMetaInfo.error = err instanceof Error ? err.message : '無法啟動重新分析'
 
-    toast.error('重新分析失敗', err instanceof Error ? err.message : '無法啟動重新分析')
+    handleError(err, { defaultTitle: '重新分析失敗' })
   }
 }
 </script>

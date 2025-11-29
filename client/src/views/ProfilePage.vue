@@ -66,10 +66,12 @@ import { ref, reactive, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/authStore';
 import { useAuth } from '@/composables/useAuth';
 import { useToast } from 'primevue/usetoast';
+import { useErrorHandler } from '@/composables/useErrorHandler';
 
 const authStore = useAuthStore();
 const { updateProfile, resendVerificationEmail, isLoading, error } = useAuth();
 const toast = useToast();
+const { handleError } = useErrorHandler();
 
 const form = reactive({
     displayName: '',
@@ -96,7 +98,7 @@ const handleUpdateProfile = async () => {
             await authStore.fetchCurrentUser(); // Refresh user data
         }
     } catch (err) {
-        // Error handled by useAuth
+        handleError(err, { defaultTitle: 'Update Failed' });
     }
 };
 
@@ -112,7 +114,7 @@ const handleResendVerification = async () => {
             });
         }
     } catch (err) {
-        // Error handled by useAuth
+        handleError(err, { defaultTitle: 'Resend Failed' });
     }
 };
 </script>

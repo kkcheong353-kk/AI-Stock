@@ -55,11 +55,13 @@
 import { reactive } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/authStore';
-import { useToast } from 'primevue/usetoast';
+import { useToast } from '@/composables/useToast';
+import { useErrorHandler } from '@/composables/useErrorHandler';
 
 const router = useRouter();
 const authStore = useAuthStore();
 const toast = useToast();
+const { handleError } = useErrorHandler();
 
 const credentials = reactive({
   username: '',
@@ -67,19 +69,16 @@ const credentials = reactive({
 });
 
 const handleLogin = async () => {
-  const success = await authStore.login({
-    username: credentials.username,
-    password: credentials.password
-  });
-
-  if (success) {
-    toast.add({
-      severity: 'success',
-      summary: 'Welcome back!',
-      detail: 'Successfully logged in',
-      life: 3000
+  try {
+    await authStore.login({
+      username: credentials.username,
+      password: credentials.password
     });
+
+    toast.success('Welcome back!', 'Successfully logged in');
     router.push('/analysis');
+  } catch (err) {
+    handleError(err, { defaultTitle: 'Login Failed' });
   }
 };
 </script>

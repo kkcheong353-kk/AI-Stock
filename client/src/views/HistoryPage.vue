@@ -91,12 +91,12 @@
           <Column header="操作" style="width: 120px">
             <template #body="slotProps">
               <div class="flex gap-2">
-                <Button icon="pi pi-eye" text rounded severity="info" @click="viewRequest(slotProps.data)"
-                  v-tooltip.top="'查看詳情'" :disabled="loading" />
-                <Button v-if="slotProps.data.status === 'failed'" icon="pi pi-refresh" text rounded severity="success"
-                  @click="reAnalyze(slotProps.data)" v-tooltip.top="'重新分析'" :disabled="loading" />
-                <Button icon="pi pi-trash" text rounded severity="danger" @click="confirmDelete(slotProps.data)"
-                  v-tooltip.top="'刪除記錄'" :disabled="loading" />
+                <Button icon="pi pi-eye" severity="secondary" text rounded v-tooltip.top="'查看詳情'"
+                  @click="viewRequest(slotProps.data)" />
+                <Button icon="pi pi-refresh" severity="info" text rounded v-tooltip.top="'重新分析'"
+                  :disabled="slotProps.data.status === 'processing'" @click="reAnalyze(slotProps.data)" />
+                <Button icon="pi pi-trash" severity="danger" text rounded v-tooltip.top="'刪除'"
+                  @click="confirmDelete(slotProps.data)" />
               </div>
             </template>
           </Column>
@@ -124,7 +124,6 @@ import IconField from 'primevue/iconfield'
 import InputIcon from 'primevue/inputicon'
 import InputText from 'primevue/inputtext'
 import { FilterMatchMode } from '@primevue/core/api'
-import dayjs from 'dayjs'
 import { LoadingIndicator } from '@/components/ui'
 import {
   getMarketTypeLabel,
@@ -134,17 +133,18 @@ import {
   getProposalSeverity,
   getRiskLevelSeverity,
   formatRiskLevel,
-  formatDate,
   formatDateTime
 } from '@/utils/analysisDisplayHelpers'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useToast } from '@/composables/useToast'
+import { useErrorHandler } from '@/composables/useErrorHandler'
 
 // 使用歷史查詢 store
 const historyStore = useHistoryStore()
 const router = useRouter()
 const { confirm } = useConfirmDialog()
 const toast = useToast()
+const { handleError } = useErrorHandler()
 
 // 從 store 獲取響應式數據
 const { requests, loading, error } = storeToRefs(historyStore)
@@ -153,9 +153,13 @@ const filters = ref({
   global: { value: null, matchMode: FilterMatchMode.CONTAINS }
 })
 
-onMounted(() => {
+onMounted(async () => {
   console.log('HistoryPage mounted, fetching requests...')
-  historyStore.fetchRequests()
+  try {
+    await historyStore.fetchRequests()
+  } catch (err) {
+    handleError(err, { defaultTitle: '載入失敗' })
+  }
 })
 
 // 監視數據變化以確保響應式更新
@@ -177,14 +181,17 @@ async function reAnalyze(request: RequestData) {
     await historyStore.reAnalyze(request)
     toast.success('重新分析', '已開始重新分析')
   } catch (err) {
-    console.error('Failed to re-analyze:', err)
-    toast.error('重新分析失敗', err instanceof Error ? err.message : '無法啟動重新分析')
+    handleError(err, { defaultTitle: '重新分析失敗' })
   }
 }
 
-function refreshData() {
+async function refreshData() {
   console.log('手動重新載入歷史記錄...')
-  historyStore.fetchRequests()
+  try {
+    await historyStore.fetchRequests()
+  } catch (err) {
+    handleError(err, { defaultTitle: '重新載入失敗' })
+  }
 }
 
 async function confirmDelete(request: RequestData) {
@@ -206,7 +213,7 @@ async function handleDelete(requestId: string) {
     await historyStore.deleteRequest(requestId)
     toast.success('刪除成功', '分析記錄已刪除')
   } catch (err) {
-    toast.error('刪除失敗', err instanceof Error ? err.message : '無法刪除記錄')
+    handleError(err, { defaultTitle: '刪除失敗' })
   }
 }
 </script>

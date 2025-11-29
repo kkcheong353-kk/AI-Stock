@@ -20,6 +20,7 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import Card from 'primevue/card'
 import { useAnalysis } from '@/composables/useAnalysis'
+import { useErrorHandler } from '@/composables/useErrorHandler'
 import AnalysisForm from '@/components/analysis/AnalysisForm.vue'
 
 // Router
@@ -27,6 +28,7 @@ const router = useRouter()
 
 // Composables
 const { startAnalysis } = useAnalysis()
+const { handleError } = useErrorHandler()
 
 // Local state
 const loading = ref(false)
@@ -43,7 +45,8 @@ async function handleAnalyze(ticker: string, date: Date, marketType: string) {
     // Navigate to analysis detail page
     router.push(`/analysis/${result.requestId}`)
   } catch (err) {
-    error.value = (err as Error).message
+    const errorInfo = handleError(err, { defaultTitle: '分析失敗' })
+    error.value = errorInfo.displayMessage
     loading.value = false
   }
 }

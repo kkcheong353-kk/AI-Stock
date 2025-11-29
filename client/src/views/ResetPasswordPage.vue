@@ -43,11 +43,13 @@ import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '@/composables/useAuth';
 import { useToast } from 'primevue/usetoast';
+import { useErrorHandler } from '@/composables/useErrorHandler';
 
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const { resetPassword, isLoading, error } = useAuth();
+const { handleError } = useErrorHandler();
 
 const password = ref('');
 const confirmPassword = ref('');
@@ -75,7 +77,7 @@ const handleSubmit = async () => {
             }, 2000);
         }
     } catch (err) {
-        // Error handled by useAuth
+        handleError(err, { defaultTitle: 'Reset Failed' });
     }
 };
 </script>

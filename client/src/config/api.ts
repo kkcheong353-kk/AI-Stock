@@ -8,11 +8,21 @@ export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localho
 
 // API 端點
 export const API_ENDPOINTS = {
-    ANALYZE: "/api/analysis",
-    ANALYSIS_STATUS_STREAM: (requestId: string) => `/api/analysis/status/${requestId}`,
+    ANALYSIS_START: "/api/analysis/start",
+    ANALYSIS_STATUS_STREAM: (requestId: string) => `/api/analysis/events/${requestId}`,
     ANALYSIS_REQUESTS: "/api/analysis/requests",
-    ANALYSIS_RETRY: (requestId: string) => `/api/analysis/retry/${requestId}`,
-    ANALYSIS_DELETE: (requestId: string) => `/api/analysis/${requestId}`,
+    ANALYSIS_RETRY: (requestId: string) => `/api/analysis/requests/${requestId}/retry`,
+    ANALYSIS_DELETE: (requestId: string) => `/api/analysis/requests/${requestId}`,
+
+    // Auth Endpoints
+    AUTH_LOGIN: "/api/auth/login",
+    AUTH_REGISTER: "/api/auth/register",
+    AUTH_VERIFY_EMAIL: (token: string) => `/api/auth/verify-email/${token}`,
+    AUTH_RESEND_VERIFICATION: "/api/auth/resend-verification",
+    AUTH_FORGOT_PASSWORD: "/api/auth/forgot-password",
+    AUTH_RESET_PASSWORD: (token: string) => `/api/auth/reset-password/${token}`,
+    AUTH_ME: "/api/auth/me",
+    AUTH_PROFILE: "/api/auth/profile",
 } as const;
 
 // API 超時設定（毫秒）

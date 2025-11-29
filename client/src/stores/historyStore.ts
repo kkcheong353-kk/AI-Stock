@@ -5,6 +5,7 @@
 import { defineStore } from "pinia";
 import { ref, computed } from "vue";
 import { API_BASE_URL, API_ENDPOINTS } from "@/config/api";
+import axiosInstance from "@/utils/axiosInstance";
 import dayjs from "dayjs";
 
 export interface RequestData {
@@ -40,17 +41,16 @@ export const useHistoryStore = defineStore("history", () => {
 
         try {
             // 調用真實的 API
-            const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_REQUESTS}`);
-            if (!response.ok) throw new Error("Failed to fetch requests");
+            const response = await axiosInstance.get(API_ENDPOINTS.ANALYSIS_REQUESTS);
+            const result = response.data;
 
-            const result = await response.json();
             if (!result.success) throw new Error(result.message || "獲取歷史記錄失敗");
 
             // 直接替換數據
             requests.value = result.data || [];
             console.log("載入歷史記錄，共", requests.value.length, "筆記錄");
-        } catch (err) {
-            error.value = err instanceof Error ? err.message : "載入歷史記錄失敗";
+        } catch (err: any) {
+            error.value = err.response?.data?.error || err.message || "載入歷史記錄失敗";
             console.error("Failed to fetch requests:", err);
         } finally {
             loading.value = false;
@@ -75,16 +75,9 @@ export const useHistoryStore = defineStore("history", () => {
             }
 
             // 呼叫 API（核心業務邏輯，不依賴本地狀態）
-            const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_RETRY(request.requestId)}`, {
-                method: "POST",
-            });
+            const response = await axiosInstance.post(API_ENDPOINTS.ANALYSIS_RETRY(request.requestId));
+            const result = response.data;
 
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.error || "Failed to re-analyze");
-            }
-
-            const result = await response.json();
             console.log("Retry started:", result);
 
             // 如果在本地陣列中，更新狀態
@@ -96,7 +89,7 @@ export const useHistoryStore = defineStore("history", () => {
                     updatedRequest.error = undefined;
                 }
             }
-        } catch (err) {
+        } catch (err: any) {
             // 如果在本地陣列中，更新失敗狀態
             if (reqIndex !== -1) {
                 const failedRequest = requests.value[reqIndex];
@@ -106,9 +99,10 @@ export const useHistoryStore = defineStore("history", () => {
                 }
             }
 
-            error.value = err instanceof Error ? err.message : "重新分析失敗";
+            const errorMessage = err.response?.data?.error || err.message || "重新分析失敗";
+            error.value = errorMessage;
             console.error("Failed to re-analyze:", err);
-            throw err; // 重新拋出錯誤，讓呼叫者可以處理（例如顯示 Toast）
+            throw new Error(errorMessage); // 重新拋出錯誤，讓呼叫者可以處理（例如顯示 Toast）
         }
     }
 
@@ -124,16 +118,8 @@ export const useHistoryStore = defineStore("history", () => {
 
     async function deleteRequest(requestId: string) {
         try {
-            const response = await fetch(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_DELETE(requestId)}`, {
-                method: "DELETE",
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.error || "Failed to delete request");
-            }
-
-            const result = await response.json();
+            const response = await axiosInstance.delete(API_ENDPOINTS.ANALYSIS_DELETE(requestId));
+            const result = response.data;
 
             // 從本地狀態中移除該請求
             const index = requests.value.findIndex((r) => r.requestId === requestId);
@@ -143,10 +129,11 @@ export const useHistoryStore = defineStore("history", () => {
 
             console.log("Request deleted:", result);
             return result;
-        } catch (err) {
-            error.value = err instanceof Error ? err.message : "刪除失敗";
+        } catch (err: any) {
+            const errorMessage = err.response?.data?.error || err.message || "刪除失敗";
+            error.value = errorMessage;
             console.error("Failed to delete request:", err);
-            throw err;
+            throw new Error(errorMessage);
         }
     }
 

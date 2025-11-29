@@ -1,74 +1,85 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-gray-50">
-    <Card class="w-full max-w-md">
-      <template #title>
-        <h1 class="text-2xl font-bold text-center text-primary">登入系統</h1>
-      </template>
-
-      <template #content>
-        <form @submit.prevent="handleLogin" class="space-y-4">
-          <div class="flex flex-col">
-            <label for="username" class="mb-2 font-medium">用戶名稱</label>
-            <InputText id="username" v-model="credentials.username" placeholder="輸入用戶名稱" required />
-          </div>
-
-          <div class="flex flex-col">
-            <label for="password" class="mb-2 font-medium">密碼</label>
-            <Password id="password" v-model="credentials.password" placeholder="輸入密碼"
-              :feedback="false" :toggleMask="true" required />
-          </div>
-
-          <div class="flex items-center">
-            <Checkbox id="remember" v-model="credentials.remember" />
-            <label for="remember" class="ml-2">記住我</label>
-          </div>
-
-          <Button type="submit" label="登入" class="w-full" :loading="loading" />
-        </form>
-
-        <div class="text-center mt-4">
-          <p class="text-sm text-gray-600">
-            還沒有帳號？
-            <router-link to="/register" class="text-primary hover:underline">註冊</router-link>
-          </p>
+  <div class="min-h-screen flex items-center justify-center bg-surface-50 dark:bg-surface-900 px-4">
+    <div class="w-full max-w-md">
+      <div
+        class="bg-white dark:bg-surface-800 rounded-2xl shadow-xl p-8 border border-surface-100 dark:border-surface-700">
+        <div class="text-center mb-8">
+          <h1 class="text-3xl font-bold text-surface-900 dark:text-surface-0 mb-2">Welcome Back</h1>
+          <p class="text-surface-500 dark:text-surface-400">Sign in to continue to Trading Agent</p>
         </div>
-      </template>
-    </Card>
+
+        <form @submit.prevent="handleLogin" class="space-y-6">
+          <!-- Username -->
+          <div class="space-y-2">
+            <label for="username"
+              class="block text-sm font-medium text-surface-700 dark:text-surface-200">Username</label>
+            <InputText id="username" v-model="credentials.username" class="w-full" placeholder="Enter your username"
+              required />
+          </div>
+
+          <!-- Password -->
+          <div class="space-y-2">
+            <div class="flex justify-between items-center">
+              <label for="password"
+                class="block text-sm font-medium text-surface-700 dark:text-surface-200">Password</label>
+              <router-link to="/forgot-password"
+                class="text-sm text-primary-600 hover:text-primary-700 hover:underline">Forgot password?</router-link>
+            </div>
+            <Password id="password" v-model="credentials.password" class="w-full" :feedback="false" toggleMask
+              placeholder="Enter your password" required />
+          </div>
+
+          <!-- Error Message -->
+          <div v-if="authStore.error"
+            class="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 p-3 rounded-lg text-sm">
+            {{ authStore.error }}
+          </div>
+
+          <!-- Submit Button -->
+          <Button type="submit" label="Sign In" class="w-full" :loading="authStore.isLoading" />
+
+          <!-- Register Link -->
+          <div class="text-center text-sm text-surface-500 dark:text-surface-400">
+            Don't have an account?
+            <router-link to="/register"
+              class="text-primary-600 hover:text-primary-700 font-medium hover:underline">Create account</router-link>
+          </div>
+        </form>
+      </div>
+    </div>
+    <Toast />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive } from 'vue'
-import { useRouter } from 'vue-router'
-import Card from 'primevue/card'
-import InputText from 'primevue/inputtext'
-import Password from 'primevue/password'
-import Checkbox from 'primevue/checkbox'
-import Button from 'primevue/button'
+import { reactive } from 'vue';
+import { useRouter } from 'vue-router';
+import { useAuthStore } from '@/stores/authStore';
+import { useToast } from 'primevue/usetoast';
 
-const router = useRouter()
-const loading = ref(false)
+const router = useRouter();
+const authStore = useAuthStore();
+const toast = useToast();
 
 const credentials = reactive({
   username: '',
-  password: '',
-  remember: false
-})
+  password: ''
+});
 
-async function handleLogin() {
-  loading.value = true
-  try {
-    // TODO: Implement actual login logic
-    console.log('Login attempt:', credentials)
+const handleLogin = async () => {
+  const success = await authStore.login({
+    username: credentials.username,
+    password: credentials.password
+  });
 
-    // Mock successful login
-    setTimeout(() => {
-      router.push('/analysis')
-    }, 1000)
-  } catch (error) {
-    console.error('Login failed:', error)
-  } finally {
-    loading.value = false
+  if (success) {
+    toast.add({
+      severity: 'success',
+      summary: 'Welcome back!',
+      detail: 'Successfully logged in',
+      life: 3000
+    });
+    router.push('/analysis');
   }
-}
+};
 </script>

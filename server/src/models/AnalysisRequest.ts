@@ -1,11 +1,12 @@
-import mongoose from "mongoose";
 import { MarketType, MarketPhase } from "@/types";
+import mongoose, { Schema } from "mongoose";
 
 export const AnalysisRequestSchema = new mongoose.Schema(
     {
         requestId: { type: String, required: true, unique: true },
+        userId: { type: Schema.Types.ObjectId, ref: "User", index: true },
         ticker: { type: String, required: true, index: true },
-
+        date: { type: Date, required: true },
         tradingDate: { type: Date, required: true }, // Standardized Date (UTC 00:00:00)
         tradingDateStr: { type: String, required: true }, // Standardized YYYY-MM-DD
         marketDate: { type: Date, required: true, index: true }, // Local market time (Date object)
@@ -16,20 +17,19 @@ export const AnalysisRequestSchema = new mongoose.Schema(
         progress: { type: Number, default: 0 },
         workflow: [
             {
-                id: String,
-                label: String,
-                status: String,
-                description: String,
-                analysisType: String, // For matching with Report Collection
+                id: { type: String, required: true },
+                label: { type: String, required: true },
+                description: { type: String },
+                status: { type: String },
                 params: {
                     // Step parameters (e.g., round number for debates)
                     llmModel: String, // "quick" or "deep" - determines which LLM to use
                     round: Number,
                 },
-                updatedAt: Date,
+                reportId: { type: String, default: null }, // Link to AnalysisReport
                 proposal: { type: String, enum: ["買入", "持有", "賣出"], default: null },
                 riskLevel: { type: Number, default: null },
-                reportId: { type: String, default: null }, // Link to AnalysisReport
+                updatedAt: { type: Date },
             },
         ],
         error: { type: String },
@@ -45,10 +45,14 @@ export const AnalysisRequestSchema = new mongoose.Schema(
         isDeleted: { type: Boolean, default: false, index: true }, // Soft delete flag
         deletedAt: { type: Date, default: null }, // Soft delete timestamp
     },
-    { timestamps: true }
+    {
+        timestamps: true,
+    }
 );
 
-// Add compound index for ticker, trading date, and market type queries
+// Index for querying user's requests
+AnalysisRequestSchema.index({ userId: 1, createdAt: -1 });
+// Restore original index
 AnalysisRequestSchema.index({ ticker: 1, tradingDate: 1, marketType: 1 });
 
 export const AnalysisRequest = mongoose.model("AnalysisRequest", AnalysisRequestSchema);

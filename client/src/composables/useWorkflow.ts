@@ -1,6 +1,8 @@
 import { ref, reactive, computed } from "vue";
 import type { WorkflowStep, AnalysisMetaInfo } from "@/types";
 import { API_BASE_URL, API_ENDPOINTS } from "@/config/api";
+import { EventSourcePolyfill } from "event-source-polyfill";
+import { useAuthStore } from "@/stores/authStore";
 
 export function useWorkflow() {
     const workflow = ref<WorkflowStep[]>([]);
@@ -17,7 +19,7 @@ export function useWorkflow() {
     });
     const loading = ref(false);
     const currentRequestId = ref<string | null>(null);
-    const status = ref('pending');
+    const status = ref("pending");
 
     // SSE connection reference
     let currentEventSource: EventSource | null = null;
@@ -40,10 +42,18 @@ export function useWorkflow() {
             currentEventSource.close();
         }
 
-        const eventSource = new EventSource(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_STATUS_STREAM(requestId)}`);
-        currentEventSource = eventSource;
+        const authStore = useAuthStore();
+        const token = authStore.token;
 
-        eventSource.onmessage = (event) => {
+        const eventSource = new EventSourcePolyfill(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_STATUS_STREAM(requestId)}`, {
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+            heartbeatTimeout: 45000,
+        });
+        currentEventSource = eventSource as any; // Cast to any because EventSourcePolyfill type might not perfectly match native EventSource
+
+        eventSource.onmessage = (event: MessageEvent) => {
             try {
                 const data = JSON.parse(event.data);
                 console.log("Received SSE event:", data);
@@ -115,7 +125,7 @@ export function useWorkflow() {
 
                     case "error":
                         analysisMetaInfo.error = data.error;
-                        status.value = 'error';
+                        status.value = "error";
                         loading.value = false;
                         eventSource.close();
                         break;
@@ -125,7 +135,7 @@ export function useWorkflow() {
             }
         };
 
-        eventSource.onerror = (error) => {
+        eventSource.onerror = (error: Event) => {
             console.error("SSE connection error:", error);
             analysisMetaInfo.error = "Connection error";
             loading.value = false;
@@ -138,7 +148,7 @@ export function useWorkflow() {
     // Disconnect SSE
     function disconnectSSE() {
         if (currentEventSource) {
-            console.log('Disconnecting SSE connection');
+            console.log("Disconnecting SSE connection");
             currentEventSource.close();
             currentEventSource = null;
         }
@@ -162,7 +172,7 @@ export function useWorkflow() {
         analysisMetaInfo.proposal = null;
         analysisMetaInfo.riskLevel = null;
         analysisMetaInfo.createdAt = null;
-        status.value = 'pending';
+        status.value = "pending";
     }
 
     return {

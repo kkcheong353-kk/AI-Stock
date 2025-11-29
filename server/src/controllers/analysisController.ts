@@ -1,51 +1,48 @@
 import { Request, Response } from "express";
-import * as crypto from "crypto";
 import { AnalysisRequest, AnalysisReport } from "@/models";
-import { generateWorkflow, processAnalysis, statusEmitter } from "@/services/workflow";
+import { processAnalysis, generateWorkflow, statusEmitter, updateAnalysisRequestStatus } from "@/services/workflow";
+import { generateRequestId, getMarketPhase } from "@/utils/helpers";
 import { MarketType } from "@/types";
-import { updateAnalysisRequestStatus } from "@/services/workflow/managers";
-import { getMarketPhase } from "@/utils/helpers";
 
-export const analyzeRequest = async (req: Request, res: Response) => {
-    const { ticker, date, marketType } = req.body as {
-        ticker?: string;
-        date?: string;
-        marketType?: string;
-    };
-
-    if (!ticker || !date || !marketType) {
-        console.warn(`⚠️ Missing required parameters: ticker=${ticker}, date=${date}, marketType=${marketType}`);
-        return res.status(400).json({ error: "Ticker, date, and marketType are required" });
-    }
-
-    // Validate market type
-    if (!Object.values(MarketType).includes(marketType as MarketType)) {
-        console.warn(`⚠️ Invalid market type: ${marketType}`);
-        return res.status(400).json({ error: "Invalid market type" });
-    }
-
-    // Generate unique request ID
-    const requestId = crypto.randomUUID();
-    console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date} (market: ${marketType})`);
-
+/**
+ * Start a new analysis
+ */
+export const startAnalysis = async (req: Request, res: Response) => {
     try {
-        // Parse date string to Date object
-        const analysisTime = new Date(date);
-        if (isNaN(analysisTime.getTime())) {
-            res.status(400).json({ error: "Invalid date format" });
-            return;
+        const { ticker, date, marketType } = req.body;
+        const userId = req.user!.userId; // From auth middleware
+
+        if (!ticker || !date || !marketType) {
+            console.warn(`⚠️ Missing required parameters: ticker=${ticker}, date=${date}, marketType=${marketType}`);
+            return res.status(400).json({ error: "Ticker, date, and marketType are required" });
         }
 
-        // Calculate trading date based on market phase logic
-        const marketContext = getMarketPhase(marketType as MarketType, analysisTime);
+        // Validate market type
+        if (!Object.values(MarketType).includes(marketType as MarketType)) {
+            console.warn(`⚠️ Invalid market type: ${marketType}`);
+            return res.status(400).json({ error: "Invalid market type" });
+        }
+
+        const analysisDate = new Date(date);
+        if (isNaN(analysisDate.getTime())) {
+            return res.status(400).json({ error: "Invalid date format" });
+        }
+
+        // Generate initial workflow and market context
+        const marketContext = getMarketPhase(marketType as MarketType, analysisDate);
+
+        const requestId = generateRequestId();
+        console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date} (market: ${marketType})`);
 
         // 1. Generate Workflow
-        const workflow = generateWorkflow(marketType as MarketType);
+        const workflow = generateWorkflow(marketType);
 
         // 2. Create Request Record
-        await AnalysisRequest.create({
+        const analysisRequest = new AnalysisRequest({
             requestId,
+            userId,
             ticker,
+            date: analysisDate,
             tradingDate: marketContext.tradingDate, // Standardized Date (UTC 00:00:00)
             tradingDateStr: marketContext.tradingDateStr, // Standardized YYYY-MM-DD
             marketDate: marketContext.marketDate, // Local market time (Date object)
@@ -57,33 +54,44 @@ export const analyzeRequest = async (req: Request, res: Response) => {
             workflow,
         });
 
+        await analysisRequest.save();
+
         // 3. Start Background Processing (fire and forget)
-        processAnalysis(requestId, ticker, analysisTime, marketContext, workflow).catch((err) => {
-            console.error(`❌ [${requestId}] Background processing failed:`, err);
-            updateAnalysisRequestStatus(requestId, { error: err.message, stepStatus: "failed" });
-        });
+        // Start workflow asynchronously
+        processAnalysis(requestId, ticker, analysisDate, marketContext, workflow);
 
         // 4. Return Request ID immediately
         res.json({
-            requestId,
-            message: "Analysis started. Use GET /status/:requestId to check progress.",
-            status: "pending",
-            workflow,
+            success: true,
+            data: {
+                requestId,
+                message: "Analysis started. Use GET /status/:requestId to check progress.",
+                status: "pending",
+                workflow, // Return initial workflow
+            },
         });
     } catch (error) {
-        console.error(`❌ [${requestId}] Failed to start analysis:`, error);
-        res.status(500).json({ error: "Failed to start analysis" });
+        console.error("Start analysis error:", error);
+        res.status(500).json({
+            success: false,
+            error: "Failed to start analysis",
+        });
     }
 };
 
+/**
+ * Get SSE Status Stream
+ * (Auth check is done in middleware)
+ */
 export const getStatusStream = async (req: Request, res: Response) => {
     const { requestId } = req.params;
 
-    // SSE Headers
+    // Set headers for SSE
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
     res.setHeader("Access-Control-Allow-Origin", "*");
+    res.flushHeaders();
 
     console.log(`🔌 [${requestId}] Client connected to SSE stream`);
 
@@ -92,18 +100,13 @@ export const getStatusStream = async (req: Request, res: Response) => {
         const request = await AnalysisRequest.findOne({ requestId });
 
         if (!request) {
-            res.write(
-                `data: ${JSON.stringify({
-                    type: "error",
-                    error: "Request not found",
-                })}\n\n`
-            );
+            res.write(`data: ${JSON.stringify({ type: "error", error: "Request not found" })}\n\n`);
             res.end();
             return;
         }
 
         // 2. Collect all report IDs from workflow
-        const reportIds = request.workflow.map((step: any) => step.reportId).filter((id: any) => id); // Filter out null/undefined
+        const reportIds = request.workflow.map((step: any) => step.reportId).filter((id: any) => id);
 
         // 3. Query all related Reports in one go
         const reports = await AnalysisReport.find({ _id: { $in: reportIds } });
@@ -161,91 +164,74 @@ export const getStatusStream = async (req: Request, res: Response) => {
 
             // Close connection when receiving finish or error event
             if (data.type === "finish" || data.type === "error") {
-                setTimeout(() => res.end(), 1000);
+                setTimeout(() => {
+                    statusEmitter.off(`status:${requestId}`, listener);
+                    res.end();
+                }, 1000);
             }
         };
 
         statusEmitter.on(`status:${requestId}`, listener);
 
-        // 7. Cleanup
+        // 7. Clean up on close
         req.on("close", () => {
             console.log(`🔌 [${requestId}] Client disconnected from SSE stream`);
             statusEmitter.off(`status:${requestId}`, listener);
         });
     } catch (error) {
         console.error(`❌ [${requestId}] Failed to get status:`, error);
-        res.write(
-            `data: ${JSON.stringify({
-                type: "error",
-                error: "Failed to get status",
-            })}\n\n`
-        );
+        res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to get status" })}\n\n`);
         res.end();
     }
 };
 
 /**
- * 獲取所有歷史查詢記錄
- * GET /requests
+ * Get Analysis Requests
  */
 export const getRequests = async (req: Request, res: Response) => {
     try {
-        // 查詢所有請求記錄，按創建時間降序排列 (過濾已刪除的記錄)
-        const analysisRequests = await AnalysisRequest.find({ isDeleted: false }).sort({ createdAt: -1 }).select({
-            requestId: 1,
-            ticker: 1,
-            tradingDateStr: 1,
-            marketType: 1,
-            marketPhase: 1,
-            status: 1,
-            progress: 1,
-            createdAt: 1,
-            proposal: 1,
-            riskLevel: 1,
-            _id: 0, // 不返回 MongoDB 的 _id 字段
-        });
+        const userId = req.user!.userId;
+        const role = req.user!.role;
 
-        // 格式化數據以匹配前端接口
-        const formattedAnalysisRequests = analysisRequests.map((analysisRequest) => ({
-            requestId: analysisRequest.requestId,
-            ticker: analysisRequest.ticker,
-            tradingDateStr: analysisRequest.tradingDateStr,
-            marketType: analysisRequest.marketType,
-            marketPhase: analysisRequest.marketPhase,
-            status: analysisRequest.status,
-            progress: analysisRequest.progress || 0,
-            createdAt: analysisRequest.createdAt?.toISOString() || null,
-            proposal: analysisRequest.proposal,
-            riskLevel: analysisRequest.riskLevel,
-        }));
+        let query: any = { isDeleted: false }; // Filter out deleted requests
+
+        // Regular users only see their own requests
+        if (role === "user") {
+            query.userId = userId;
+        }
+        // Admin sees all (or we can filter if needed)
+
+        const requests = await AnalysisRequest.find(query).sort({ createdAt: -1 });
 
         res.json({
             success: true,
-            data: formattedAnalysisRequests,
-            count: formattedAnalysisRequests.length,
+            data: requests,
         });
     } catch (error) {
-        console.error("獲取歷史查詢記錄失敗:", error);
+        console.error("Get requests error:", error);
         res.status(500).json({
             success: false,
-            message: "獲取歷史記錄失敗",
-            error: process.env.NODE_ENV === "development" ? (error as Error).message : undefined,
+            error: "Failed to fetch requests",
         });
     }
 };
 
-export const retryRequest = async (req: Request, res: Response) => {
+/**
+ * Retry Analysis
+ */
+export const retryAnalysis = async (req: Request, res: Response) => {
     const { requestId } = req.params;
-
-    console.log(`🔄 [${requestId}] Received retry request`);
-
     try {
-        // 1. Find existing request
-        const request = await AnalysisRequest.findOne({ requestId, isDeleted: false });
+        // Auth middleware already checked ownership
 
+        console.log(`🔄 [${requestId}] Received retry request`);
+
+        const request = await AnalysisRequest.findOne({ requestId });
         if (!request) {
-            console.warn(`⚠️ [${requestId}] Request not found for retry`);
-            return res.status(404).json({ error: "Request not found" });
+            return res.status(404).json({
+                success: false,
+                error: "Request not found",
+            });
         }
 
         // 2. Reset status and error
@@ -273,28 +259,35 @@ export const retryRequest = async (req: Request, res: Response) => {
         const marketContext = getMarketPhase(marketType, analysisTime);
 
         // 6. Start Background Processing
-        processAnalysis(requestId, request.ticker, analysisTime, marketContext, newWorkflow).catch((err) => {
-            console.error(`❌ [${requestId}] Background retry processing failed:`, err);
-            updateAnalysisRequestStatus(requestId, { error: err.message, stepStatus: "failed" });
-        });
+        processAnalysis(requestId, request.ticker, request.date, marketContext, newWorkflow);
 
         // 7. Return success immediately
         res.json({
-            requestId,
-            message: "Retry started. Use GET /status/:requestId to check progress.",
-            status: "pending",
-            workflow: newWorkflow,
+            success: true,
+            data: {
+                requestId,
+                message: "Analysis retried",
+                status: "pending",
+                workflow: newWorkflow,
+            },
         });
     } catch (error) {
         console.error(`❌ [${requestId}] Failed to retry analysis:`, error);
-        res.status(500).json({ error: "Failed to retry analysis" });
+        res.status(500).json({
+            success: false,
+            error: "Failed to retry analysis",
+        });
     }
 };
 
+/**
+ * Delete Analysis Request
+ */
 export const deleteRequest = async (req: Request, res: Response) => {
     const { requestId } = req.params;
-
     try {
+        // Auth middleware already checked ownership
+
         // 查找請求(只查詢未刪除的)
         const request = await AnalysisRequest.findOne({
             requestId,
@@ -329,10 +322,22 @@ export const deleteRequest = async (req: Request, res: Response) => {
     }
 };
 
-export const analysisController = {
-    analyzeRequest,
-    getStatusStream,
-    getRequests,
-    retryRequest,
-    deleteRequest,
+/**
+ * Get All Requests (Admin)
+ */
+export const getAllRequestsForAdmin = async (req: Request, res: Response) => {
+    try {
+        const requests = await AnalysisRequest.find({ isDeleted: false }).populate("userId", "username email").sort({ createdAt: -1 });
+
+        res.json({
+            success: true,
+            data: requests,
+        });
+    } catch (error) {
+        console.error("Get all requests error:", error);
+        res.status(500).json({
+            success: false,
+            error: "Failed to fetch all requests",
+        });
+    }
 };

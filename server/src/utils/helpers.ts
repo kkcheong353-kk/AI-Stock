@@ -1,6 +1,7 @@
 import { MarketType, MarketPhase, LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult, MarketContext, ProposalType } from "@/types";
 import { MARKET_CHARACTERISTICS, MARKET_CONFIGS } from "@/config/marketConfigs";
 import { format, toZonedTime } from "date-fns-tz";
+import crypto from "crypto";
 
 // --- Time & Market Phase Helpers ---
 
@@ -308,4 +309,11 @@ export function enrichAnalysisResult(content: string, analysisType: string, tick
         metadata,
         rawData,
     };
+}
+
+/**
+ * Generates a unique request ID
+ */
+export function generateRequestId(): string {
+    return crypto.randomUUID();
 }

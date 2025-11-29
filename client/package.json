@@ -21,7 +21,9 @@
     "@types/jspdf": "^1.3.3",
     "apexcharts": "^5.3.6",
     "autoprefixer": "^10.4.21",
+    "axios": "^1.13.2",
     "dayjs": "^1.11.19",
+    "event-source-polyfill": "^1.0.31",
     "html2pdf.js": "^0.12.1",
     "jspdf": "^3.0.4",
     "marked": "^17.0.0",
@@ -37,6 +39,7 @@
   },
   "devDependencies": {
     "@tsconfig/node22": "^22.0.2",
+    "@types/event-source-polyfill": "^1.0.5",
     "@types/node": "^22.18.11",
     "@vitejs/plugin-vue": "^6.0.1",
     "@vue/tsconfig": "^0.8.1",

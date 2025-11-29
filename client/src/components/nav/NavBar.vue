@@ -10,23 +10,43 @@
 
         <!-- Navigation Menu -->
         <nav class="hidden md:flex space-x-8">
-          <router-link
-            v-for="item in menuItems"
-            :key="item.path"
-            :to="item.path"
+          <router-link v-for="item in menuItems" :key="item.path" :to="item.path"
             class="flex items-center space-x-1 px-3 py-2 rounded-md text-sm font-medium transition-colors"
-            :class="isActive(item.path) ? 'bg-primary-50 text-primary' : 'text-gray-700 hover:text-primary hover:bg-gray-50'"
-          >
+            :class="isActive(item.path) ? 'bg-primary-50 text-primary' : 'text-gray-700 hover:text-primary hover:bg-gray-50'">
             <i :class="item.icon"></i>
             <span>{{ item.label }}</span>
           </router-link>
         </nav>
 
+        <!-- Desktop User Menu -->
+        <div class="hidden md:flex items-center space-x-4">
+          <template v-if="authStore.isAuthenticated">
+            <div class="relative group">
+              <button class="flex items-center space-x-2 text-gray-700 hover:text-primary focus:outline-none">
+                <span class="font-medium">{{ authStore.user?.displayName || authStore.user?.username }}</span>
+                <i class="pi pi-chevron-down text-xs"></i>
+              </button>
+              <!-- Dropdown -->
+              <div
+                class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 hidden group-hover:block border border-gray-100">
+                <router-link to="/profile"
+                  class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Profile</router-link>
+                <button @click="handleLogout"
+                  class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Logout</button>
+              </div>
+            </div>
+          </template>
+          <template v-else>
+            <router-link to="/login" class="text-gray-700 hover:text-primary font-medium">Login</router-link>
+            <router-link to="/register"
+              class="bg-primary text-white px-4 py-2 rounded-md hover:bg-primary-600 transition-colors">Sign
+              Up</router-link>
+          </template>
+        </div>
+
         <!-- Mobile Menu Button -->
-        <button
-          @click="toggleMobileMenu"
-          class="md:hidden p-2 rounded-md text-gray-700 hover:text-primary hover:bg-gray-50"
-        >
+        <button @click="toggleMobileMenu"
+          class="md:hidden p-2 rounded-md text-gray-700 hover:text-primary hover:bg-gray-50">
           <i class="pi pi-bars text-xl"></i>
         </button>
       </div>
@@ -34,17 +54,28 @@
       <!-- Mobile Menu -->
       <div v-if="showMobileMenu" class="md:hidden border-t bg-white">
         <div class="px-2 pt-2 pb-3 space-y-1">
-          <router-link
-            v-for="item in menuItems"
-            :key="item.path"
-            :to="item.path"
-            @click="closeMobileMenu"
+          <router-link v-for="item in menuItems" :key="item.path" :to="item.path" @click="closeMobileMenu"
             class="flex items-center space-x-2 px-3 py-2 rounded-md text-base font-medium"
-            :class="isActive(item.path) ? 'bg-primary-50 text-primary' : 'text-gray-700 hover:text-primary hover:bg-gray-50'"
-          >
+            :class="isActive(item.path) ? 'bg-primary-50 text-primary' : 'text-gray-700 hover:text-primary hover:bg-gray-50'">
             <i :class="item.icon"></i>
             <span>{{ item.label }}</span>
           </router-link>
+
+          <div class="border-t my-2 pt-2">
+            <template v-if="authStore.isAuthenticated">
+              <router-link to="/profile" @click="closeMobileMenu"
+                class="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50">Profile</router-link>
+              <button @click="handleLogout"
+                class="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-red-600 hover:bg-red-50">Logout</button>
+            </template>
+            <template v-else>
+              <router-link to="/login" @click="closeMobileMenu"
+                class="block px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:text-primary hover:bg-gray-50">Login</router-link>
+              <router-link to="/register" @click="closeMobileMenu"
+                class="block px-3 py-2 rounded-md text-base font-medium text-primary hover:bg-primary-50">Sign
+                Up</router-link>
+            </template>
+          </div>
         </div>
       </div>
     </div>
@@ -52,10 +83,13 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/authStore'
 
 const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
 const showMobileMenu = ref(false)
 
 const menuItems = [
@@ -86,5 +120,11 @@ function toggleMobileMenu() {
 
 function closeMobileMenu() {
   showMobileMenu.value = false
+}
+
+function handleLogout() {
+  authStore.logout()
+  closeMobileMenu()
+  router.push('/login')
 }
 </script>

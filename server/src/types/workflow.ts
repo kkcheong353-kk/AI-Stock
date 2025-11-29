@@ -12,5 +12,8 @@ export interface WorkflowStep {
     status?: string;
     updatedAt?: Date;
     report?: AnalysisResult;
+    // proposal?: "買入" | "持有" | "賣出";
+    // riskLevel?: number;
+    // reportId?: string;
     handler: (ctx: AnalysisContext, step: WorkflowStep) => Promise<AnalysisResult>;
 }

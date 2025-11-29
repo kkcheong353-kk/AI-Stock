@@ -27,13 +27,12 @@
                 <i class="pi pi-chevron-down text-xs"></i>
               </button>
               <!-- Dropdown -->
-              <div v-show="isDropdownVisible" class="absolute right-0 top-full pt-2 w-48">
-                <div class="bg-white rounded-md shadow-lg py-1 border border-gray-100">
-                  <router-link to="/profile"
-                    class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Profile</router-link>
-                  <button @click="handleLogout"
-                    class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Logout</button>
-                </div>
+              <div v-show="isDropdownVisible"
+                class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 border border-gray-100">
+                <router-link to="/profile"
+                  class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Profile</router-link>
+                <button @click="handleLogout"
+                  class="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Logout</button>
               </div>
             </div>
           </template>

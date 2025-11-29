@@ -28,7 +28,7 @@
               </button>
               <!-- Dropdown -->
               <div v-show="isDropdownVisible"
-                class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 border border-gray-100">
+                class="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 border border-gray-100 z-50">
                 <router-link to="/profile"
                   class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-50">Profile</router-link>
                 <button @click="handleLogout"

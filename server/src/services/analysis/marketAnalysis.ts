@@ -180,11 +180,12 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                     return result;
                 } catch (error) {
                     console.error(`❌ Failed to fetch indicator ${trimmedIndicator}:`, error);
-                    return `Error fetching ${trimmedIndicator}: ${error}`;
+                    // return `Error fetching ${trimmedIndicator}: ${error}`;
+                    throw Error(`Error fetching ${trimmedIndicator}: ${error}`);
                 }
             };
 
-            // 分離指標列表：普通指標並行，BBANDS 相關順序
+            // 分離指標列表:普通指標並行,BBANDS 相關順序
             // 根據市場類別調整指標列表
             let normalIndicators: string[];
             let bbandsIndicators: string[];
@@ -193,7 +194,9 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 // 股票市場指標
                 //normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
                 normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "rsi", "atr", "vwma"];
+                // normalIndicators = [];
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+                // bbandsIndicators = [];
             } else if (market.config.category === "commodity") {
                 // 商品市場指標 - 可能更關注波動性和趨勢
                 normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr"];
@@ -208,24 +211,26 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
             }
 
-            // 動態生成指標列表，基於 normalIndicators 和 bbandsIndicators 的順序
+            // 動態生成指標列表,基於 normalIndicators 和 bbandsIndicators 的順序
             const indicatorList = [...normalIndicators, ...bbandsIndicators];
 
-            // 並行執行普通指標
+            // 1. 先並行執行普通指標並等待完成
             const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, dateStr, lookBackDays, market));
+            const indicatorResults = await Promise.all(normalPromises);
+            console.log(`✅ Completed fetching ${normalIndicators.length} normal indicators`);
 
-            // 順序執行 BBANDS 相關指標（實際上只調用一次，但返回三個結果）
+            // 2. 再順序執行 BBANDS 相關指標(實際上只調用一次,但返回三個結果)
             const bbandsResults = [];
             for (const indicator of bbandsIndicators) {
                 const result = await fetchIndicator(indicator, ticker, dateStr, lookBackDays, market);
                 bbandsResults.push(result);
             }
+            console.log(`✅ Completed fetching ${bbandsIndicators.length} BBANDS indicators`);
 
-            // 合併所有結果
-            const indicatorResults = await Promise.all(normalPromises);
+            // 3. 合併所有結果
             indicatorResults.push(...bbandsResults);
 
-            // 檢查 indicators 是否為 CSV 格式（基於環境變數）
+            // 檢查 indicators 是否為 CSV 格式(基於環境變數)
             const isCsvIndicatorData = ENV.DATA_FORMAT_INDICATOR === "csv";
             console.info("isCsvIndicatorData", isCsvIndicatorData, ENV.DATA_FORMAT_INDICATOR);
 

@@ -27,6 +27,9 @@ async function migrateReportIds() {
 
         // 直接使用 MongoDB collection
         const db = mongoose.connection.db;
+        if (!db) {
+            throw new Error("無法取得資料庫連線實例");
+        }
         const collection = db.collection("analysisrequests");
 
         // 統計資訊

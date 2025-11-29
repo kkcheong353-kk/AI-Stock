@@ -12,6 +12,8 @@
     "backup:db:prod": "ts-node -r tsconfig-paths/register scripts/backup-db.ts --env=prod",
     "restore:db": "ts-node -r tsconfig-paths/register scripts/restore-db.ts",
     "restore:db:prod": "ts-node -r tsconfig-paths/register scripts/restore-db.ts --env=prod",
+    "cleanup:requests": "ts-node --transpile-only scripts/cleanup-soft-deleted-requests.ts",
+    "migrate:report-ids": "ts-node --transpile-only scripts/migrate-reportid-to-objectid.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

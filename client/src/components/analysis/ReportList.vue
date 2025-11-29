@@ -1,6 +1,6 @@
 <template>
     <div v-if="completedSteps.length > 0">
-        <StepReport v-for="step in completedSteps" :key="step.id" :step="step" />
+        <StepReport v-for="(step, index) in completedSteps" :key="step.id" :step="step" :collapsed="index < completedSteps.length - 1" />
     </div>
 </template>
 

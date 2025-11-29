@@ -1,5 +1,5 @@
 <template>
-    <Fieldset :legend="step.label" :toggleable="true" class="mb-4 min-w-0"
+    <Fieldset :legend="step.label" :toggleable="true" :collapsed="collapsed" class="mb-4 min-w-0"
         :pt="{ content: { class: 'max-w-full overflow-hidden' } }">
         <!-- Metadata -->
         <div v-if="step.report" class="mb-3 p-3 rounded-lg border-l-4" :class="getStepColorClass(step.analysisType)">
@@ -31,16 +31,15 @@
         <div v-if="step.report?.rawData && Object.keys(step.report.rawData).length > 0" class="mt-4">
             <h3 class="text-lg font-semibold mb-2">原始數據</h3>
             <template v-for="(dataValue, dataKey) in step.report.rawData" :key="dataKey">
-                <div class="mb-4">
-                    <h4 class="font-semibold text-gray-700 mb-2">{{ getDataTitle(String(dataKey)) }}</h4>
+                <Fieldset :legend="getDataTitle(String(dataKey))" :toggleable="true" :collapsed="true" class="mb-4 min-w-0">
                     <NewsDataTable
                         v-if="(dataKey === 'companyNews' || dataKey === 'globalNews') && typeof dataValue === 'string'"
                         :newsJson="dataValue" />
                     <DynamicJsonTable v-else-if="shouldUseJsonTable(dataKey, dataValue)"
                         :jsonData="getJsonData(dataValue)" />
-                    <!-- <DynamicJsonTable v-else-if="typeof dataValue === 'object'" :jsonData="dataValue" /> -->
-                    <!-- <div v-else class="text-sm text-gray-500">{{ dataValue }}</div> -->
-                </div>
+                    <DynamicJsonTable v-else-if="typeof dataValue === 'object'" :jsonData="dataValue" />
+                    <div v-else class="text-sm text-gray-500">{{ dataValue }}</div>
+                </Fieldset>
             </template>
         </div>
     </Fieldset>
@@ -58,6 +57,7 @@ import NewsDataTable from '@/components/tables/NewsDataTable.vue'
 
 defineProps<{
     step: WorkflowStep
+    collapsed?: boolean
 }>()
 
 function getDataTitle(dataKey: string): string {

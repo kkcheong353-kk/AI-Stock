@@ -165,52 +165,76 @@ export async function startAnalysis(ticker: string, date: string, marketType: st
 export class AppError extends Error {
     public statusCode: number;
     public isOperational: boolean;
+    public originalError?: any;
 
-    constructor(message: string, statusCode: number) {
+    constructor(message: string, statusCode: number, originalError?: any) {
         super(message);
         this.statusCode = statusCode;
         this.isOperational = true;
+        this.originalError = originalError;
         Error.captureStackTrace(this, this.constructor);
     }
 }
 
 // 具體錯誤類別
 export class BadRequestError extends AppError {
-    constructor(message: string = "Bad Request") {
-        super(message, 400);
+    constructor(message: string = "Bad Request", originalError?: any) {
+        super(message, 400, originalError);
     }
 }
 
 export class UnauthorizedError extends AppError {
-    constructor(message: string = "Unauthorized") {
-        super(message, 401);
+    constructor(message: string = "Unauthorized", originalError?: any) {
+        super(message, 401, originalError);
     }
 }
 
 export class ForbiddenError extends AppError {
-    constructor(message: string = "Forbidden") {
-        super(message, 403);
+    constructor(message: string = "Forbidden", originalError?: any) {
+        super(message, 403, originalError);
     }
 }
 
 export class NotFoundError extends AppError {
-    constructor(message: string = "Resource not found") {
-        super(message, 404);
+    constructor(message: string = "Resource not found", originalError?: any) {
+        super(message, 404, originalError);
     }
 }
 
 export class ConflictError extends AppError {
-    constructor(message: string = "Conflict") {
-        super(message, 409);
+    constructor(message: string = "Conflict", originalError?: any) {
+        super(message, 409, originalError);
     }
 }
 
 export class InternalServerError extends AppError {
-    constructor(message: string = "Internal Server Error") {
-        super(message, 500);
+    constructor(message: string = "Internal Server Error", originalError?: any) {
+        super(message, 500, originalError);
     }
 }
 ```
+
+### 3.1 錯誤鏈 (Error Chaining)
+
+**目的**：在拋出統一的 `AppError` 時，保留原始錯誤資訊（如資料庫錯誤、第三方 API 錯誤），以便在開發環境中進行除錯。
+
+**用法**：將原始錯誤物件作為第二個參數傳入。
+
+```typescript
+try {
+    await sendEmail(user.email);
+} catch (error) {
+    // 保留原始錯誤資訊
+    throw new InternalServerError("Failed to send email", error);
+}
+```
+
+**效果**：
+
+-   **生產環境**：只回傳 `error: "Failed to send email"`，隱藏敏感細節。
+-   **開發環境**：在 `details` 欄位中顯示原始錯誤物件。
+
+````
 
 ### 4. 錯誤處理中介軟體
 
@@ -226,6 +250,7 @@ export const errorHandler = (error: Error, req: Request, res: Response, next: Ne
         return res.status(error.statusCode).json({
             success: false,
             error: error.message,
+            details: process.env.NODE_ENV === "development" && error.originalError ? error.originalError : undefined
         });
     }
 
@@ -270,7 +295,7 @@ export const notFoundHandler = (req: Request, res: Response) => {
         error: `Route ${req.method} ${req.path} not found`,
     });
 };
-```
+````
 
 ### 5. 在 Express App 中註冊
 

@@ -1,31 +1,32 @@
-import { Request, Response } from "express";
+import { Request, Response, NextFunction } from "express";
 import { AnalysisRequest, AnalysisReport } from "@/models";
 import { processAnalysis, generateWorkflow, statusEmitter, updateAnalysisRequestStatus } from "@/services/workflow";
 import { generateRequestId, getMarketPhase } from "@/utils/helpers";
 import { MarketType } from "@/types";
+import { BadRequestError, NotFoundError, InternalServerError } from "@/utils/errors";
 
 /**
  * Start a new analysis
  */
-export const startAnalysis = async (req: Request, res: Response) => {
+export const startAnalysis = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { ticker, date, marketType } = req.body;
         const userId = req.user!.userId; // From auth middleware
 
         if (!ticker || !date || !marketType) {
             console.warn(`⚠️ Missing required parameters: ticker=${ticker}, date=${date}, marketType=${marketType}`);
-            return res.status(400).json({ error: "Ticker, date, and marketType are required" });
+            throw new BadRequestError("Ticker, date, and marketType are required");
         }
 
         // Validate market type
         if (!Object.values(MarketType).includes(marketType as MarketType)) {
             console.warn(`⚠️ Invalid market type: ${marketType}`);
-            return res.status(400).json({ error: "Invalid market type" });
+            throw new BadRequestError("Invalid market type");
         }
 
         const analysisDate = new Date(date);
         if (isNaN(analysisDate.getTime())) {
-            return res.status(400).json({ error: "Invalid date format" });
+            throw new BadRequestError("Invalid date format");
         }
 
         // Generate initial workflow and market context
@@ -72,10 +73,7 @@ export const startAnalysis = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Start analysis error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to start analysis",
-        });
+        next(error);
     }
 };
 
@@ -83,7 +81,7 @@ export const startAnalysis = async (req: Request, res: Response) => {
  * Get SSE Status Stream
  * (Auth check is done in middleware)
  */
-export const getStatusStream = async (req: Request, res: Response) => {
+export const getStatusStream = async (req: Request, res: Response, next: NextFunction) => {
     const { requestId } = req.params;
 
     // Set headers for SSE
@@ -131,7 +129,6 @@ export const getStatusStream = async (req: Request, res: Response) => {
                     : null,
             };
         });
-        //console.log("workflowWithReports", JSON.stringify(workflowWithReports));
 
         // 4. Send initial state
         res.write(
@@ -184,6 +181,9 @@ export const getStatusStream = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error(`❌ [${requestId}] Failed to get status:`, error);
+        // For SSE, we can't use next(error) effectively if headers are sent
+        // But if headers aren't sent, we could.
+        // Here we just write error to stream as we likely already sent headers
         res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to get status" })}\n\n`);
         res.end();
     }
@@ -192,7 +192,7 @@ export const getStatusStream = async (req: Request, res: Response) => {
 /**
  * Get Analysis Requests
  */
-export const getRequests = async (req: Request, res: Response) => {
+export const getRequests = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const userId = req.user!.userId;
         const role = req.user!.role;
@@ -213,17 +213,14 @@ export const getRequests = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Get requests error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to fetch requests",
-        });
+        next(error);
     }
 };
 
 /**
  * Retry Analysis
  */
-export const retryAnalysis = async (req: Request, res: Response) => {
+export const retryAnalysis = async (req: Request, res: Response, next: NextFunction) => {
     const { requestId } = req.params;
     try {
         // Auth middleware already checked ownership
@@ -232,10 +229,7 @@ export const retryAnalysis = async (req: Request, res: Response) => {
 
         const request = await AnalysisRequest.findOne({ requestId });
         if (!request) {
-            return res.status(404).json({
-                success: false,
-                error: "Request not found",
-            });
+            throw new NotFoundError("Request not found");
         }
 
         // 2. Reset status and error
@@ -257,7 +251,7 @@ export const retryAnalysis = async (req: Request, res: Response) => {
         // 5. Re-calculate context (in case date/phase changed - though unlikely for retry, good practice)
         // User instruction: Use createdAt as it preserves the original request timestamp with precision
         if (!request.createdAt) {
-            throw new Error("Request missing creation time (createdAt)");
+            throw new InternalServerError("Request missing creation time (createdAt)");
         }
         const analysisTime = request.createdAt;
         const marketContext = getMarketPhase(marketType, analysisTime);
@@ -277,17 +271,14 @@ export const retryAnalysis = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error(`❌ [${requestId}] Failed to retry analysis:`, error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to retry analysis",
-        });
+        next(error);
     }
 };
 
 /**
  * Delete Analysis Request
  */
-export const deleteRequest = async (req: Request, res: Response) => {
+export const deleteRequest = async (req: Request, res: Response, next: NextFunction) => {
     const { requestId } = req.params;
     try {
         // Auth middleware already checked ownership
@@ -299,10 +290,7 @@ export const deleteRequest = async (req: Request, res: Response) => {
         });
 
         if (!request) {
-            return res.status(404).json({
-                success: false,
-                error: "Request not found or already deleted",
-            });
+            throw new NotFoundError("Request not found or already deleted");
         }
 
         // Soft delete: 同時設定兩個欄位
@@ -321,17 +309,14 @@ export const deleteRequest = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error(`❌ [${requestId}] Failed to delete request:`, error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to delete request",
-        });
+        next(error);
     }
 };
 
 /**
  * Get All Requests (Admin)
  */
-export const getAllRequestsForAdmin = async (req: Request, res: Response) => {
+export const getAllRequestsForAdmin = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const requests = await AnalysisRequest.find({ isDeleted: false }).populate("userId", "username email").sort({ createdAt: -1 });
 
@@ -341,9 +326,6 @@ export const getAllRequestsForAdmin = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Get all requests error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to fetch all requests",
-        });
+        next(error);
     }
 };

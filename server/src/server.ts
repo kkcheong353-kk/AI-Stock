@@ -9,7 +9,7 @@ dotenv.config();
 // Import configurations
 import { connectDatabase, morganStream, getMorganFormat, getEnvSummary, ENV, validateEnv } from "@/config";
 import routes from "@/routes/index";
-import { errorHandler } from "@/middlewares/errorHandler";
+import { errorHandler, notFoundHandler } from "@/middlewares/errorHandler";
 
 // Initialize and start server
 (async () => {
@@ -31,7 +31,10 @@ import { errorHandler } from "@/middlewares/errorHandler";
         // Routes
         app.use(routes);
 
-        // Error handling
+        // 404 Handler (Must be after all routes)
+        app.use(notFoundHandler);
+
+        // Error handling (Must be last)
         app.use(errorHandler);
 
         // Connect to database

@@ -1,13 +1,14 @@
-import { Request, Response } from "express";
+import { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
 import { User } from "../models/User";
 import { generateToken } from "../utils/jwtUtils";
 import { sendVerificationEmail, sendPasswordResetEmail, sendWelcomeEmail } from "../services/emailService";
+import { BadRequestError, UnauthorizedError, NotFoundError, InternalServerError } from "@/utils/errors";
 
 /**
  * Register a new user
  */
-export const register = async (req: Request, res: Response) => {
+export const register = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { username, email, password, displayName, tel } = req.body;
 
@@ -17,10 +18,7 @@ export const register = async (req: Request, res: Response) => {
         });
 
         if (existingUser) {
-            return res.status(400).json({
-                success: false,
-                error: "Username or email already exists",
-            });
+            throw new BadRequestError("Username or email already exists");
         }
 
         // Create user
@@ -56,17 +54,14 @@ export const register = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Registration error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Registration failed",
-        });
+        next(error);
     }
 };
 
 /**
  * Login user
  */
-export const login = async (req: Request, res: Response) => {
+export const login = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { username, password } = req.body;
 
@@ -81,19 +76,13 @@ export const login = async (req: Request, res: Response) => {
         const user = await User.findOne(query);
 
         if (!user) {
-            return res.status(401).json({
-                success: false,
-                error: "Invalid credentials",
-            });
+            throw new UnauthorizedError("Invalid credentials");
         }
 
         // Check password
         const isMatch = await user.comparePassword(password);
         if (!isMatch) {
-            return res.status(401).json({
-                success: false,
-                error: "Invalid credentials",
-            });
+            throw new UnauthorizedError("Invalid credentials");
         }
 
         // Generate token
@@ -122,17 +111,14 @@ export const login = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Login error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Login failed",
-        });
+        next(error);
     }
 };
 
 /**
  * Verify Email
  */
-export const verifyEmail = async (req: Request, res: Response) => {
+export const verifyEmail = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { token } = req.params;
 
@@ -145,10 +131,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
         });
 
         if (!user) {
-            return res.status(400).json({
-                success: false,
-                error: "Token is invalid or has expired",
-            });
+            throw new BadRequestError("Token is invalid or has expired");
         }
 
         // Verify user
@@ -170,34 +153,25 @@ export const verifyEmail = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Email verification error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Email verification failed",
-        });
+        next(error);
     }
 };
 
 /**
  * Resend Verification Email
  */
-export const resendVerificationEmail = async (req: Request, res: Response) => {
+export const resendVerificationEmail = async (req: Request, res: Response, next: NextFunction) => {
     try {
         // User is authenticated via middleware
         const userId = req.user!.userId;
         const user = await User.findById(userId);
 
         if (!user) {
-            return res.status(404).json({
-                success: false,
-                error: "User not found",
-            });
+            throw new NotFoundError("User not found");
         }
 
         if (user.isEmailVerified) {
-            return res.status(400).json({
-                success: false,
-                error: "Email is already verified",
-            });
+            throw new BadRequestError("Email is already verified");
         }
 
         const verificationToken = user.generateEmailVerificationToken();
@@ -211,17 +185,14 @@ export const resendVerificationEmail = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Resend verification error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to resend verification email",
-        });
+        next(error);
     }
 };
 
 /**
  * Forgot Password
  */
-export const forgotPassword = async (req: Request, res: Response) => {
+export const forgotPassword = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { email } = req.body;
         const user = await User.findOne({ email });
@@ -243,7 +214,8 @@ export const forgotPassword = async (req: Request, res: Response) => {
             user.passwordResetToken = undefined;
             user.passwordResetExpires = undefined;
             await user.save();
-            throw error;
+            console.error("Failed to send password reset email:", error);
+            throw new InternalServerError("Failed to send password reset email", error);
         }
 
         res.json({
@@ -252,17 +224,14 @@ export const forgotPassword = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Forgot password error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to process request",
-        });
+        next(error);
     }
 };
 
 /**
  * Reset Password
  */
-export const resetPassword = async (req: Request, res: Response) => {
+export const resetPassword = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { token } = req.params;
         const { password } = req.body;
@@ -275,10 +244,7 @@ export const resetPassword = async (req: Request, res: Response) => {
         });
 
         if (!user) {
-            return res.status(400).json({
-                success: false,
-                error: "Token is invalid or has expired",
-            });
+            throw new BadRequestError("Token is invalid or has expired");
         }
 
         user.password = password; // Will be hashed by pre-save hook
@@ -292,26 +258,20 @@ export const resetPassword = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Reset password error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to reset password",
-        });
+        next(error);
     }
 };
 
 /**
  * Get Current User
  */
-export const getCurrentUser = async (req: Request, res: Response) => {
+export const getCurrentUser = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const userId = req.user!.userId;
         const user = await User.findById(userId).select("-password");
 
         if (!user) {
-            return res.status(404).json({
-                success: false,
-                error: "User not found",
-            });
+            throw new NotFoundError("User not found");
         }
 
         res.json({
@@ -322,17 +282,14 @@ export const getCurrentUser = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Get current user error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to get user info",
-        });
+        next(error);
     }
 };
 
 /**
  * Update Profile
  */
-export const updateProfile = async (req: Request, res: Response) => {
+export const updateProfile = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const userId = req.user!.userId;
         const { displayName, tel } = req.body;
@@ -340,10 +297,7 @@ export const updateProfile = async (req: Request, res: Response) => {
         const user = await User.findById(userId);
 
         if (!user) {
-            return res.status(404).json({
-                success: false,
-                error: "User not found",
-            });
+            throw new NotFoundError("User not found");
         }
 
         if (displayName) user.displayName = displayName;
@@ -368,9 +322,6 @@ export const updateProfile = async (req: Request, res: Response) => {
         });
     } catch (error) {
         console.error("Update profile error:", error);
-        res.status(500).json({
-            success: false,
-            error: "Failed to update profile",
-        });
+        next(error);
     }
 };

@@ -39,6 +39,7 @@ export const ENV = {
     // News Data Lookback (days)
     COMPANY_NEWS_LOOKBACK_DAYS: parseInt(process.env.COMPANY_NEWS_LOOKBACK_DAYS || "7", 10),
     GLOBAL_NEWS_LOOKBACK_DAYS: parseInt(process.env.GLOBAL_NEWS_LOOKBACK_DAYS || "7", 10),
+    GOOGLE_NEWS_MAX_PAGES: parseInt(process.env.GOOGLE_NEWS_MAX_PAGES || "5", 10),
 
     // Data Formats
     DATA_FORMAT_STOCK: process.env.DATA_FORMAT_STOCK || "csv",
@@ -112,6 +113,11 @@ export function validateEnv(): void {
     if (ENV.GLOBAL_NEWS_LOOKBACK_DAYS < 1 || ENV.GLOBAL_NEWS_LOOKBACK_DAYS > 30) {
         console.warn(`⚠️  Warning: GLOBAL_NEWS_LOOKBACK_DAYS must be between 1 and 30, got ${ENV.GLOBAL_NEWS_LOOKBACK_DAYS}`);
         throw new Error("GLOBAL_NEWS_LOOKBACK_DAYS must be between 1 and 30");
+    }
+
+    if (ENV.GOOGLE_NEWS_MAX_PAGES < 1 || ENV.GOOGLE_NEWS_MAX_PAGES > 10) {
+        console.warn(`⚠️  Warning: GOOGLE_NEWS_MAX_PAGES must be between 1 and 10, got ${ENV.GOOGLE_NEWS_MAX_PAGES}`);
+        throw new Error("GOOGLE_NEWS_MAX_PAGES must be between 1 and 10");
     }
 
     // Validate data formats

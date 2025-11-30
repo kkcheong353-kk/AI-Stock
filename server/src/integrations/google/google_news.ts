@@ -5,9 +5,7 @@ import * as cheerio from "cheerio";
 import Parser from "rss-parser";
 import { globalCache } from "../common/cache";
 import { MarketContext } from "@/types";
-
-// Internal configuration
-const MAX_PAGES = 1; // Maximum number of pages to scrape (each page ~10 results)
+import { ENV } from "@/config/env";
 
 // Multiple selector strategies for resilience against HTML changes
 const SELECTORS = {
@@ -279,7 +277,7 @@ export async function getNewsFromHTML(query: string, startDate: string, endDate:
     const newsResults: NewsResult[] = [];
     let page = 0;
 
-    while (page < MAX_PAGES) {
+    while (page < ENV.GOOGLE_NEWS_MAX_PAGES) {
         const offset = page * 10;
 
         let tbsParams = `cdr:1,cd_min:${formattedStartDate}`;
@@ -344,8 +342,8 @@ export async function getNewsFromHTML(query: string, startDate: string, endDate:
 
             page++;
 
-            if (page >= MAX_PAGES) {
-                console.log(`📰 Reached maximum pages limit (${MAX_PAGES})`);
+            if (page >= ENV.GOOGLE_NEWS_MAX_PAGES) {
+                console.log(`📰 Reached maximum pages limit (${ENV.GOOGLE_NEWS_MAX_PAGES})`);
                 break;
             }
         } catch (error) {

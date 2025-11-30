@@ -3,10 +3,6 @@
 
 import { ENV } from "@/config";
 
-// Configuration for data format (CSV or JSON)
-export const DATA_FORMAT_INDICATOR = ENV.DATA_FORMAT_INDICATOR; // From centralized ENV config
-export const DATA_FORMAT_STOCK = ENV.DATA_FORMAT_STOCK; // From centralized ENV config
-
 export function getApiKey(): string {
     const apiKey = ENV.ALPHA_VANTAGE_API_KEY;
     if (!apiKey) {

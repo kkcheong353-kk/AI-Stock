@@ -37,6 +37,7 @@ export async function getAnalysisCache(market: MarketContext, ticker: string, an
  * Save analysis result to file cache and optionally to MongoDB
  * @param options.requestId - If provided, also saves to MongoDB
  * @param options.round - Round number for debate-style analysis
+ * @param options.reportId - If provided, updates existing report instead of creating new one
  */
 export async function saveAnalysisCache(
     market: MarketContext,
@@ -46,21 +47,24 @@ export async function saveAnalysisCache(
     options?: {
         requestId?: string; // Deprecated, kept for compatibility if needed, but not used for linking
         round?: number;
+        reportId?: string; // If provided, update existing report
     }
 ): Promise<string> {
     const round = options?.round;
-    let reportId: string | null = null;
+    let reportId: string;
 
-    // 1. Always save to MongoDB first to get the ID
-    // Note: We no longer depend on requestId for saving to MongoDB
-    reportId = await _saveToMongoDB(market, ticker, analysisType, result, round);
-
-    // 2. Add ID to result (guaranteed to exist if no error thrown)
-    result.reportId = reportId;
-
-    // 3. Always save to file cache (fast, offline-capable)
-    // Now the file cache will include the reportId if MongoDB save was successful
-    _saveToFile(market, ticker, analysisType, result, round);
+    if (options?.reportId) {
+        // Update existing report
+        reportId = options.reportId;
+        await _updateInMongoDB(reportId, result);
+        result.reportId = reportId;
+        _updateInFile(market, ticker, analysisType, result, round);
+    } else {
+        // Create new report
+        reportId = await _saveToMongoDB(market, ticker, analysisType, result, round);
+        result.reportId = reportId;
+        _saveToFile(market, ticker, analysisType, result, round);
+    }
 
     return reportId;
 }
@@ -144,7 +148,7 @@ async function _getFromMongoDB(market: MarketContext, ticker: string, analysisTy
 
     const phaseInfo = ENV.CACHE_USE_PHASE_SEPARATION ? ` (${phase})` : "";
     console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr}${phaseInfo} (phaseTimestamp: ${report.phaseTimestamp}) from MongoDB`);
-    return {
+    const result = {
         content: report.content,
         proposal: report.proposal as ProposalType | null,
         riskLevel: report.riskLevel,
@@ -152,6 +156,7 @@ async function _getFromMongoDB(market: MarketContext, ticker: string, analysisTy
         rawData: report.rawData,
         reportId: report._id.toString(), // Return MongoDB ID
     };
+    return result;
 }
 
 // ============================================================================
@@ -223,6 +228,39 @@ async function _saveToMongoDB(market: MarketContext, ticker: string, analysisTyp
     console.log(`💾 Saved ${analysisType} report to MongoDB (ID: ${newReport._id}, Phase: ${phase}, Timestamp: ${phaseTimestamp})`);
 
     return newReport._id.toString();
+}
+
+async function _updateInMongoDB(reportId: string, result: AnalysisResult): Promise<void> {
+    const updateData = {
+        content: result.content,
+        proposal: result.proposal,
+        riskLevel: result.riskLevel,
+        metadata: result.metadata,
+        rawData: result.rawData || {},
+        updatedAt: new Date(),
+    };
+
+    const updatedReport = await AnalysisReport.findByIdAndUpdate(reportId, updateData, { new: true });
+
+    if (!updatedReport) {
+        throw new Error(`Failed to update report ${reportId} in MongoDB`);
+    }
+
+    console.log(`💾 Updated report ${reportId} in MongoDB`);
+}
+
+function _updateInFile(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, round?: number): void {
+    const { tradingDateStr, marketType, phaseTimestamp, phase } = market;
+    const cacheFilePath = _buildCacheFilePath(marketType, ticker, tradingDateStr, phaseTimestamp, phase, analysisType, round);
+    const cacheDir = path.dirname(cacheFilePath);
+
+    if (!fs.existsSync(cacheDir)) {
+        fs.mkdirSync(cacheDir, { recursive: true });
+    }
+
+    fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), "utf-8");
+    const phaseInfo = ENV.CACHE_USE_PHASE_SEPARATION ? ` (${phase})` : "";
+    console.log(`💾 Updated ${analysisType} analysis cache for ${ticker} on ${tradingDateStr}${phaseInfo} (${phaseTimestamp})${round !== undefined ? ` (round ${round})` : ""}`);
 }
 
 // ============================================================================

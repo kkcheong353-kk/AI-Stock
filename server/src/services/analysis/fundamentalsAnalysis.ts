@@ -22,6 +22,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
     let balanceSheet: any = undefined;
     let cashflow: any = undefined;
     let incomeStatement: any = undefined;
+    let existingReportId: string | undefined = undefined;
 
     if (isComplete) {
         // ✅ 完整的分析結果,直接返回
@@ -35,6 +36,17 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         balanceSheet = rawData.balanceSheet;
         cashflow = rawData.cashflow;
         incomeStatement = rawData.incomeStatement;
+        existingReportId = cachedResult?.reportId; // 取得現有報告 ID
+        
+        // 確保 Early Save 的數據有對應的報告 ID
+        if (!existingReportId) {
+            console.warn(`⚠️ Early Save cache found but missing reportId for ${ticker} on ${dateStr}, will refetch data`);
+            fundamentals = undefined;
+            balanceSheet = undefined;
+            cashflow = undefined;
+            incomeStatement = undefined;
+            existingReportId = undefined;
+        }
     }
 
     if (ENV.VIRTUAL_MODE_FUNDAMENTALS) {
@@ -122,8 +134,9 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
                     incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
                 },
             };
-            await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
-            console.log(`💾 Saved raw data via Early Save (MongoDB + Local File)`);
+            const earlyReportId = await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
+            console.log(`💾 Saved raw data via Early Save (MongoDB + Local File, Report ID: ${earlyReportId})`);
+            existingReportId = earlyReportId; // 保存報告 ID 以供後續更新使用
         } else {
             console.log(`📂 Using cached fundamentals data from Early Save`);
         }
@@ -212,7 +225,7 @@ ${market.config.category === "stock" ? "損益表：" : market.config.category =
         console.log(`🏁 Finish reason (additional): ${result.additional_kwargs?.finishReason || "unknown"}`);
 
         // 保存快取
-        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
+        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId, reportId: existingReportId });
 
         return analysisResult;
     } catch (error) {

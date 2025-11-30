@@ -18,6 +18,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
 
     let companyNews: any = undefined;
     let globalNews: any = undefined;
+    let existingReportId: string | undefined = undefined;
 
     if (isComplete) {
         // ✅ 完整的分析結果,直接返回
@@ -29,6 +30,15 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         console.log(`📰 Reusing cached news data, will perform LLM analysis...`);
         companyNews = rawData.companyNews;
         globalNews = rawData.globalNews;
+        existingReportId = cachedResult?.reportId; // 取得現有報告 ID
+        
+        // 確保 Early Save 的數據有對應的報告 ID
+        if (!existingReportId) {
+            console.warn(`⚠️ Early Save cache found but missing reportId for ${ticker} on ${dateStr}, will refetch data`);
+            companyNews = undefined;
+            globalNews = undefined;
+            existingReportId = undefined;
+        }
     }
 
     if (ENV.VIRTUAL_MODE_NEWS) {
@@ -171,8 +181,9 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                     globalNews: typeof globalNews === "string" ? globalNews : JSON.stringify(globalNews),
                 },
             };
-            await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
-            console.log(`💾 Saved raw data via Early Save (MongoDB + Local File)`);
+            const earlyReportId = await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
+            console.log(`💾 Saved raw data via Early Save (MongoDB + Local File, Report ID: ${earlyReportId})`);
+            existingReportId = earlyReportId; // 保存報告 ID 以供後續更新使用
         } else {
             console.log(`📂 Using cached news data from Early Save`);
         }
@@ -244,7 +255,7 @@ NEWS ANALYSIS PROPOSAL: **買入/持有/賣出**
         console.log(`📝 News analysis generated`);
 
         // 保存快取
-        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId });
+        await saveAnalysisCache(market, ticker, analysisType, analysisResult, { requestId, reportId: existingReportId });
 
         return analysisResult;
     } catch (error) {

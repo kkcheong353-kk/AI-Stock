@@ -50,6 +50,8 @@ export const ENV = {
     // If true, cache will use phase (pre-market, market, post-market) as part of file path and MongoDB query
     // If false, cache will only use phaseTimestamp for versioning (current default)
     CACHE_USE_PHASE_SEPARATION: process.env.CACHE_USE_PHASE_SEPARATION === "true" ? true : false,
+    // API cache expiry time in milliseconds (default: 5 minutes)
+    API_CACHE_EXPIRY_MS: parseInt(process.env.API_CACHE_EXPIRY_MS || "300000", 10),
 } as const;
 
 // Type helpers

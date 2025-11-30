@@ -4,9 +4,8 @@
 import { ENV } from "@/config";
 
 // Configuration for data format (CSV or JSON)
-export const DATA_FORMAT_INDICATOR = ENV.DATA_FORMAT_INDICATOR;  // From centralized ENV config
-export const DATA_FORMAT_STOCK = ENV.DATA_FORMAT_STOCK;  // From centralized ENV config
-
+export const DATA_FORMAT_INDICATOR = ENV.DATA_FORMAT_INDICATOR; // From centralized ENV config
+export const DATA_FORMAT_STOCK = ENV.DATA_FORMAT_STOCK; // From centralized ENV config
 
 export function getApiKey(): string {
     const apiKey = ENV.ALPHA_VANTAGE_API_KEY;
@@ -33,7 +32,7 @@ export class AlphaVantagePremiumEndpointError extends Error {
 //#region Api Cache
 // General in-memory cache to avoid duplicate API requests
 const apiCache = new Map<string, { data: string; timestamp: number }>();
-const CACHE_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
+const CACHE_EXPIRY_MS = ENV.API_CACHE_EXPIRY_MS; // 從環境變數讀取快取過期時間
 
 function clearExpiredCache() {
     const now = Date.now();
@@ -54,7 +53,7 @@ export async function makeApiRequest(functionName: string, params: Record<string
 
     // Check cache and remove if expired
     const cached = apiCache.get(cacheKey);
-    if (cached && (Date.now() - cached.timestamp) < CACHE_EXPIRY_MS) {
+    if (cached && Date.now() - cached.timestamp < CACHE_EXPIRY_MS) {
         console.log(`🔄 Using cached data for ${functionName}`);
         return cached.data;
     } else if (cached) {
@@ -159,54 +158,57 @@ export function filterCsvByDateRange(csvData: string, startDate: string, endDate
  * Convert various date formats to YYYYMMDDTHHMM format required by Alpha Vantage API.
  */
 export function formatDatetimeForApi(dateInput: string | Date): string {
-    if (typeof dateInput === 'string') {
+    if (typeof dateInput === "string") {
         // If already in correct format, return as-is
-        if (dateInput.length === 13 && dateInput.includes('T')) {
+        if (dateInput.length === 13 && dateInput.includes("T")) {
             return dateInput;
         }
         // Try to parse common date formats
         // Check if it's YYYY-MM-DD format
         if (/^\d{4}-\d{2}-\d{2}$/.test(dateInput)) {
-            const dt = new Date(dateInput + 'T00:00');
+            const dt = new Date(dateInput + "T00:00");
             if (isNaN(dt.getTime())) {
                 throw new Error(`Invalid date format: ${dateInput}`);
             }
-            return dt.getFullYear().toString() +
-                   (dt.getMonth() + 1).toString().padStart(2, '0') +
-                   dt.getDate().toString().padStart(2, '0') +
-                   'T0000';
+            return dt.getFullYear().toString() + (dt.getMonth() + 1).toString().padStart(2, "0") + dt.getDate().toString().padStart(2, "0") + "T0000";
         }
         // Check if it's YYYY-MM-DD HH:MM format
         if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(dateInput)) {
-            const dt = new Date(dateInput.replace(' ', 'T'));
+            const dt = new Date(dateInput.replace(" ", "T"));
             if (isNaN(dt.getTime())) {
                 throw new Error(`Invalid date format: ${dateInput}`);
             }
-            return dt.getFullYear().toString() +
-                   (dt.getMonth() + 1).toString().padStart(2, '0') +
-                   dt.getDate().toString().padStart(2, '0') +
-                   'T' +
-                   dt.getHours().toString().padStart(2, '0') +
-                   dt.getMinutes().toString().padStart(2, '0');
+            return (
+                dt.getFullYear().toString() +
+                (dt.getMonth() + 1).toString().padStart(2, "0") +
+                dt.getDate().toString().padStart(2, "0") +
+                "T" +
+                dt.getHours().toString().padStart(2, "0") +
+                dt.getMinutes().toString().padStart(2, "0")
+            );
         }
         // For other formats, try general parsing
         const dt = new Date(dateInput);
         if (isNaN(dt.getTime())) {
             throw new Error(`Unsupported date format: ${dateInput}`);
         }
-        return dt.getFullYear().toString() +
-               (dt.getMonth() + 1).toString().padStart(2, '0') +
-               dt.getDate().toString().padStart(2, '0') +
-               'T' +
-               dt.getHours().toString().padStart(2, '0') +
-               dt.getMinutes().toString().padStart(2, '0');
+        return (
+            dt.getFullYear().toString() +
+            (dt.getMonth() + 1).toString().padStart(2, "0") +
+            dt.getDate().toString().padStart(2, "0") +
+            "T" +
+            dt.getHours().toString().padStart(2, "0") +
+            dt.getMinutes().toString().padStart(2, "0")
+        );
     } else if (dateInput instanceof Date) {
-        return dateInput.getFullYear().toString() +
-               (dateInput.getMonth() + 1).toString().padStart(2, '0') +
-               dateInput.getDate().toString().padStart(2, '0') +
-               'T' +
-               dateInput.getHours().toString().padStart(2, '0') +
-               dateInput.getMinutes().toString().padStart(2, '0');
+        return (
+            dateInput.getFullYear().toString() +
+            (dateInput.getMonth() + 1).toString().padStart(2, "0") +
+            dateInput.getDate().toString().padStart(2, "0") +
+            "T" +
+            dateInput.getHours().toString().padStart(2, "0") +
+            dateInput.getMinutes().toString().padStart(2, "0")
+        );
     } else {
         throw new Error(`Date must be string or Date object, got ${typeof dateInput}`);
     }

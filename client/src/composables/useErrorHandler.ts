@@ -3,6 +3,8 @@
  * 提供集中化的錯誤處理邏輯,包括錯誤分類、Toast 通知等
  */
 import { useToast } from "./useToast";
+import { useRouter } from "vue-router";
+import { errorMessages } from "@/i18n/errorMessages";
 
 export interface ErrorHandlerOptions {
     /** 預設的錯誤標題 */
@@ -24,8 +26,26 @@ export interface ErrorInfo {
     statusCode?: number;
 }
 
+// 定義 API 錯誤回應介面
+interface ApiErrorResponse {
+    success: boolean;
+    errorCode?: string;
+    error: string;
+    details?: any;
+}
+
 export function useErrorHandler() {
     const { error: toastError } = useToast();
+    const router = useRouter();
+
+    // 翻譯錯誤訊息
+    const translateError = (errorCode?: string, fallbackMessage: string = "Unknown error"): string => {
+        if (!errorCode) return fallbackMessage;
+
+        // 這裡暫時寫死 'zh-TW'，未來可以整合 i18n 套件
+        const locale = "zh-TW";
+        return errorMessages[locale]?.[errorCode] || fallbackMessage;
+    };
 
     /**
      * 統一處理錯誤
@@ -38,9 +58,20 @@ export function useErrorHandler() {
 
         // 從增強的錯誤物件中提取資訊 (由 Axios Interceptor 增強)
         const enhancedError = error as any;
-        const statusCode = enhancedError.statusCode;
-        const isNetworkError = enhancedError.isNetworkError;
-        const serverMessage = enhancedError.serverMessage;
+        const statusCode = enhancedError.response?.status || enhancedError.statusCode;
+        const isNetworkError = enhancedError.message === "Network Error" || enhancedError.isNetworkError;
+
+        // 嘗試從 API 回應中取得錯誤資訊
+        let serverMessage = enhancedError.serverMessage;
+        let errorCode = enhancedError.response?.data?.errorCode;
+
+        // 如果有 API 回應資料，優先使用
+        if (enhancedError.response && enhancedError.response.data) {
+            const data = enhancedError.response.data as ApiErrorResponse;
+            serverMessage = data.error;
+            errorCode = data.errorCode;
+        }
+
         const originalMessage = enhancedError.message || String(error);
 
         // 判斷錯誤類型並取得對應的標題和訊息
@@ -49,21 +80,28 @@ export function useErrorHandler() {
             isNetworkError,
             serverMessage,
             originalMessage,
+            errorCode,
         });
 
         // Console logging (如果需要)
         if (logToConsole) {
             console.error(`[${errorType.type}]`, {
                 statusCode,
+                errorCode,
                 message: originalMessage,
                 displayMessage: errorType.message,
             });
         }
 
         // 顯示 Toast 通知
-        // 注意: 401 錯誤由 Interceptor 處理,不在這裡顯示
-        if (showToast && statusCode !== 401) {
+        // 注意: 401 錯誤通常由 Interceptor 處理導向，但這裡也可以顯示提示
+        if (showToast) {
             toastError(errorType.title || defaultTitle, errorType.message);
+        }
+
+        // 特殊狀態碼處理
+        if (statusCode === 401) {
+            router.push("/login");
         }
 
         return {
@@ -77,10 +115,23 @@ export function useErrorHandler() {
     /**
      * 分類錯誤類型並返回對應的標題和訊息
      */
-    function categorizeError(params: { statusCode?: number; isNetworkError?: boolean; serverMessage?: string; originalMessage: string }) {
-        const { statusCode, isNetworkError, serverMessage, originalMessage } = params;
+    function categorizeError(params: { statusCode?: number; isNetworkError?: boolean; serverMessage?: string; originalMessage: string; errorCode?: string }) {
+        const { statusCode, isNetworkError, serverMessage, originalMessage, errorCode } = params;
 
-        // 網路連線錯誤
+        // 1. 優先處理 Error Code (如果有)
+        if (errorCode) {
+            const translatedMessage = translateError(errorCode, serverMessage);
+            // 如果翻譯結果與 fallback 不同，代表有找到翻譯，直接使用
+            if (translatedMessage !== serverMessage) {
+                return {
+                    type: errorCode,
+                    title: "錯誤",
+                    message: translatedMessage,
+                };
+            }
+        }
+
+        // 2. 網路連線錯誤
         if (isNetworkError || originalMessage.includes("Network Error") || originalMessage.includes("ERR_CONNECTION_REFUSED")) {
             return {
                 type: "NETWORK_ERROR",
@@ -89,7 +140,7 @@ export function useErrorHandler() {
             };
         }
 
-        // 根據 HTTP 狀態碼分類
+        // 3. 根據 HTTP 狀態碼分類
         switch (statusCode) {
             case 400:
                 return {

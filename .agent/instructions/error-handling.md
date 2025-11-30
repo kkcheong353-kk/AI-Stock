@@ -12,7 +12,7 @@ description: Frontend Error Handling Strategy - Unified Try-Catch Pattern
 
 ### 1. Composable 層 (`useErrorHandler`)
 
-**職責**：提供統一的錯誤分類與顯示邏輯
+**職責**：提供統一的錯誤分類、翻譯與顯示邏輯
 
 ```typescript
 const { handleError } = useErrorHandler();
@@ -20,8 +20,23 @@ const { handleError } = useErrorHandler();
 try {
     await someAsyncOperation();
 } catch (err) {
+    // 自動處理錯誤代碼翻譯與顯示
     handleError(err, { defaultTitle: "操作失敗" });
 }
+```
+
+### 2. 錯誤訊息翻譯 (`i18n/errorMessages.ts`)
+
+**職責**：集中管理錯誤代碼與多語言翻譯
+
+```typescript
+export const errorMessages = {
+    "zh-TW": {
+        AUTH_INVALID_CREDENTIALS: "帳號或密碼錯誤",
+        VALIDATION_ERROR: "資料格式錯誤",
+        // ...
+    },
+};
 ```
 
 ### 2. Store 層 (Pinia)
@@ -112,6 +127,29 @@ watch(authStore.error, (err) => {
 -   ✅ 處理全域性錯誤（401 自動登出、重定向）
 -   ✅ 記錄錯誤到 console
 -   ❌ 禁止：在攔截器中直接顯示 Toast
+
+## 錯誤代碼 (Error Code) 與多語言支援
+
+### 機制說明
+
+1.  **後端回傳**：API 錯誤回應包含 `errorCode` (如 `AUTH_INVALID_CREDENTIALS`)。
+2.  **前端翻譯**：`useErrorHandler` 根據 `errorCode` 查找 `i18n/errorMessages.ts` 中的翻譯。
+3.  **Fallback**：若無對應翻譯，則顯示後端回傳的 `error` 訊息 (英文)。
+
+### 新增錯誤代碼流程
+
+1.  在後端 `server/src/utils/errors.ts` 或 Controller 中定義新的 Error Code。
+2.  在前端 `client/src/i18n/errorMessages.ts` 中加入對應的中文翻譯。
+
+```typescript
+// client/src/i18n/errorMessages.ts
+export const errorMessages = {
+    "zh-TW": {
+        // ...
+        NEW_ERROR_CODE: "新的錯誤訊息中文翻譯",
+    },
+};
+```
 
 ## 實作檢查清單
 

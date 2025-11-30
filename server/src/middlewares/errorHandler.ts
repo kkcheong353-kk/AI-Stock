@@ -6,6 +6,7 @@ export const errorHandler = (error: Error, req: Request, res: Response, next: Ne
     if (error instanceof AppError) {
         return res.status(error.statusCode).json({
             success: false,
+            errorCode: error.errorCode,
             error: error.message,
             details: process.env.NODE_ENV === "development" && error.originalError ? error.originalError : undefined,
         });
@@ -15,6 +16,7 @@ export const errorHandler = (error: Error, req: Request, res: Response, next: Ne
     if (error.name === "ValidationError") {
         return res.status(400).json({
             success: false,
+            errorCode: "VALIDATION_ERROR",
             error: "Validation failed",
             details: process.env.NODE_ENV === "development" ? error.message : undefined,
         });
@@ -24,6 +26,7 @@ export const errorHandler = (error: Error, req: Request, res: Response, next: Ne
     if (error.name === "CastError") {
         return res.status(400).json({
             success: false,
+            errorCode: "INVALID_ID_FORMAT",
             error: "Invalid ID format",
         });
     }
@@ -32,6 +35,7 @@ export const errorHandler = (error: Error, req: Request, res: Response, next: Ne
     if ((error as any).code === 11000) {
         return res.status(409).json({
             success: false,
+            errorCode: "DUPLICATE_ENTRY",
             error: "Duplicate entry",
         });
     }
@@ -40,6 +44,7 @@ export const errorHandler = (error: Error, req: Request, res: Response, next: Ne
     console.error("❌ Unexpected Error:", error);
     return res.status(500).json({
         success: false,
+        errorCode: "INTERNAL_SERVER_ERROR",
         error: "Internal server error",
         details: process.env.NODE_ENV === "development" ? error.stack || error.message : undefined,
     });
@@ -49,6 +54,7 @@ export const errorHandler = (error: Error, req: Request, res: Response, next: Ne
 export const notFoundHandler = (req: Request, res: Response) => {
     res.status(404).json({
         success: false,
+        errorCode: "ROUTE_NOT_FOUND",
         error: `Route ${req.method} ${req.path} not found`,
     });
 };

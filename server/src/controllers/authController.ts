@@ -215,7 +215,7 @@ export const forgotPassword = async (req: Request, res: Response, next: NextFunc
             user.passwordResetExpires = undefined;
             await user.save();
             console.error("Failed to send password reset email:", error);
-            throw new InternalServerError("Failed to send password reset email", error);
+            throw new InternalServerError("Failed to send password reset email", "AUTH_EMAIL_SEND_FAILED", error);
         }
 
         res.json({

@@ -24,6 +24,7 @@ export interface NewsResult {
     title: string;
     snippet: string;
     date: string;
+    published_at: string; // ISO 8601 format
     source: string;
 }
 
@@ -116,9 +117,6 @@ async function makeRequestWithRetry(url: string, maxRetries: number = 5): Promis
 /**
  * Convert date from YYYY-MM-DD to MM/DD/YYYY format for Google News
  */
-/**
- * Convert date from YYYY-MM-DD to MM/DD/YYYY format for Google News
- */
 function formatDateForGoogle(dateStr: string): string {
     const [year, month, day] = dateStr.split("-");
     return `${month}/${day}/${year}`;
@@ -166,6 +164,64 @@ function cleanSnippet(snippet: string, date: string): string {
 }
 
 /**
+ * Parse relative date string to ISO format
+ * e.g. "3 hours ago" -> "2023-10-27T10:00:00.000Z"
+ */
+function parseRelativeDate(dateStr: string): string {
+    if (!dateStr) return new Date().toISOString();
+
+    const now = new Date();
+    const cleanStr = dateStr.toLowerCase().trim();
+
+    try {
+        // Handle "just now" or similar
+        if (cleanStr.includes("now") || cleanStr.includes("ago") === false) {
+            // If it doesn't contain "ago" and isn't a known relative pattern,
+            // it might be an absolute date like "Nov 28, 2025" or "2025-11-28"
+            // Try to parse it directly
+            const directDate = new Date(dateStr);
+            if (!isNaN(directDate.getTime())) {
+                return directDate.toISOString();
+            }
+            // Fallback for "just now" or unknown formats
+            return now.toISOString();
+        }
+
+        // Extract number and unit
+        const match = cleanStr.match(/(\d+)\s+(minute|hour|day|week|month|year)s?/);
+        if (!match) return now.toISOString();
+
+        const value = parseInt(match[1], 10);
+        const unit = match[2];
+
+        switch (unit) {
+            case "minute":
+                now.setMinutes(now.getMinutes() - value);
+                break;
+            case "hour":
+                now.setHours(now.getHours() - value);
+                break;
+            case "day":
+                now.setDate(now.getDate() - value);
+                break;
+            case "week":
+                now.setDate(now.getDate() - value * 7);
+                break;
+            case "month":
+                now.setMonth(now.getMonth() - value);
+                break;
+            case "year":
+                now.setFullYear(now.getFullYear() - value);
+                break;
+        }
+
+        return now.toISOString();
+    } catch (e) {
+        return new Date().toISOString();
+    }
+}
+
+/**
  * Fetch news from Google News RSS Feed (fallback method)
  */
 export async function getNewsFromRSS(query: string, startDate: string, endDate: string): Promise<NewsResult[]> {
@@ -193,7 +249,8 @@ export async function getNewsFromRSS(query: string, startDate: string, endDate: 
                     link: item.link || "",
                     title: item.title || "",
                     snippet: item.contentSnippet || item.content || "",
-                    date: item.pubDate || "",
+                    date: item.pubDate || "", // Keep original date string
+                    published_at: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),
                     source: item.creator || "Google News",
                 });
             }
@@ -214,12 +271,24 @@ export async function getNewsFromHTML(query: string, startDate: string, endDate:
     const formattedStartDate = formatDateForGoogle(startDate);
     const formattedEndDate = formatDateForGoogle(endDate);
 
+    // Check if endDate is today (in UTC, which is what we use for date strings usually)
+    // If it is today, we omit cd_max to ensure we get the latest news "until now"
+    const todayStr = new Date().toISOString().split("T")[0];
+    const isToday = endDate === todayStr;
+
     const newsResults: NewsResult[] = [];
     let page = 0;
 
     while (page < MAX_PAGES) {
         const offset = page * 10;
-        const url = `https://www.google.com/search?q=${encodeURIComponent(query)}` + `&tbs=cdr:1,cd_min:${formattedStartDate},cd_max:${formattedEndDate}` + `&tbm=nws&start=${offset}`;
+
+        let tbsParams = `cdr:1,cd_min:${formattedStartDate}`;
+        if (!isToday) {
+            tbsParams += `,cd_max:${formattedEndDate}`;
+        }
+
+        const url = `https://www.google.com/search?q=${encodeURIComponent(query)}` + `&tbs=${tbsParams}` + `&tbm=nws&start=${offset}`;
+        console.log("url", url);
 
         try {
             const html = await makeRequestWithRetry(url);
@@ -248,12 +317,14 @@ export async function getNewsFromHTML(query: string, startDate: string, endDate:
                         const cleanLink = cleanGoogleLink(link);
                         const cleanDate = date || "";
                         const cleanSnip = cleanSnippet(snippet || "", cleanDate);
+                        const publishedAt = parseRelativeDate(cleanDate);
 
                         newsResults.push({
                             link: cleanLink,
                             title,
                             snippet: cleanSnip,
                             date: cleanDate,
+                            published_at: publishedAt,
                             source: source || "",
                         });
                     }

@@ -37,6 +37,28 @@ async function testPublicAPI() {
 
     console.log("\n" + "-".repeat(40) + "\n");
 
+    // Test getNews (Chinese Query: 台積電)
+    console.log("1️⃣.5️⃣ Testing getNews (Chinese: 台積電)...");
+    try {
+        const jsonResult = await getNews("台積電", startDate, endDate);
+        console.log("JSON Result:", jsonResult);
+
+        // Verify JSON
+        try {
+            const parsed = JSON.parse(jsonResult);
+            console.log(`✅ JSON Parse success. Item count: ${parsed.length}`);
+            if (parsed.length > 0) {
+                console.log(`📝 First Item:\n`, JSON.stringify(parsed[0], null, 2));
+            }
+        } catch (e) {
+            console.error("❌ Failed to parse JSON result:", e);
+        }
+    } catch (error) {
+        console.error("❌ getNews (Chinese) failed:", error);
+    }
+
+    console.log("\n" + "-".repeat(40) + "\n");
+
     // Test getGlobalNews
     console.log("2️⃣ Testing getGlobalNews...");
     try {

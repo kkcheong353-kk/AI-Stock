@@ -14,8 +14,6 @@ export interface IAppConfig {
     };
     analysisParams: {
         maxDebateRounds: number;
-        defaultLlmModel: string;
-        temperature: number;
     };
     dataFormats: {
         stock: string;
@@ -28,7 +26,6 @@ export interface IAppConfig {
     };
     cache: {
         apiExpiryMs: number;
-        analysisExpiryMs: number;
     };
 }
 

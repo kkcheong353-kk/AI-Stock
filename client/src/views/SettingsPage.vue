@@ -166,16 +166,6 @@
                     <InputNumber v-model="appConfig.analysisParams.maxDebateRounds" showButtons :min="1" :max="10"
                       class="w-full" />
                   </div>
-                  <div class="field">
-                    <label class="block mb-2 font-medium">預設 LLM 模型</label>
-                    <Select v-model="appConfig.analysisParams.defaultLlmModel" :options="llmModelOptions"
-                      class="w-full" />
-                  </div>
-                  <div class="field">
-                    <label class="block mb-2 font-medium">溫度 (Temperature)</label>
-                    <InputNumber v-model="appConfig.analysisParams.temperature" :min="0" :max="1" :step="0.1"
-                      showButtons mode="decimal" :minFractionDigits="1" class="w-full" />
-                  </div>
                 </div>
                 <div class="flex justify-end mt-4">
                   <Button label="更新分析參數" icon="pi pi-save" @click="updateAppConfig('analysisParams')"
@@ -235,13 +225,6 @@
                       <label class="block mb-2 font-medium">API 快取過期時間 (毫秒)</label>
                       <InputNumber v-model="appConfig.cache.apiExpiryMs" showButtons :step="60000" class="w-full" />
                       <small class="text-surface-500">{{ (appConfig.cache.apiExpiryMs / 3600000).toFixed(1) }}
-                        小時</small>
-                    </div>
-                    <div class="field">
-                      <label class="block mb-2 font-medium">分析報告快取過期時間 (毫秒)</label>
-                      <InputNumber v-model="appConfig.cache.analysisExpiryMs" showButtons :step="60000"
-                        class="w-full" />
-                      <small class="text-surface-500">{{ (appConfig.cache.analysisExpiryMs / 3600000).toFixed(1) }}
                         小時</small>
                     </div>
                   </div>
@@ -350,10 +333,10 @@ const appConfig = reactive<IAppConfig>({
     neutral: false, risky: false, safe: false, research_manager: false,
     risk_judge: false, trader: false
   },
-  analysisParams: { maxDebateRounds: 3, defaultLlmModel: 'deep', temperature: 0.7 },
+  analysisParams: { maxDebateRounds: 3 },
   dataFormats: { stock: 'json', indicator: 'json' },
   dataLookback: { marketDataMonths: 12, companyNewsDays: 7, globalNewsDays: 3 },
-  cache: { apiExpiryMs: 86400000, analysisExpiryMs: 3600000 }
+  cache: { apiExpiryMs: 86400000 }
 });
 
 const apiKeys = ref<IApiKey[]>([]);

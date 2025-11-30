@@ -1,7 +1,7 @@
-import { Router, Request, Response } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import { AppConfigService } from "@/services/config/AppConfigService";
-import { ApiKeyManager } from "@/services/config/ApiKeyManager";
 import { authenticate, requireRole } from "@/middlewares/authMiddleware";
+import { BadRequestError, NotFoundError } from "@/utils/errors";
 
 const router = Router();
 
@@ -13,12 +13,12 @@ router.use(requireRole(["admin"]));
  * GET /api/app-config
  * Get full system configuration
  */
-router.get("/", async (req: Request, res: Response) => {
+router.get("/", async (req: Request, res: Response, next: NextFunction) => {
     try {
         const config = await AppConfigService.getConfig();
         res.json({ success: true, data: config });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 
@@ -26,7 +26,7 @@ router.get("/", async (req: Request, res: Response) => {
  * GET /api/app-config/api-keys
  * Get API Keys status (masked)
  */
-router.get("/api-keys", async (req: Request, res: Response) => {
+router.get("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
         const config = await AppConfigService.getConfig();
 
@@ -45,8 +45,8 @@ router.get("/api-keys", async (req: Request, res: Response) => {
                 alphaVantage: alphaKeys,
             },
         });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 
@@ -54,16 +54,16 @@ router.get("/api-keys", async (req: Request, res: Response) => {
  * POST /api/app-config/api-keys
  * Add new API Key
  */
-router.post("/api-keys", async (req: Request, res: Response) => {
+router.post("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { provider, key, dailyLimit, notes } = req.body;
 
         if (!["google", "alphaVantage"].includes(provider)) {
-            return res.status(400).json({ success: false, error: "Invalid provider" });
+            throw new BadRequestError("Invalid provider");
         }
 
         if (!key) {
-            return res.status(400).json({ success: false, error: "Key is required" });
+            throw new BadRequestError("Key is required");
         }
 
         const config = await AppConfigService.getConfig();
@@ -71,7 +71,7 @@ router.post("/api-keys", async (req: Request, res: Response) => {
         // Check duplicate
         const exists = config.apiKeys[provider as "google" | "alphaVantage"].some((k) => k.key === key);
         if (exists) {
-            return res.status(400).json({ success: false, error: "API Key already exists" });
+            throw new BadRequestError("API Key already exists");
         }
 
         const newKey = {
@@ -90,8 +90,8 @@ router.post("/api-keys", async (req: Request, res: Response) => {
         } as any);
 
         res.json({ success: true, message: "API Key added successfully" });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 
@@ -99,16 +99,16 @@ router.post("/api-keys", async (req: Request, res: Response) => {
  * PUT /api/app-config/api-keys
  * Update API Key status (activate/deactivate) or properties
  */
-router.put("/api-keys", async (req: Request, res: Response) => {
+router.put("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { provider, key, isActive, dailyLimit, notes } = req.body;
 
         if (!["google", "alphaVantage"].includes(provider)) {
-            return res.status(400).json({ success: false, error: "Invalid provider" });
+            throw new BadRequestError("Invalid provider");
         }
 
         if (!key) {
-            return res.status(400).json({ success: false, error: "Key is required" });
+            throw new BadRequestError("Key is required");
         }
 
         const config = await AppConfigService.getConfig();
@@ -116,7 +116,7 @@ router.put("/api-keys", async (req: Request, res: Response) => {
         const targetKey = keys.find((k) => k.key === key);
 
         if (!targetKey) {
-            return res.status(404).json({ success: false, error: "API Key not found" });
+            throw new NotFoundError("API Key not found");
         }
 
         // Update fields
@@ -132,8 +132,8 @@ router.put("/api-keys", async (req: Request, res: Response) => {
         await config.save();
 
         res.json({ success: true, message: "API Key updated successfully" });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 
@@ -141,16 +141,16 @@ router.put("/api-keys", async (req: Request, res: Response) => {
  * DELETE /api/app-config/api-keys
  * Remove API Key
  */
-router.delete("/api-keys", async (req: Request, res: Response) => {
+router.delete("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
         const { provider, key } = req.body;
 
         if (!["google", "alphaVantage"].includes(provider)) {
-            return res.status(400).json({ success: false, error: "Invalid provider" });
+            throw new BadRequestError("Invalid provider");
         }
 
         if (!key) {
-            return res.status(400).json({ success: false, error: "Key is required" });
+            throw new BadRequestError("Key is required");
         }
 
         const config = await AppConfigService.getConfig();
@@ -158,71 +158,89 @@ router.delete("/api-keys", async (req: Request, res: Response) => {
         const idx = keys.findIndex((k) => k.key === key);
 
         if (idx === -1) {
-            return res.status(404).json({ success: false, error: "API Key not found" });
+            throw new NotFoundError("API Key not found");
         }
 
         keys.splice(idx, 1);
         await config.save();
 
         res.json({ success: true, message: "API Key removed successfully" });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 
 /**
- * PUT /api/app-config/virtual-modes
+ * PUT /api/app-config/virtualModes
  * Update Virtual Modes
  */
-router.put("/virtual-modes", async (req: Request, res: Response) => {
+router.put("/virtualModes", async (req: Request, res: Response, next: NextFunction) => {
     try {
         const updates = req.body;
-        await AppConfigService.updateConfig({ virtualModes: updates });
+        const config = await AppConfigService.getConfig();
+        const newVirtualModes = { ...config.virtualModes, ...updates };
+
+        await AppConfigService.updateConfig({ virtualModes: newVirtualModes });
         res.json({ success: true, message: "Virtual Modes updated" });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 
 /**
- * PUT /api/app-config/analysis-params
+ * PUT /api/app-config/analysisParams
  * Update Analysis Parameters
  */
-router.put("/analysis-params", async (req: Request, res: Response) => {
+router.put("/analysisParams", async (req: Request, res: Response, next: NextFunction) => {
     try {
         const updates = req.body;
-        await AppConfigService.updateConfig({ analysisParams: updates });
+        const config = await AppConfigService.getConfig();
+        const newParams = { ...config.analysisParams, ...updates };
+
+        await AppConfigService.updateConfig({ analysisParams: newParams });
         res.json({ success: true, message: "Analysis Parameters updated" });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 
 /**
- * PUT /api/app-config/data-formats
+ * PUT /api/app-config/dataFormats
  * Update Data Formats
  */
-router.put("/data-formats", async (req: Request, res: Response) => {
+router.put("/dataFormats", async (req: Request, res: Response, next: NextFunction) => {
     try {
         const updates = req.body;
-        await AppConfigService.updateConfig({ dataFormats: updates });
+        const config = await AppConfigService.getConfig();
+        const newFormats = { ...config.dataFormats, ...updates };
+
+        await AppConfigService.updateConfig({ dataFormats: newFormats });
         res.json({ success: true, message: "Data Formats updated" });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 
 /**
- * PUT /api/app-config/cache-settings
- * Update Cache Settings
+ * PUT /api/app-config/dataLookback
+ * Update Data Lookback (Maps to analysisParams)
  */
-router.put("/cache-settings", async (req: Request, res: Response) => {
+router.put("/dataLookback", async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const updates = req.body;
-        await AppConfigService.updateConfig({ cacheSettings: updates });
-        res.json({ success: true, message: "Cache Settings updated" });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+        const { marketDataMonths, companyNewsDays, globalNewsDays } = req.body;
+        const config = await AppConfigService.getConfig();
+
+        const newParams = {
+            ...config.analysisParams,
+            marketDataLookbackMonths: marketDataMonths ?? config.analysisParams.marketDataLookbackMonths,
+            companyNewsLookbackDays: companyNewsDays ?? config.analysisParams.companyNewsLookbackDays,
+            globalNewsLookbackDays: globalNewsDays ?? config.analysisParams.globalNewsLookbackDays,
+        };
+
+        await AppConfigService.updateConfig({ analysisParams: newParams });
+        res.json({ success: true, message: "Data Lookback updated" });
+    } catch (error) {
+        next(error);
     }
 });
 
@@ -230,12 +248,12 @@ router.put("/cache-settings", async (req: Request, res: Response) => {
  * POST /api/app-config/reset
  * Reset to defaults
  */
-router.post("/reset", async (req: Request, res: Response) => {
+router.post("/reset", async (req: Request, res: Response, next: NextFunction) => {
     try {
         await AppConfigService.resetToDefaults();
         res.json({ success: true, message: "Configuration reset to defaults" });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error) {
+        next(error);
     }
 });
 

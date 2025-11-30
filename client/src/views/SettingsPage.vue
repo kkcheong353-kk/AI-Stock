@@ -92,6 +92,8 @@
                   <Column header="操作">
                     <template #body="slotProps">
                       <div class="flex gap-2">
+                        <Button icon="pi pi-pencil" text rounded severity="info" @click="openEditDialog(slotProps.data)"
+                          v-tooltip.top="'編輯'" />
                         <Button icon="pi pi-power-off" text rounded
                           :severity="slotProps.data.isActive ? 'danger' : 'success'"
                           @click="toggleApiKey(slotProps.data)" v-tooltip.top="'切換狀態'" />
@@ -102,28 +104,40 @@
                   </Column>
                 </DataTable>
 
-                <div class="mt-4 border-t pt-4">
-                  <h4 class="font-medium mb-2">新增 API 金鑰</h4>
-                  <div class="flex gap-2 items-end">
-                    <div class="flex-1">
-                      <label class="block mb-1 text-sm">提供商</label>
-                      <Select v-model="newApiKey.provider" :options="providerOptions" optionLabel="label"
-                        optionValue="value" class="w-full" placeholder="選擇提供商" />
-                    </div>
-                    <div class="flex-2">
-                      <label class="block mb-1 text-sm">金鑰</label>
-                      <InputText v-model="newApiKey.key" class="w-full" placeholder="輸入 API Key" />
-                    </div>
-                    <div class="flex-1">
-                      <label class="block mb-1 text-sm">備註</label>
-                      <InputText v-model="newApiKey.notes" class="w-full" placeholder="備註 (選填)" />
-                    </div>
-                    <Button label="新增" icon="pi pi-plus" @click="addApiKey"
-                      :disabled="!newApiKey.provider || !newApiKey.key" />
-                  </div>
+                <div class="mt-4 border-t pt-4 flex justify-end">
+                  <Button label="新增 API 金鑰" icon="pi pi-plus" @click="openAddDialog" />
                 </div>
+
+                <Dialog v-model:visible="apiKeyDialogVisible"
+                  :header="apiKeyDialogMode === 'add' ? '新增 API 金鑰' : '編輯 API 金鑰'" modal class="w-full md:w-1/2">
+                  <div class="flex flex-col gap-4">
+                    <div class="field">
+                      <label class="block mb-2 font-medium">提供商</label>
+                      <Select v-model="newApiKey.provider" :options="providerOptions" optionLabel="label"
+                        optionValue="value" class="w-full" placeholder="選擇提供商"
+                        :disabled="apiKeyDialogMode === 'edit'" />
+                    </div>
+                    <div class="field">
+                      <label class="block mb-2 font-medium">金鑰</label>
+                      <InputText v-model="newApiKey.key" class="w-full" placeholder="輸入 API Key"
+                        :disabled="apiKeyDialogMode === 'edit'" />
+                      <small v-if="apiKeyDialogMode === 'edit'" class="text-surface-500">金鑰無法編輯，請刪除後重新新增</small>
+                    </div>
+                    <div class="field">
+                      <label class="block mb-2 font-medium">備註</label>
+                      <Textarea v-model="newApiKey.notes" rows="3" class="w-full" placeholder="備註 (選填)" />
+                    </div>
+                  </div>
+                  <template #footer>
+                    <Button label="取消" icon="pi pi-times" text @click="closeDialog" />
+                    <Button label="確認" icon="pi pi-check" @click="saveApiKey"
+                      :disabled="!newApiKey.provider || !newApiKey.key" />
+                  </template>
+                </Dialog>
               </template>
             </Card>
+
+            <!-- Virtual Modes -->
             <Card>
               <template #title>虛擬模式 (Virtual Modes)</template>
               <template #subtitle>啟用後將使用模擬數據，不消耗 API 額度</template>
@@ -284,6 +298,8 @@ import Button from 'primevue/button';
 import DataTable from 'primevue/datatable';
 import Column from 'primevue/column';
 import Tag from 'primevue/tag';
+import Dialog from 'primevue/dialog';
+import Textarea from 'primevue/textarea';
 
 const authStore = useAuthStore();
 const toast = useToast();
@@ -342,6 +358,9 @@ const appConfig = reactive<IAppConfig>({
 
 const apiKeys = ref<IApiKey[]>([]);
 const newApiKey = reactive({ provider: '', key: '', notes: '' });
+const apiKeyDialogVisible = ref(false);
+const apiKeyDialogMode = ref<'add' | 'edit'>('add');
+const editingApiKey = ref<IApiKey | null>(null);
 
 // Options
 const themeOptions = [
@@ -416,14 +435,47 @@ const updateAppConfig = async (section: keyof IAppConfig) => {
   }
 };
 
-const addApiKey = async () => {
+const openAddDialog = () => {
+  apiKeyDialogMode.value = 'add';
+  newApiKey.provider = '';
+  newApiKey.key = '';
+  newApiKey.notes = '';
+  apiKeyDialogVisible.value = true;
+};
+
+const openEditDialog = (keyData: IApiKey) => {
+  apiKeyDialogMode.value = 'edit';
+  editingApiKey.value = keyData;
+  newApiKey.provider = keyData.provider;
+  newApiKey.key = keyData.key;
+  newApiKey.notes = keyData.notes || '';
+  apiKeyDialogVisible.value = true;
+};
+
+const closeDialog = () => {
+  apiKeyDialogVisible.value = false;
+  editingApiKey.value = null;
+  newApiKey.provider = '';
+  newApiKey.key = '';
+  newApiKey.notes = '';
+};
+
+const saveApiKey = async () => {
   try {
-    await addApiKeyApi(newApiKey.provider, newApiKey.key, newApiKey.notes);
-    toast.add({ severity: 'success', summary: '新增成功', detail: 'API Key 已新增', life: 3000 });
-    newApiKey.key = ''; // Clear key
+    if (apiKeyDialogMode.value === 'add') {
+      await addApiKeyApi(newApiKey.provider, newApiKey.key, newApiKey.notes);
+      toast.add({ severity: 'success', summary: '新增成功', detail: 'API Key 已新增', life: 3000 });
+    } else {
+      // Edit mode
+      if (editingApiKey.value) {
+        await updateApiKeyApi(newApiKey.provider, newApiKey.key, editingApiKey.value.isActive, newApiKey.notes);
+        toast.add({ severity: 'success', summary: '更新成功', detail: 'API Key 已更新', life: 3000 });
+      }
+    }
     apiKeys.value = await getApiKeys(); // Refresh
+    closeDialog();
   } catch (error) {
-    handleError(error, { defaultTitle: '新增失敗' });
+    handleError(error, { defaultTitle: apiKeyDialogMode.value === 'add' ? '新增失敗' : '更新失敗' });
   }
 };
 

@@ -14,7 +14,7 @@ export const AnalysisReportSchema = new mongoose.Schema(
         marketPhase: { type: String, enum: [...Object.values(MarketPhase), null], default: null },
         phaseTimestamp: { type: String, default: null }, // e.g., "09:45"
         analysisType: { type: String, required: true },
-        content: { type: String, required: true },
+        content: { type: String, required: false, default: "" }, // 允許 Early Save 時為空字串
         proposal: { type: String, enum: [...Object.values(ProposalType), null], default: null },
         riskLevel: { type: Number, min: 0, max: 100, default: null },
         metadata: {

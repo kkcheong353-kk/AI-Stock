@@ -2,9 +2,11 @@
 // Calculates various technical indicators using 'technicalindicators' package
 
 import { SMA, EMA, RSI, MACD, BollingerBands, ATR, MFI } from "technicalindicators";
-import { getStockData, StockDataResponse } from "./yfinance_stock";
+import { getStockData, StockDataResponse, StockDataPoint } from "./yfinance_stock";
+import { MarketContext } from "@/types";
 import { formatDate, isValidDateStr } from "./yfinance_common";
 import { subDays, parseISO } from "date-fns";
+import { ENV } from "@/config";
 
 // Indicator descriptions (copied from Python version)
 const INDICATOR_DESCRIPTIONS: Record<string, string> = {
@@ -63,7 +65,7 @@ function calculateVWMA(prices: number[], volumes: number[], period: number): num
  * Bulk calculate indicators for a date range
  * Returns a map of date -> value
  */
-export async function calculateIndicatorsBulk(symbol: string, indicator: string, currDate: string): Promise<Record<string, string>> {
+export async function calculateIndicatorsBulk(symbol: string, indicator: string, currDate: string, market?: MarketContext): Promise<Record<string, string>> {
     // 1. Determine data range needed
     // We need enough history to calculate the indicator.
     // 200 SMA needs 200 days + buffer.
@@ -72,7 +74,7 @@ export async function calculateIndicatorsBulk(symbol: string, indicator: string,
     const startDate = formatDate(subDays(parseISO(currDate), 730)); // ~2 years
 
     // 2. Fetch Stock Data (Force JSON format)
-    const stockResponse = (await getStockData(symbol, startDate, endDate, true)) as StockDataResponse;
+    const stockResponse = (await getStockData(symbol, startDate, endDate, market, true)) as StockDataResponse;
     const data = stockResponse.data;
 
     // 3. Prepare data arrays
@@ -174,43 +176,62 @@ export async function calculateIndicatorsBulk(symbol: string, indicator: string,
 /**
  * Get indicator values for a specific window
  */
-export async function getIndicatorsWindow(symbol: string, indicator: string, currDate: string, lookBackDays: number): Promise<string> {
+export async function getIndicatorsWindow(symbol: string, indicator: string, currDate: string, lookBackDays: number, market?: MarketContext): Promise<string> {
     if (!INDICATOR_DESCRIPTIONS[indicator]) {
         throw new Error(`Indicator ${indicator} is not supported.`);
     }
 
     try {
         // Calculate bulk
-        const indicatorData = await calculateIndicatorsBulk(symbol, indicator, currDate);
+        const indicatorData = await calculateIndicatorsBulk(symbol, indicator, currDate, market);
 
         // Generate date range
         const endDateDt = parseISO(currDate);
         const startDateDt = subDays(endDateDt, lookBackDays);
 
-        let resultStr = "";
-        let currentDt = endDateDt; // Start from end (newest) to match Python output usually?
-        // Python output: "date: value\n"
-        // The Python code iterates: while current_dt >= before (descending order)
+        if (ENV.DATA_FORMAT_INDICATOR === "csv") {
+            let resultStr = "";
+            let currentDt = endDateDt; // Start from end (newest) to match Python output usually?
+            // Python output: "date: value\n"
+            // The Python code iterates: while current_dt >= before (descending order)
 
-        while (currentDt >= startDateDt) {
-            const dateStr = formatDate(currentDt);
+            while (currentDt >= startDateDt) {
+                const dateStr = formatDate(currentDt);
 
-            // Check if we have data
-            let value = "N/A";
-            if (indicatorData[dateStr]) {
-                value = indicatorData[dateStr];
-            } else {
-                // Check if it's a weekend?
-                // For now just N/A
-                value = "N/A: Not a trading day (weekend or holiday)";
+                // Check if we have data
+                let value = "N/A";
+                if (indicatorData[dateStr]) {
+                    value = indicatorData[dateStr];
+                } else {
+                    // Check if it's a weekend?
+                    // For now just N/A
+                    value = "N/A: Not a trading day (weekend or holiday)";
+                }
+
+                resultStr += `${dateStr}: ${value}\n`;
+                currentDt = subDays(currentDt, 1);
             }
 
-            resultStr += `${dateStr}: ${value}\n`;
-            currentDt = subDays(currentDt, 1);
+            const description = INDICATOR_DESCRIPTIONS[indicator];
+            return `## ${indicator} values from ${formatDate(startDateDt)} to ${currDate}:\n\n${resultStr}\n\n${description}`;
+        } else {
+            // Default to JSON
+            const data: { date: string; value: string }[] = [];
+            let currentDt = endDateDt;
+            while (currentDt >= startDateDt) {
+                const dateStr = formatDate(currentDt);
+                const value = indicatorData[dateStr] || "N/A";
+                data.push({ date: dateStr, value });
+                currentDt = subDays(currentDt, 1);
+            }
+            return JSON.stringify({
+                indicator,
+                startDate: formatDate(startDateDt),
+                endDate: currDate,
+                data,
+                description: INDICATOR_DESCRIPTIONS[indicator]
+            });
         }
-
-        const description = INDICATOR_DESCRIPTIONS[indicator];
-        return `## ${indicator} values from ${formatDate(startDateDt)} to ${currDate}:\n\n${resultStr}\n\n${description}`;
     } catch (error: any) {
         console.error(`Error calculating indicator ${indicator}:`, error);
         return `Error calculating ${indicator}: ${error.message}`;
@@ -220,10 +241,17 @@ export async function getIndicatorsWindow(symbol: string, indicator: string, cur
 /**
  * Get single indicator value
  */
-export async function getIndicator(symbol: string, indicator: string, currDate: string): Promise<string> {
+export async function getIndicator(symbol: string, indicator: string, currDate: string, market?: MarketContext): Promise<string> {
     try {
-        const data = await calculateIndicatorsBulk(symbol, indicator, currDate);
-        return data[currDate] || "";
+        const data = await calculateIndicatorsBulk(symbol, indicator, currDate, market);
+        const value = data[currDate] || "";
+        
+        if (ENV.DATA_FORMAT_INDICATOR === "csv") {
+            return `${currDate},${value}`;
+        } else {
+            // Default to JSON
+            return JSON.stringify({ date: currDate, value: value });
+        }
     } catch (error) {
         return "";
     }

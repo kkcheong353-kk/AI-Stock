@@ -1,9 +1,9 @@
 // Yahoo Finance Stock Data Implementation
 // Retrieves historical stock data using yahoo-finance2
 
-import yahooFinance from "yahoo-finance2";
 import { ENV } from "@/config";
-import { getFromCache, setCache, formatDate, YahooFinanceDataNotFoundError, YahooFinanceError } from "./yfinance_common";
+import { MarketContext } from "@/types";
+import { getFromCache, setCache, formatDate, YahooFinanceDataNotFoundError, YahooFinanceError, yf } from "./yfinance_common";
 
 // Define interface for the result object to match Alpha Vantage structure
 export interface StockDataPoint {
@@ -20,7 +20,7 @@ export interface StockDataResponse {
     data: StockDataPoint[];
 }
 
-export async function getStockData(symbol: string, startDate: string, endDate: string, forceJson: boolean = false): Promise<string | StockDataResponse> {
+export async function getStockData(symbol: string, startDate: string, endDate: string, market?: MarketContext, forceJson?: boolean): Promise<string | StockDataResponse> {
     const cacheKey = `stock_${symbol}_${startDate}_${endDate}_${forceJson ? "json" : ENV.DATA_FORMAT_STOCK}`;
 
     // 1. Check Cache
@@ -39,9 +39,11 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
             // interval: '1d' // default
         };
 
-        const result = (await yahooFinance.historical(symbol, queryOptions)) as any[];
+        const result = (await yf.chart(symbol, queryOptions)) as any;
 
-        if (!result || result.length === 0) {
+        const quotes = result.quotes as any[];
+
+        if (!quotes || quotes.length === 0) {
             throw new YahooFinanceDataNotFoundError(symbol, `${startDate} to ${endDate}`);
         }
 
@@ -50,7 +52,7 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
         // yahoo-finance2 returns data sorted by date usually, but good to ensure
 
         // Map to standard format
-        const formattedData: StockDataPoint[] = result.map((quote) => ({
+        const formattedData: StockDataPoint[] = quotes.map((quote) => ({
             date: formatDate(quote.date),
             open: quote.open,
             high: quote.high,

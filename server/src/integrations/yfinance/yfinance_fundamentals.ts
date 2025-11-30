@@ -3,8 +3,7 @@
 // Yahoo Finance Fundamentals Implementation
 // Retrieves balance sheet, cash flow, income statement, and insider transactions
 
-import yahooFinance from "yahoo-finance2";
-import { getFromCache, setCache, YahooFinanceError } from "./yfinance_common";
+import { getFromCache, setCache, YahooFinanceError, yf } from "./yfinance_common";
 
 /**
  * Generic helper to fetch fundamental data using quoteSummary
@@ -20,7 +19,7 @@ async function getFundamentalData(symbol: string, query: string | string[], cust
     if (cached) return cached;
 
     try {
-        const result = (await yahooFinance.quoteSummary(symbol, { modules: modules as any })) as any;
+        const result = (await yf.quoteSummary(symbol, { modules: modules as any })) as any;
 
         let data;
         if (isArray) {

@@ -1,8 +1,12 @@
 // Common utilities for Yahoo Finance integration
 // Shared functions for API requests, caching, and data processing
 
+import YahooFinance from "yahoo-finance2";
 import { ENV } from "@/config";
 import { format, parse, isValid } from "date-fns";
+
+// 共享的 YahooFinance 實例
+export const yf = new YahooFinance();
 
 // Error Classes
 export class YahooFinanceError extends Error {

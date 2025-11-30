@@ -8,19 +8,19 @@ export interface VendorFunction {
 // Mapping of methods to their vendor priority order (first in array = highest priority)
 const VENDOR_METHODS: Record<string, string[]> = {
     // core_stock_apis
-    get_stock_data: ["alpha_vantage", "yfinance", "local"],
+    get_stock_data: ["yfinance", "alpha_vantage", "local"],
     // technical_indicators
-    get_indicators: ["alpha_vantage", "yfinance", "local"], // alpha_vantage first since we implemented it
+    get_indicators: ["yfinance", "alpha_vantage", "local"], // yfinance first
     // fundamental_data
-    get_fundamentals: ["alpha_vantage", "openai"],
-    get_balance_sheet: ["alpha_vantage", "yfinance", "local"],
-    get_cashflow: ["alpha_vantage", "yfinance", "local"],
-    get_income_statement: ["alpha_vantage", "yfinance", "local"],
+    get_fundamentals: ["yfinance", "alpha_vantage", "openai"],
+    get_balance_sheet: ["yfinance", "alpha_vantage", "local"],
+    get_cashflow: ["yfinance", "alpha_vantage", "local"],
+    get_income_statement: ["yfinance", "alpha_vantage", "local"],
     // news_data
     get_news: ["alpha_vantage", "openai", "google", "local"],
     get_global_news: ["alpha_vantage", "openai", "local"],
     get_insider_sentiment: ["local"],
-    get_insider_transactions: ["alpha_vantage", "yfinance", "local"],
+    get_insider_transactions: ["yfinance", "alpha_vantage", "local"],
 };
 
 // Vendor implementations registry

@@ -1,0 +1,92 @@
+// Yahoo Finance Stock Data Implementation
+// Retrieves historical stock data using yahoo-finance2
+
+import yahooFinance from "yahoo-finance2";
+import { ENV } from "@/config";
+import { getFromCache, setCache, formatDate, YahooFinanceDataNotFoundError, YahooFinanceError } from "./yfinance_common";
+
+// Define interface for the result object to match Alpha Vantage structure
+export interface StockDataPoint {
+    date: string;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number;
+}
+
+export interface StockDataResponse {
+    symbol: string;
+    data: StockDataPoint[];
+}
+
+export async function getStockData(symbol: string, startDate: string, endDate: string, forceJson: boolean = false): Promise<string | StockDataResponse> {
+    const cacheKey = `stock_${symbol}_${startDate}_${endDate}_${forceJson ? "json" : ENV.DATA_FORMAT_STOCK}`;
+
+    // 1. Check Cache
+    const cachedData = getFromCache<string | StockDataResponse>(cacheKey);
+    if (cachedData) {
+        return cachedData;
+    }
+
+    console.log(`📊 Fetching Yahoo Finance stock data for ${symbol} (${startDate} to ${endDate})`);
+
+    try {
+        // 2. Fetch Data
+        const queryOptions = {
+            period1: startDate,
+            period2: endDate,
+            // interval: '1d' // default
+        };
+
+        const result = (await yahooFinance.historical(symbol, queryOptions)) as any[];
+
+        if (!result || result.length === 0) {
+            throw new YahooFinanceDataNotFoundError(symbol, `${startDate} to ${endDate}`);
+        }
+
+        // 3. Process Data
+        // Filter out any data outside the range (just in case) and format
+        // yahoo-finance2 returns data sorted by date usually, but good to ensure
+
+        // Map to standard format
+        const formattedData: StockDataPoint[] = result.map((quote) => ({
+            date: formatDate(quote.date),
+            open: quote.open,
+            high: quote.high,
+            low: quote.low,
+            close: quote.close,
+            volume: quote.volume,
+        }));
+
+        // 4. Return based on format
+        if (ENV.DATA_FORMAT_STOCK === "csv" && !forceJson) {
+            const header = "date,open,high,low,close,volume";
+            const rows = formattedData.map((d) => `${d.date},${d.open.toFixed(2)},${d.high.toFixed(2)},${d.low.toFixed(2)},${d.close.toFixed(2)},${d.volume}`);
+            const csvString = [header, ...rows].join("\n");
+
+            setCache(cacheKey, csvString);
+            return csvString;
+        } else {
+            // JSON format
+            const response: StockDataResponse = {
+                symbol: symbol,
+                data: formattedData,
+            };
+
+            setCache(cacheKey, response);
+            return response;
+        }
+    } catch (error: any) {
+        if (error instanceof YahooFinanceError) {
+            throw error;
+        }
+        // Handle yahoo-finance2 specific errors if needed
+        if (error.message && error.message.includes("Not Found")) {
+            throw new YahooFinanceDataNotFoundError(symbol);
+        }
+
+        console.error(`Yahoo Finance API Error for ${symbol}:`, error);
+        throw new YahooFinanceError(`Failed to fetch stock data for ${symbol}: ${error.message}`);
+    }
+}

@@ -55,6 +55,7 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
     const marketDateStr = format(marketTime, "yyyy-MM-dd"); // Local market date only (consistent with marketDate)
     const marketDate = new Date(marketDateStr); // Normalized to midnight (UTC 00:00:00)
     const timeStr = format(marketTime, "HH:mm");
+    const phaseTimestampStr = format(marketTime, "yy-MM-dd_HH:mm");
 
     // 1. Handle 24/7 Markets (Crypto, Commodity)
     if (characteristics.is24x7) {
@@ -66,7 +67,7 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
             tradingDateStr,
             marketDate,
             marketDateStr,
-            phaseTimestamp: timeStr,
+            phaseTimestamp: phaseTimestampStr,
             description: "24/7 Market",
             cacheTTL: 5 * 60 * 1000, // 5 minutes fixed TTL
             config: MARKET_CONFIGS[marketType],
@@ -158,7 +159,7 @@ export function getMarketPhase(marketType: MarketType, analysisTime: Date): Mark
         tradingDateStr,
         marketDate,
         marketDateStr,
-        phaseTimestamp: timeStr,
+        phaseTimestamp: phaseTimestampStr,
         description,
         cacheTTL,
         config: MARKET_CONFIGS[marketType],

@@ -20,6 +20,7 @@ export const AnalysisRequestSchema = new mongoose.Schema(
                 id: { type: String, required: true },
                 label: { type: String, required: true },
                 description: { type: String },
+                analysisType: { type: String }, // For matching with Report Collection
                 status: { type: String },
                 params: {
                     // Step parameters (e.g., round number for debates)

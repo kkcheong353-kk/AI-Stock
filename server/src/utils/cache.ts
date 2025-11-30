@@ -241,7 +241,7 @@ function _buildCacheDirPath(marketType: string, ticker: string, tradingDateStr: 
 function _buildCacheFilePath(marketType: string, ticker: string, tradingDateStr: string, phaseTimestamp: string, phase: string, analysisType: string, round?: number): string {
     const roundSuffix = round !== undefined ? `_round${round}` : "";
     // Include phaseTimestamp in filename to preserve all versions (e.g., _0930, _1600)
-    const timestampSuffix = `_${phaseTimestamp.replace(":", "")}`;
+    const timestampSuffix = `_${phaseTimestamp.replace(/[:\-]/g, "")}`;
 
     const dirPath = _buildCacheDirPath(marketType, ticker, tradingDateStr, phase);
     return path.join(dirPath, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);

@@ -136,6 +136,10 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
     const startTime = Date.now();
 
     try {
+        // 檢查 stockData 是否為 CSV 格式（基於環境變數）
+        const isCsvStockData = ENV.DATA_FORMAT_STOCK === "csv";
+        const isCsvIndicatorData = ENV.DATA_FORMAT_INDICATOR === "csv";
+
         // 如果沒有數據（既不是完整快取，也不是 Early Save），從 API 獲取
         if (!stockData || !indicators) {
             // 預先獲取所有需要的數據
@@ -159,7 +163,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 end_date: dateStr,
                 market: market,
             });
-            stockData = normalizeLineEndings(stockData);
+            // stockData = typeof stockData === "string" ? normalizeLineEndings(stockData) : stockData;
             console.log(`📊 Stock data result (first 50 chars): ${String(stockData).slice(0, 50)}...`);
 
             console.log(`📊 Fetching technical indicators for ${ticker}`);
@@ -185,54 +189,54 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                 }
             };
 
-            // 分離指標列表:普通指標並行,BBANDS 相關順序
+            // 分離指標列表:普通指標並行,需要順序執行的指標 (如 BBANDS, MACD 等)
             // 根據市場類別調整指標列表
             let normalIndicators: string[];
-            let bbandsIndicators: string[];
+            let sequentialIndicators: string[];
 
             if (market.config.category === "stock") {
                 // 股票市場指標
                 //normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
                 normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "rsi", "atr", "vwma"];
                 // normalIndicators = [];
-                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
-                // bbandsIndicators = [];
+                sequentialIndicators = ["boll", "boll_ub", "boll_lb", "macd", "macds", "macdh"];
+                // sequentialIndicators = [];
             } else if (market.config.category === "commodity") {
                 // 商品市場指標 - 可能更關注波動性和趨勢
-                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr"];
-                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "rsi", "atr", "vwma"];
+                sequentialIndicators = ["boll", "boll_ub", "boll_lb", "macd", "macds", "macdh"];
             } else if (market.config.category === "crypto") {
                 // 加密貨幣市場指標 - 可能更關注波動性和成交量
-                normalIndicators = ["close_50_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
-                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+                normalIndicators = ["close_50_sma", "close_10_ema", "rsi", "atr", "vwma"];
+                sequentialIndicators = ["boll", "boll_ub", "boll_lb", "macd", "macds", "macdh"];
             } else {
                 // 默認使用股票指標
-                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "macd", "macds", "macdh", "rsi", "atr", "vwma"];
-                bbandsIndicators = ["boll", "boll_ub", "boll_lb"];
+                normalIndicators = ["close_50_sma", "close_200_sma", "close_10_ema", "rsi", "atr", "vwma"];
+                sequentialIndicators = ["boll", "boll_ub", "boll_lb", "macd", "macds", "macdh"];
             }
 
-            // 動態生成指標列表,基於 normalIndicators 和 bbandsIndicators 的順序
-            const indicatorList = [...normalIndicators, ...bbandsIndicators];
+            // 動態生成指標列表,基於 normalIndicators 和 sequentialIndicators 的順序
+            const indicatorList = [...normalIndicators, ...sequentialIndicators];
 
             // 1. 先並行執行普通指標並等待完成
             const normalPromises = normalIndicators.map((indicator) => fetchIndicator(indicator, ticker, dateStr, lookBackDays, market));
             const indicatorResults = await Promise.all(normalPromises);
             console.log(`✅ Completed fetching ${normalIndicators.length} normal indicators`);
 
-            // 2. 再順序執行 BBANDS 相關指標(實際上只調用一次,但返回三個結果)
-            const bbandsResults = [];
-            for (const indicator of bbandsIndicators) {
+            // 2. 再順序執行需要順序執行的指標 (實際上只調用一次,但返回多個結果)
+            const sequentialResults = [];
+            for (const indicator of sequentialIndicators) {
                 const result = await fetchIndicator(indicator, ticker, dateStr, lookBackDays, market);
-                bbandsResults.push(result);
+                sequentialResults.push(result);
             }
-            console.log(`✅ Completed fetching ${bbandsIndicators.length} BBANDS indicators`);
+            console.log(`✅ Completed fetching ${sequentialIndicators.length} sequential indicators`);
 
             // 3. 合併所有結果
-            indicatorResults.push(...bbandsResults);
+            indicatorResults.push(...sequentialResults);
 
             // 檢查 indicators 是否為 CSV 格式(基於環境變數)
-            const isCsvIndicatorData = ENV.DATA_FORMAT_INDICATOR === "csv";
-            console.info("isCsvIndicatorData", isCsvIndicatorData, ENV.DATA_FORMAT_INDICATOR);
+            // const isCsvIndicatorData = ENV.DATA_FORMAT_INDICATOR === "csv";
+            // console.info("isCsvIndicatorData", isCsvIndicatorData, ENV.DATA_FORMAT_INDICATOR);
 
             indicators = indicatorResults
                 .map((result, index) => {
@@ -240,13 +244,16 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                     return `${indicatorList[index].trim()}:\n${isCsvIndicatorData ? processedResult : cleanJsonString(processedResult)}`;
                 })
                 .join("\n\n---\n\n");
-            indicators = normalizeLineEndings(indicators);
+            //indicators = normalizeLineEndings(indicators);
 
             console.log(`📊 Technical indicators fetched for ${indicatorList.length} indicators`);
             console.log(`📊 Indicators preview (first 100 chars): ${indicators.slice(0, 100)}...`);
 
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
+
+            stockData = typeof stockData === "string" ? normalizeLineEndings(stockData) : JSON.stringify(stockData);
+            indicators = typeof indicators === "string" ? normalizeLineEndings(indicators) : indicators;
 
             // Early Save to DB and Report File
             const partialResult = {
@@ -260,8 +267,8 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
                     avgLogprobs: 0,
                 },
                 rawData: {
-                    stockData: typeof stockData === "string" ? stockData : JSON.stringify(stockData),
-                    indicators: typeof indicators === "string" ? indicators : indicators,
+                    stockData, //: typeof stockData === "string" ? normalizeLineEndings(stockData) : JSON.stringify(stockData),
+                    indicators, //: typeof indicators === "string" ? indicators : indicators,
                 },
             };
             await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
@@ -275,18 +282,18 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             // ticker,
             // dateStr: dateStr,
             // timestamp: new Date().toISOString(),
-            stockData: typeof stockData === "string" ? stockData : JSON.stringify(stockData),
-            indicators: typeof indicators === "string" ? indicators : indicators,
+            stockData, //: typeof stockData === "string" ? stockData : JSON.stringify(stockData),
+            indicators, //: typeof indicators === "string" ? indicators : indicators,
         };
-
-        // 檢查 stockData 是否為 CSV 格式（基於環境變數）
-        const isCsvStockData = ENV.DATA_FORMAT_STOCK === "csv";
 
         // 立即清理市場數據以減少 token 使用量
         // 對於 CSV 數據，保持換行符以維持格式
         if (!isCsvStockData) {
             marketData.stockData = cleanJsonString(marketData.stockData);
         }
+        // if (!isCsvIndicatorData) {
+        //     marketData.indicators = cleanJsonString(marketData.indicators);
+        // }
 
         console.log(`🧹 Cleaned stock data length: ${marketData.stockData.length}`);
         console.log(`🧹 Cleaned indicators length: ${marketData.indicators.length}`);

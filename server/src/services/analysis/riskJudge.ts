@@ -2,7 +2,7 @@
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
@@ -26,7 +26,8 @@ export const riskJudge = async (ctx: AnalysisContext, step: WorkflowStep): Promi
         return cachedResult!;
     }
 
-    if (ENV.VIRTUAL_MODE_RISK_JUDGE) {
+    const virtualModeRiskJudge = await getConfigValue<boolean>("VIRTUAL_MODE_RISK_JUDGE");
+    if (virtualModeRiskJudge) {
         console.log(`⚖️ Starting risk judge for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

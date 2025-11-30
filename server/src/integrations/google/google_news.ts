@@ -5,7 +5,7 @@ import * as cheerio from "cheerio";
 import Parser from "rss-parser";
 import { globalCache } from "../common/cache";
 import { MarketContext } from "@/types";
-import { ENV } from "@/config/env";
+import { getConfigValue } from "@/config/env";
 
 // Multiple selector strategies for resilience against HTML changes
 const SELECTORS = {
@@ -277,7 +277,8 @@ export async function getNewsFromHTML(query: string, startDate: string, endDate:
     const newsResults: NewsResult[] = [];
     let page = 0;
 
-    while (page < ENV.GOOGLE_NEWS_MAX_PAGES) {
+    const maxPages = await getConfigValue<number>("GOOGLE_NEWS_MAX_PAGES");
+    while (page < maxPages) {
         const offset = page * 10;
 
         let tbsParams = `cdr:1,cd_min:${formattedStartDate}`;
@@ -342,8 +343,8 @@ export async function getNewsFromHTML(query: string, startDate: string, endDate:
 
             page++;
 
-            if (page >= ENV.GOOGLE_NEWS_MAX_PAGES) {
-                console.log(`📰 Reached maximum pages limit (${ENV.GOOGLE_NEWS_MAX_PAGES})`);
+            if (page >= maxPages) {
+                console.log(`📰 Reached maximum pages limit (${maxPages})`);
                 break;
             }
         } catch (error) {
@@ -360,7 +361,7 @@ export async function getNewsFromHTML(query: string, startDate: string, endDate:
  */
 async function fetchNewsCommon(query: string, startDate: string, endDate: string, cacheKey: string, limit?: number): Promise<string> {
     // Check cache
-    const cached = globalCache.get(cacheKey);
+    const cached = await globalCache.get(cacheKey);
     if (cached) {
         console.log(`💾 Cache hit for "${query}"`);
         return cached as string;

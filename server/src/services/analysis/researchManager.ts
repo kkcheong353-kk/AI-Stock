@@ -2,7 +2,7 @@
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { getReportFromWorkflow, getDebateHistory } from "@/services/workflow";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
@@ -24,7 +24,8 @@ export const researchManager = async (ctx: AnalysisContext, step: WorkflowStep):
         return cachedResult!;
     }
 
-    if (ENV.VIRTUAL_MODE_RESEARCH_MANAGER) {
+    const virtualModeResearchManager = await getConfigValue<boolean>("VIRTUAL_MODE_RESEARCH_MANAGER");
+    if (virtualModeResearchManager) {
         console.log(`🤖 Starting research manager for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

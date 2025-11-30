@@ -1,21 +1,9 @@
 ﻿import { AnalysisContext, WorkflowStep, AnalysisResult } from "@/types";
-import {
-    analyzeMarket,
-    analyzeNews,
-    analyzeFundamentals,
-    analyzeBull,
-    analyzeBear,
-    researchManager,
-    trader,
-    analyzeRisky,
-    analyzeSafe,
-    analyzeNeutral,
-    riskJudge,
-} from "@/services/analysis";
-import { ENV } from "@/config";
+import { analyzeMarket, analyzeNews, analyzeFundamentals, analyzeBull, analyzeBear, researchManager, trader, analyzeRisky, analyzeSafe, analyzeNeutral, riskJudge } from "@/services/analysis";
+import { getConfigValue } from "@/config";
 
 // Helper to generate workflow steps
-export function generateWorkflow(marketType: string): WorkflowStep[] {
+export async function generateWorkflow(marketType: string): Promise<WorkflowStep[]> {
     const steps: WorkflowStep[] = [];
 
     // Handler mapping for each analysis type
@@ -64,7 +52,8 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
     });
 
     // Step 4: Bull/Bear Debate (multiple rounds)
-    for (let round = 1; round <= ENV.MAX_DEBATE_ROUNDS; round++) {
+    const maxDebateRounds = await getConfigValue<number>("MAX_DEBATE_ROUNDS");
+    for (let round = 1; round <= maxDebateRounds; round++) {
         steps.push({
             id: `bull_round_${round}`,
             label: `Bull Analysis Round ${round}`,
@@ -104,7 +93,8 @@ export function generateWorkflow(marketType: string): WorkflowStep[] {
     });
 
     // Step 7: Risk Analysis Debate (multiple rounds)
-    for (let round = 1; round <= ENV.MAX_RISK_DEBATE_ROUNDS; round++) {
+    const maxRiskDebateRounds = await getConfigValue<number>("MAX_RISK_DEBATE_ROUNDS");
+    for (let round = 1; round <= maxRiskDebateRounds; round++) {
         steps.push({
             id: `risky_round_${round}`,
             label: `Risky Analyst Round ${round}`,

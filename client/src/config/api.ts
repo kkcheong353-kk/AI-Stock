@@ -23,6 +23,13 @@ export const API_ENDPOINTS = {
     AUTH_RESET_PASSWORD: (token: string) => `/api/auth/reset-password/${token}`,
     AUTH_ME: "/api/auth/me",
     AUTH_PROFILE: "/api/auth/profile",
+
+    // Config Endpoints
+    APP_CONFIG: "/api/app-config",
+    APP_CONFIG_SECTION: (section: string) => `/api/app-config/${section}`,
+    APP_CONFIG_API_KEYS: "/api/app-config/api-keys",
+    APP_CONFIG_RESET: "/api/app-config/reset",
+    USER_CONFIG: "/api/user-config",
 } as const;
 
 // API 超時設定（毫秒）

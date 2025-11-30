@@ -15,7 +15,7 @@ async function getFundamentalData(symbol: string, query: string | string[], cust
     const suffix = customCacheSuffix || (isArray ? modules.join("_") : query);
     const cacheKey = `fund_${symbol}_${suffix}`;
 
-    const cached = getFromCache(cacheKey);
+    const cached = await getFromCache(cacheKey);
     if (cached) return cached;
 
     try {

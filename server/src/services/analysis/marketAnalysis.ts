@@ -2,7 +2,7 @@
 import { getStockDataTool, getIndicatorsTool } from "@/services/tools";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse, MarketContext } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, normalizeLineEndings, cleanJsonString, formatDateToString } from "@/utils";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
@@ -31,7 +31,7 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         stockData = rawData.stockData;
         indicators = rawData.indicators;
         existingReportId = cachedResult?.reportId; // 取得現有報告 ID
-        
+
         // 確保 Early Save 的數據有對應的報告 ID
         if (!existingReportId) {
             console.warn(`⚠️ Early Save cache found but missing reportId for ${ticker} on ${dateStr}, will refetch data`);
@@ -41,7 +41,8 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
         }
     }
 
-    if (ENV.VIRTUAL_MODE_MARKET) {
+    const virtualModeMarket = await getConfigValue<boolean>("VIRTUAL_MODE_MARKET");
+    if (virtualModeMarket) {
         console.log(`📈 Starting market analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
@@ -147,8 +148,10 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
 
     try {
         // 檢查 stockData 是否為 CSV 格式（基於環境變數）
-        const isCsvStockData = ENV.DATA_FORMAT_STOCK === "csv";
-        const isCsvIndicatorData = ENV.DATA_FORMAT_INDICATOR === "csv";
+        const dataFormatStock = await getConfigValue<string>("DATA_FORMAT_STOCK");
+        const dataFormatIndicator = await getConfigValue<string>("DATA_FORMAT_INDICATOR");
+        const isCsvStockData = dataFormatStock === "csv";
+        const isCsvIndicatorData = dataFormatIndicator === "csv";
 
         // 如果沒有數據（既不是完整快取，也不是 Early Save），從 API 獲取
         if (!stockData || !indicators) {
@@ -157,14 +160,15 @@ export const analyzeMarket = async (ctx: AnalysisContext, step: WorkflowStep): P
             console.log(`📊 Starting data fetch for ${ticker} on ${dateStr}`);
 
             // 計算往前 N 個月的開始日期
+            const marketDataLookbackMonths = await getConfigValue<number>("MARKET_DATA_LOOKBACK_MONTHS");
             const startDate = new Date(market.marketDate);
-            startDate.setMonth(startDate.getMonth() - ENV.MARKET_DATA_LOOKBACK_MONTHS);
+            startDate.setMonth(startDate.getMonth() - marketDataLookbackMonths);
             const startDateStr = formatDateToString(startDate);
 
             // 精準計算實際的天數差（考慮月份天數變化）
             const lookBackDays = Math.floor((market.marketDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24));
 
-            console.log(`📊 Calculated look_back_days: ${lookBackDays} (based on ${ENV.MARKET_DATA_LOOKBACK_MONTHS} months)`);
+            console.log(`📊 Calculated look_back_days: ${lookBackDays} (based on ${marketDataLookbackMonths} months)`);
 
             console.log(`📊 Fetching stock data for ${ticker} from ${startDateStr} to ${dateStr}`);
             stockData = await getStockDataTool.invoke({

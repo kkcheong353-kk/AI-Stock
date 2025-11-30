@@ -2,7 +2,7 @@
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 export const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
@@ -22,7 +22,8 @@ export const analyzeBull = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         return cachedResult!;
     }
 
-    if (ENV.VIRTUAL_MODE_BULL) {
+    const virtualModeBull = await getConfigValue<boolean>("VIRTUAL_MODE_BULL");
+    if (virtualModeBull) {
         console.log(`🐂 Starting bull analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

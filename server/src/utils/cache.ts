@@ -2,7 +2,7 @@ import fs from "fs";
 import path from "path";
 import { AnalysisResult, MarketContext, ProposalType } from "@/types";
 import { AnalysisReport } from "@/models/AnalysisReport";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 // ============================================================================
 // Public API
@@ -14,14 +14,16 @@ import { ENV } from "@/config";
  */
 export async function getAnalysisCache(market: MarketContext, ticker: string, analysisType: string, round?: number): Promise<AnalysisResult | null> {
     try {
+        const usePhaseSeparation = await getConfigValue<boolean>("CACHE_USE_PHASE_SEPARATION");
+
         // 1. Try file cache first (faster)
-        const fileResult = _getFromFile(market, ticker, analysisType, round);
+        const fileResult = _getFromFile(market, ticker, analysisType, usePhaseSeparation, round);
         if (fileResult) {
             return fileResult;
         }
 
         // 2. Fallback to MongoDB
-        const mongoResult = await _getFromMongoDB(market, ticker, analysisType, round);
+        const mongoResult = await _getFromMongoDB(market, ticker, analysisType, usePhaseSeparation, round);
         if (mongoResult) {
             return mongoResult;
         }
@@ -52,18 +54,19 @@ export async function saveAnalysisCache(
 ): Promise<string> {
     const round = options?.round;
     let reportId: string;
+    const usePhaseSeparation = await getConfigValue<boolean>("CACHE_USE_PHASE_SEPARATION");
 
     if (options?.reportId) {
         // Update existing report
         reportId = options.reportId;
         await _updateInMongoDB(reportId, result);
         result.reportId = reportId;
-        _updateInFile(market, ticker, analysisType, result, round);
+        _updateInFile(market, ticker, analysisType, result, usePhaseSeparation, round);
     } else {
         // Create new report
-        reportId = await _saveToMongoDB(market, ticker, analysisType, result, round);
+        reportId = await _saveToMongoDB(market, ticker, analysisType, result, usePhaseSeparation, round);
         result.reportId = reportId;
-        _saveToFile(market, ticker, analysisType, result, round);
+        _saveToFile(market, ticker, analysisType, result, usePhaseSeparation, round);
     }
 
     return reportId;
@@ -73,11 +76,11 @@ export async function saveAnalysisCache(
 // Internal Helpers - Read Operations
 // ============================================================================
 
-function _getFromFile(market: MarketContext, ticker: string, analysisType: string, round?: number): AnalysisResult | null {
+function _getFromFile(market: MarketContext, ticker: string, analysisType: string, usePhaseSeparation: boolean, round?: number): AnalysisResult | null {
     const { tradingDateStr, cacheTTL, marketType, phase } = market;
 
-    // Determine directory path based on ENV config
-    const dirPath = _buildCacheDirPath(marketType, ticker, tradingDateStr, phase);
+    // Determine directory path based on config
+    const dirPath = _buildCacheDirPath(marketType, ticker, tradingDateStr, phase, usePhaseSeparation);
 
     if (!fs.existsSync(dirPath)) {
         return null;
@@ -109,22 +112,22 @@ function _getFromFile(market: MarketContext, ticker: string, analysisType: strin
     }
 
     const cachedData = JSON.parse(fs.readFileSync(latestFile, "utf-8"));
-    const phaseInfo = ENV.CACHE_USE_PHASE_SEPARATION ? ` (${phase})` : "";
+    const phaseInfo = usePhaseSeparation ? ` (${phase})` : "";
     console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr}${phaseInfo} from file: ${files[0]}`);
     return cachedData;
 }
 
-async function _getFromMongoDB(market: MarketContext, ticker: string, analysisType: string, round?: number): Promise<AnalysisResult | null> {
+async function _getFromMongoDB(market: MarketContext, ticker: string, analysisType: string, usePhaseSeparation: boolean, round?: number): Promise<AnalysisResult | null> {
     const { tradingDate, tradingDateStr, cacheTTL, phase } = market;
 
     const query: any = {
         ticker,
-        tradingDate,  // Use Date object to match the index
+        tradingDate, // Use Date object to match the index
         analysisType,
     };
 
-    // Conditionally add marketPhase to query based on ENV config
-    if (ENV.CACHE_USE_PHASE_SEPARATION) {
+    // Conditionally add marketPhase to query based on config
+    if (usePhaseSeparation) {
         query.marketPhase = phase;
     }
 
@@ -146,7 +149,7 @@ async function _getFromMongoDB(market: MarketContext, ticker: string, analysisTy
         return null;
     }
 
-    const phaseInfo = ENV.CACHE_USE_PHASE_SEPARATION ? ` (${phase})` : "";
+    const phaseInfo = usePhaseSeparation ? ` (${phase})` : "";
     console.log(`📂 Found cached ${analysisType} analysis for ${ticker} on ${tradingDateStr}${phaseInfo} (phaseTimestamp: ${report.phaseTimestamp}) from MongoDB`);
     const result = {
         content: report.content,
@@ -163,9 +166,9 @@ async function _getFromMongoDB(market: MarketContext, ticker: string, analysisTy
 // Internal Helpers - Write Operations
 // ============================================================================
 
-function _saveToFile(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, round?: number): void {
+function _saveToFile(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, usePhaseSeparation: boolean, round?: number): void {
     const { tradingDateStr, marketType, phaseTimestamp, phase } = market;
-    const cacheFilePath = _buildCacheFilePath(marketType, ticker, tradingDateStr, phaseTimestamp, phase, analysisType, round);
+    const cacheFilePath = _buildCacheFilePath(marketType, ticker, tradingDateStr, phaseTimestamp, phase, analysisType, usePhaseSeparation, round);
     const cacheDir = path.dirname(cacheFilePath);
 
     if (!fs.existsSync(cacheDir)) {
@@ -173,11 +176,11 @@ function _saveToFile(market: MarketContext, ticker: string, analysisType: string
     }
 
     fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), "utf-8");
-    const phaseInfo = ENV.CACHE_USE_PHASE_SEPARATION ? ` (${phase})` : "";
+    const phaseInfo = usePhaseSeparation ? ` (${phase})` : "";
     console.log(`💾 Cached ${analysisType} analysis for ${ticker} on ${tradingDateStr}${phaseInfo} (${phaseTimestamp})${round !== undefined ? ` (round ${round})` : ""}`);
 }
 
-async function _saveToMongoDB(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, round?: number): Promise<string> {
+async function _saveToMongoDB(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, usePhaseSeparation: boolean, round?: number): Promise<string> {
     const { tradingDate, tradingDateStr, marketDate, marketDateStr, marketType, phaseTimestamp, phase } = market;
 
     const reportData = {
@@ -209,7 +212,7 @@ async function _saveToMongoDB(market: MarketContext, ticker: string, analysisTyp
     //     round: round || null,
     // };
 
-    // if (ENV.CACHE_USE_PHASE_SEPARATION) {
+    // if (usePhaseSeparation) {
     //     query.marketPhase = phase;
     // }
 
@@ -249,9 +252,9 @@ async function _updateInMongoDB(reportId: string, result: AnalysisResult): Promi
     console.log(`💾 Updated report ${reportId} in MongoDB`);
 }
 
-function _updateInFile(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, round?: number): void {
+function _updateInFile(market: MarketContext, ticker: string, analysisType: string, result: AnalysisResult, usePhaseSeparation: boolean, round?: number): void {
     const { tradingDateStr, marketType, phaseTimestamp, phase } = market;
-    const cacheFilePath = _buildCacheFilePath(marketType, ticker, tradingDateStr, phaseTimestamp, phase, analysisType, round);
+    const cacheFilePath = _buildCacheFilePath(marketType, ticker, tradingDateStr, phaseTimestamp, phase, analysisType, usePhaseSeparation, round);
     const cacheDir = path.dirname(cacheFilePath);
 
     if (!fs.existsSync(cacheDir)) {
@@ -259,7 +262,7 @@ function _updateInFile(market: MarketContext, ticker: string, analysisType: stri
     }
 
     fs.writeFileSync(cacheFilePath, JSON.stringify(result, null, 2), "utf-8");
-    const phaseInfo = ENV.CACHE_USE_PHASE_SEPARATION ? ` (${phase})` : "";
+    const phaseInfo = usePhaseSeparation ? ` (${phase})` : "";
     console.log(`💾 Updated ${analysisType} analysis cache for ${ticker} on ${tradingDateStr}${phaseInfo} (${phaseTimestamp})${round !== undefined ? ` (round ${round})` : ""}`);
 }
 
@@ -267,20 +270,29 @@ function _updateInFile(market: MarketContext, ticker: string, analysisType: stri
 // Internal Helpers - Utilities
 // ============================================================================
 
-function _buildCacheDirPath(marketType: string, ticker: string, tradingDateStr: string, phase: string): string {
-    // Conditionally include phase directory based on ENV config
-    if (ENV.CACHE_USE_PHASE_SEPARATION) {
+function _buildCacheDirPath(marketType: string, ticker: string, tradingDateStr: string, phase: string, usePhaseSeparation: boolean): string {
+    // Conditionally include phase directory based on config
+    if (usePhaseSeparation) {
         return path.join(__dirname, "..", "..", "logs", marketType, ticker, tradingDateStr, phase);
     } else {
         return path.join(__dirname, "..", "..", "logs", marketType, ticker, tradingDateStr);
     }
 }
 
-function _buildCacheFilePath(marketType: string, ticker: string, tradingDateStr: string, phaseTimestamp: string, phase: string, analysisType: string, round?: number): string {
+function _buildCacheFilePath(
+    marketType: string,
+    ticker: string,
+    tradingDateStr: string,
+    phaseTimestamp: string,
+    phase: string,
+    analysisType: string,
+    usePhaseSeparation: boolean,
+    round?: number
+): string {
     const roundSuffix = round !== undefined ? `_round${round}` : "";
     // Include phaseTimestamp in filename to preserve all versions (e.g., _0930, _1600)
     const timestampSuffix = `_${phaseTimestamp.replace(/[:\-]/g, "")}`;
 
-    const dirPath = _buildCacheDirPath(marketType, ticker, tradingDateStr, phase);
+    const dirPath = _buildCacheDirPath(marketType, ticker, tradingDateStr, phase, usePhaseSeparation);
     return path.join(dirPath, `${analysisType}_report${roundSuffix}${timestampSuffix}.json`);
 }

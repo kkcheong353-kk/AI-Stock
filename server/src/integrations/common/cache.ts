@@ -1,4 +1,4 @@
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 /**
  * Generic in-memory cache for integration data
@@ -13,7 +13,8 @@ class IntegrationCache<T = any> {
      * @param expiryMs Cache expiration time in milliseconds (default: ENV.API_CACHE_EXPIRY_MS)
      * @param cleanupIntervalMs Interval for periodic cleanup in milliseconds (default: 10 minutes)
      */
-    constructor(expiryMs: number = ENV.API_CACHE_EXPIRY_MS, cleanupIntervalMs: number = 10 * 60 * 1000) {
+    //constructor(expiryMs: number = ENV.API_CACHE_EXPIRY_MS, cleanupIntervalMs: number = 10 * 60 * 1000) {
+    constructor(expiryMs: number = 5 * 60 * 1000, cleanupIntervalMs: number = 10 * 60 * 1000) {
         this.cache = new Map<string, { data: T; timestamp: number }>();
         this.expiryMs = expiryMs;
 
@@ -24,10 +25,13 @@ class IntegrationCache<T = any> {
     /**
      * Get data from cache if valid
      */
-    public get(key: string): T | null {
+    public async get(key: string): Promise<T | null> {
         const cached = this.cache.get(key);
         if (cached) {
-            if (Date.now() - cached.timestamp < this.expiryMs) {
+            // Get dynamic expiry
+            const expiryMs = await this.getExpiryMs();
+
+            if (Date.now() - cached.timestamp < expiryMs) {
                 console.log(`🔄 Using cached data for ${key}`);
                 return cached.data;
             } else {
@@ -77,13 +81,25 @@ class IntegrationCache<T = any> {
     }
 
     /**
+     * Helper to get expiry time from config or fallback
+     */
+    private async getExpiryMs(): Promise<number> {
+        try {
+            return await getConfigValue<number>("API_CACHE_EXPIRY_MS");
+        } catch (e) {
+            return this.expiryMs; // Fallback to constructor value
+        }
+    }
+
+    /**
      * Remove expired entries
      */
-    private clearExpired(): void {
+    private async clearExpired(): Promise<void> {
         const now = Date.now();
+        const expiryMs = await this.getExpiryMs();
         let expiredCount = 0;
         for (const [key, value] of this.cache.entries()) {
-            if (now - value.timestamp > this.expiryMs) {
+            if (now - value.timestamp > expiryMs) {
                 this.cache.delete(key);
                 expiredCount++;
             }

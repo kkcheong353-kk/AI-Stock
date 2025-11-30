@@ -58,6 +58,54 @@ export const ENV = {
 // Type helpers
 export type EnvKey = keyof typeof ENV;
 
+// Helper to get dynamic configuration value (Prioritize AppConfig, fallback to ENV)
+import { AppConfigService } from "@/services/config/AppConfigService";
+
+export async function getConfigValue<T = any>(key: string): Promise<T> {
+    try {
+        const config = await AppConfigService.getConfig();
+
+        // Map ENV keys to AppConfig paths
+        const mapping: Record<string, any> = {
+            MAX_DEBATE_ROUNDS: config.analysisParams.maxDebateRounds,
+            MAX_RISK_DEBATE_ROUNDS: config.analysisParams.maxRiskDebateRounds,
+            MARKET_DATA_LOOKBACK_MONTHS: config.analysisParams.marketDataLookbackMonths,
+            COMPANY_NEWS_LOOKBACK_DAYS: config.analysisParams.companyNewsLookbackDays,
+            GLOBAL_NEWS_LOOKBACK_DAYS: config.analysisParams.globalNewsLookbackDays,
+            GOOGLE_NEWS_MAX_PAGES: config.analysisParams.googleNewsMaxPages,
+            DATA_FORMAT_STOCK: config.dataFormats.stock,
+            DATA_FORMAT_INDICATOR: config.dataFormats.indicator,
+            DATA_FORMAT_NEWS: config.dataFormats.news,
+            DATA_FORMAT_FUNDAMENTALS: config.dataFormats.fundamentals,
+            CACHE_USE_PHASE_SEPARATION: config.cacheSettings.usePhaseSeparation,
+            API_CACHE_EXPIRY_MS: config.cacheSettings.apiCacheExpiryMs,
+            ALPHA_API_BASE_URL: config.serverSettings.alphaApiBaseUrl,
+            // Virtual modes
+            VIRTUAL_MODE_MARKET: config.virtualModes.market,
+            VIRTUAL_MODE_NEWS: config.virtualModes.news,
+            VIRTUAL_MODE_FUNDAMENTALS: config.virtualModes.fundamentals,
+            VIRTUAL_MODE_BULL: config.virtualModes.bull,
+            VIRTUAL_MODE_BEAR: config.virtualModes.bear,
+            VIRTUAL_MODE_RESEARCH_MANAGER: config.virtualModes.researchManager,
+            VIRTUAL_MODE_TRADER: config.virtualModes.trader,
+            VIRTUAL_MODE_RISKY: config.virtualModes.risky,
+            VIRTUAL_MODE_SAFE: config.virtualModes.safe,
+            VIRTUAL_MODE_NEUTRAL: config.virtualModes.neutral,
+            VIRTUAL_MODE_RISK_JUDGE: config.virtualModes.riskJudge,
+        };
+
+        if (key in mapping) {
+            return mapping[key] as T;
+        }
+
+        // Fallback to ENV
+        return (ENV as any)[key];
+    } catch (error) {
+        console.warn(`Failed to get dynamic config for ${key}, falling back to ENV`, error);
+        return (ENV as any)[key];
+    }
+}
+
 // Validation helper
 export function validateEnv(): void {
     const requiredVars = ["GOOGLE_GENAI_API_KEY"];
@@ -65,7 +113,7 @@ export function validateEnv(): void {
 
     if (missing.length > 0) {
         console.warn(`⚠️  Warning: Missing required environment variables: ${missing.join(", ")}`);
-        throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+        // throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
     }
 
     // Check optional Alpha Vantage API key (warning only, not required)

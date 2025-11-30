@@ -2,7 +2,7 @@
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { getReportFromWorkflow, getDebateHistory, getLatestReportContent } from "@/services/workflow";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
@@ -22,7 +22,8 @@ export const analyzeSafe = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         return cachedResult!;
     }
 
-    if (ENV.VIRTUAL_MODE_SAFE) {
+    const virtualModeSafe = await getConfigValue<boolean>("VIRTUAL_MODE_SAFE");
+    if (virtualModeSafe) {
         console.log(`🛡️ Starting safe analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

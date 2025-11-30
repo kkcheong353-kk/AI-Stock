@@ -1,7 +1,7 @@
 // Yahoo Finance Stock Data Implementation
 // Retrieves historical stock data using yahoo-finance2
 
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 import { MarketContext } from "@/types";
 import { getFromCache, setCache, formatDate, YahooFinanceDataNotFoundError, YahooFinanceError, yf } from "./yfinance_common";
 
@@ -21,10 +21,11 @@ export interface StockDataResponse {
 }
 
 export async function getStockData(symbol: string, startDate: string, endDate: string, market?: MarketContext, forceJson?: boolean): Promise<string | StockDataResponse> {
-    const cacheKey = `stock_${symbol}_${startDate}_${endDate}_${forceJson ? "json" : ENV.DATA_FORMAT_STOCK}`;
+    const dataFormatStock = await getConfigValue<string>("DATA_FORMAT_STOCK");
+    const cacheKey = `stock_${symbol}_${startDate}_${endDate}_${forceJson ? "json" : dataFormatStock}`;
 
     // 1. Check Cache
-    const cachedData = getFromCache<string | StockDataResponse>(cacheKey);
+    const cachedData = await getFromCache<string | StockDataResponse>(cacheKey);
     if (cachedData) {
         return cachedData;
     }
@@ -62,7 +63,8 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
         }));
 
         // 4. Return based on format
-        if (ENV.DATA_FORMAT_STOCK === "csv" && !forceJson) {
+        const dataFormatStock = await getConfigValue<string>("DATA_FORMAT_STOCK");
+        if (dataFormatStock === "csv" && !forceJson) {
             const header = "date,open,high,low,close,volume";
             const rows = formattedData.map((d) => `${d.date},${d.open.toFixed(2)},${d.high.toFixed(2)},${d.low.toFixed(2)},${d.close.toFixed(2)},${d.volume}`);
             const csvString = [header, ...rows].join("\n");

@@ -1,14 +1,19 @@
 // Common utilities for Alpha Vantage API
 // Shared functions for API requests and data processing
 
-import { ENV } from "@/config";
+import { ENV, getConfigValue } from "@/config";
+import { ApiKeyManager } from "@/services/config/ApiKeyManager";
 
-export function getApiKey(): string {
-    const apiKey = ENV.ALPHA_VANTAGE_API_KEY;
-    if (!apiKey) {
-        throw new Error("ALPHA_VANTAGE_API_KEY environment variable is not set.");
+export async function getApiKey(): Promise<string> {
+    try {
+        return await ApiKeyManager.getNextApiKey("alphaVantage");
+    } catch (error) {
+        // Fallback to ENV if configured (for migration/safety)
+        if (ENV.ALPHA_VANTAGE_API_KEY) {
+            return ENV.ALPHA_VANTAGE_API_KEY;
+        }
+        throw error;
     }
-    return apiKey;
 }
 
 export class AlphaVantageRateLimitError extends Error {
@@ -37,7 +42,7 @@ export async function makeApiRequest(functionName: string, params: Record<string
     const cacheKey = `alpha_vantage:${functionName}_${JSON.stringify(params)}`;
 
     // Check cache
-    const cached = globalCache.get(cacheKey);
+    const cached = await globalCache.get(cacheKey);
     if (cached) {
         return cached;
     }
@@ -46,9 +51,10 @@ export async function makeApiRequest(functionName: string, params: Record<string
     // Create a copy of params to avoid modifying the original
     const apiParams = { ...params };
     apiParams.function = functionName;
-    apiParams.apikey = getApiKey();
+    apiParams.apikey = await getApiKey();
 
-    const url = new URL(ENV.ALPHA_API_BASE_URL);
+    const baseUrl = await getConfigValue<string>("ALPHA_API_BASE_URL");
+    const url = new URL(baseUrl);
     Object.entries(apiParams).forEach(([key, value]) => {
         url.searchParams.append(key, value);
     });

@@ -2,7 +2,7 @@
 // Provides stock data through Alpha Vantage API
 
 import { MarketContext } from "@/types";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 import { makeApiRequest, filterCsvByDateRange } from "./alpha_vantage_common";
 
 /**
@@ -56,14 +56,15 @@ export async function getStock(symbol: string, startDate: string, endDate: strin
     const daysFromTodayToStart = Math.floor((today.getTime() - new Date(startDate).getTime()) / (1000 * 60 * 60 * 24));
     const outputsize = daysFromTodayToStart < 100 ? "compact" : "full";
 
+    const dataFormatStock = await getConfigValue<string>("DATA_FORMAT_STOCK");
     const params = {
         symbol: symbol,
         outputsize: outputsize,
-        datatype: ENV.DATA_FORMAT_STOCK,
+        datatype: dataFormatStock,
     };
 
     // Use free TIME_SERIES_DAILY endpoint instead of premium TIME_SERIES_DAILY_ADJUSTED
-    if (ENV.DATA_FORMAT_STOCK === "csv") {
+    if (dataFormatStock === "csv") {
         const csvData = await makeApiRequest("TIME_SERIES_DAILY", params);
         return filterCsvByDateRange(csvData, startDate, endDate);
     } else {

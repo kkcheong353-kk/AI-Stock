@@ -1,5 +1,5 @@
 import { MarketContext } from "@/types";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 import { makeApiRequest, filterCsvByDateRange } from "./alpha_vantage_common";
 import { INDICATOR_DESCRIPTIONS } from "../common/constants";
 
@@ -126,6 +126,8 @@ export function getIndicator(
         try {
             let data: any;
 
+            const dataFormatIndicator = await getConfigValue<string>("DATA_FORMAT_INDICATOR");
+
             // Get indicator data for the period
             if (indicator === "close_50_sma") {
                 data = await makeApiRequest("SMA", {
@@ -133,7 +135,7 @@ export function getIndicator(
                     interval,
                     time_period: "50",
                     series_type: actualSeriesType,
-                    datatype: ENV.DATA_FORMAT_INDICATOR,
+                    datatype: dataFormatIndicator,
                 });
             } else if (indicator === "close_200_sma") {
                 data = await makeApiRequest("SMA", {
@@ -141,7 +143,7 @@ export function getIndicator(
                     interval,
                     time_period: "200",
                     series_type: actualSeriesType,
-                    datatype: ENV.DATA_FORMAT_INDICATOR,
+                    datatype: dataFormatIndicator,
                 });
             } else if (indicator === "close_10_ema") {
                 data = await makeApiRequest("EMA", {
@@ -149,7 +151,7 @@ export function getIndicator(
                     interval,
                     time_period: "10",
                     series_type: actualSeriesType,
-                    datatype: ENV.DATA_FORMAT_INDICATOR,
+                    datatype: dataFormatIndicator,
                 });
             } else if (["macd", "macds", "macdh"].includes(indicator)) {
                 // 所有 MACD 相關指標都使用同一個 API 調用
@@ -157,7 +159,7 @@ export function getIndicator(
                     symbol: symbol,
                     interval,
                     series_type: actualSeriesType,
-                    datatype: ENV.DATA_FORMAT_INDICATOR,
+                    datatype: dataFormatIndicator,
                 });
             } else if (indicator === "rsi") {
                 data = await makeApiRequest("RSI", {
@@ -165,7 +167,7 @@ export function getIndicator(
                     interval,
                     time_period: timePeriod.toString(),
                     series_type: actualSeriesType,
-                    datatype: ENV.DATA_FORMAT_INDICATOR,
+                    datatype: dataFormatIndicator,
                 });
             } else if (["boll", "boll_ub", "boll_lb"].includes(indicator)) {
                 data = await makeApiRequest("BBANDS", {
@@ -173,19 +175,19 @@ export function getIndicator(
                     interval,
                     time_period: "20",
                     series_type: actualSeriesType,
-                    datatype: ENV.DATA_FORMAT_INDICATOR,
+                    datatype: dataFormatIndicator,
                 });
             } else if (indicator === "atr") {
                 data = await makeApiRequest("ATR", {
                     symbol: symbol,
                     interval,
                     time_period: timePeriod.toString(),
-                    datatype: ENV.DATA_FORMAT_INDICATOR,
+                    datatype: dataFormatIndicator,
                 });
             } else if (indicator === "vwma") {
                 // Alpha Vantage doesn't have direct VWMA, so we'll return an informative message
                 const description = `VWMA calculation requires OHLCV data and is not directly available from Alpha Vantage API.\nThis indicator would need to be calculated from the raw stock data using volume-weighted price averaging.\n\n${INDICATOR_DESCRIPTIONS.vwma}`;
-                if (ENV.DATA_FORMAT_INDICATOR === "csv") {
+                if (dataFormatIndicator === "csv") {
                     resolve(`## VWMA (Volume Weighted Moving Average) for ${symbol}:\n\n${description}`);
                 } else {
                     resolve({
@@ -203,7 +205,7 @@ export function getIndicator(
 
             let result: any;
 
-            if (ENV.DATA_FORMAT_INDICATOR === "csv") {
+            if (dataFormatIndicator === "csv") {
                 // Parse CSV data and extract values for the date range
                 const lines = data.trim().split("\n");
                 if (lines.length < 2) {

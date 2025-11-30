@@ -2,7 +2,7 @@
 // Shared functions for API requests, caching, and data processing
 
 import YahooFinance from "yahoo-finance2";
-import { ENV } from "@/config";
+
 import { format, parse, isValid } from "date-fns";
 import { globalCache } from "../common/cache";
 
@@ -31,8 +31,8 @@ export class YahooFinanceDataNotFoundError extends YahooFinanceError {
 /**
  * Check if cache has valid data for the given key
  */
-export function getFromCache<T>(key: string): T | null {
-    return globalCache.get(`yfinance:${key}`);
+export async function getFromCache<T>(key: string): Promise<T | null> {
+    return await globalCache.get(`yfinance:${key}`);
 }
 
 /**

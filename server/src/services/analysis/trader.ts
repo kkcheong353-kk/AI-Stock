@@ -2,7 +2,7 @@
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult } from "@/utils";
 import { getReportFromWorkflow } from "@/services/workflow";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker, workflow } = ctx;
@@ -21,7 +21,8 @@ export const trader = async (ctx: AnalysisContext, step: WorkflowStep): Promise<
         return cachedResult!;
     }
 
-    if (ENV.VIRTUAL_MODE_TRADER) {
+    const virtualModeTrader = await getConfigValue<boolean>("VIRTUAL_MODE_TRADER");
+    if (virtualModeTrader) {
         console.log(`📈 Starting trader analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

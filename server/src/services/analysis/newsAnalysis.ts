@@ -2,7 +2,7 @@
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString, extractResponseMetadata, formatDateToString } from "@/utils";
 import { getNewsTool, getGlobalNewsTool } from "@/services/tools";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
@@ -31,7 +31,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         companyNews = rawData.companyNews;
         globalNews = rawData.globalNews;
         existingReportId = cachedResult?.reportId; // 取得現有報告 ID
-        
+
         // 確保 Early Save 的數據有對應的報告 ID
         if (!existingReportId) {
             console.warn(`⚠️ Early Save cache found but missing reportId for ${ticker} on ${dateStr}, will refetch data`);
@@ -41,7 +41,8 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
         }
     }
 
-    if (ENV.VIRTUAL_MODE_NEWS) {
+    const virtualModeNews = await getConfigValue<boolean>("VIRTUAL_MODE_NEWS");
+    if (virtualModeNews) {
         console.log(`📰 Starting news analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 
@@ -137,8 +138,9 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
             console.log(`📰 Starting data fetch for ${ticker} on ${dateStr}`);
 
             // 計算往前 N 天的開始日期
+            const companyNewsLookbackDays = await getConfigValue<number>("COMPANY_NEWS_LOOKBACK_DAYS");
             const startDate = new Date(market.marketDate);
-            startDate.setDate(startDate.getDate() - ENV.COMPANY_NEWS_LOOKBACK_DAYS);
+            startDate.setDate(startDate.getDate() - companyNewsLookbackDays);
             const startDateStr = formatDateToString(startDate);
 
             console.log(`📰 Fetching company news for ${ticker} from ${startDateStr} to ${dateStr}`);
@@ -152,10 +154,11 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
             //logger.info(companyNews)
             //logger.info(String(companyNews))
 
-            console.log(`📰 Fetching global news for ${dateStr}, look_back: ${ENV.GLOBAL_NEWS_LOOKBACK_DAYS} days, limit: 10`);
+            const globalNewsLookbackDays = await getConfigValue<number>("GLOBAL_NEWS_LOOKBACK_DAYS");
+            console.log(`📰 Fetching global news for ${dateStr}, look_back: ${globalNewsLookbackDays} days, limit: 10`);
             globalNews = await getGlobalNewsTool.invoke({
                 curr_date: dateStr,
-                look_back_days: ENV.GLOBAL_NEWS_LOOKBACK_DAYS,
+                look_back_days: globalNewsLookbackDays,
                 limit: 10,
             });
             console.log(`📰 Global news result (first 50 chars): ${String(globalNews).slice(0, 50)}...`);

@@ -36,7 +36,7 @@ export const startAnalysis = async (req: Request, res: Response, next: NextFunct
         console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date} (market: ${marketType})`);
 
         // 1. Generate Workflow
-        const workflow = generateWorkflow(marketType);
+        const workflow = await generateWorkflow(marketType);
 
         // 2. Create Request Record
         const analysisRequest = new AnalysisRequest({
@@ -242,7 +242,7 @@ export const retryAnalysis = async (req: Request, res: Response, next: NextFunct
         // 3. Regenerate workflow (to reset step statuses)
         // Note: We regenerate to ensure fresh state, but processAnalysis will hit cache for completed steps
         const marketType = request.marketType as MarketType;
-        const newWorkflow = generateWorkflow(marketType);
+        const newWorkflow = await generateWorkflow(marketType);
         request.workflow = newWorkflow as any; // Cast to any to avoid Mongoose DocumentArray type mismatch
 
         // 4. Save reset request

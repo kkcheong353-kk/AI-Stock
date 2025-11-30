@@ -22,8 +22,8 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
         });
 
         // Create LLM instances
-        const quickThinkingLLM = createQuickThinkingLLM();
-        const deepThinkingLLM = createDeepThinkingLLM();
+        const quickThinkingLLM = await createQuickThinkingLLM();
+        const deepThinkingLLM = await createDeepThinkingLLM();
 
         // Initialize Context
         const context: AnalysisContext = {

@@ -4,7 +4,7 @@ import { routeToVendor } from "@/integrations";
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString } from "@/utils";
 import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/services/tools";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
     const { llm, ticker, analysisTime, market, requestId, tokenTracker } = ctx;
@@ -37,7 +37,7 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         cashflow = rawData.cashflow;
         incomeStatement = rawData.incomeStatement;
         existingReportId = cachedResult?.reportId; // 取得現有報告 ID
-        
+
         // 確保 Early Save 的數據有對應的報告 ID
         if (!existingReportId) {
             console.warn(`⚠️ Early Save cache found but missing reportId for ${ticker} on ${dateStr}, will refetch data`);
@@ -49,7 +49,8 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         }
     }
 
-    if (ENV.VIRTUAL_MODE_FUNDAMENTALS) {
+    const virtualModeFundamentals = await getConfigValue<boolean>("VIRTUAL_MODE_FUNDAMENTALS");
+    if (virtualModeFundamentals) {
         console.log(`📊 Starting fundamentals analysis for ${ticker} on ${dateStr} (VIRTUAL MODE)`);
         const startTime = Date.now();
 

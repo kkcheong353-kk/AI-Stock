@@ -6,7 +6,7 @@ import { getStockData, StockDataResponse, StockDataPoint } from "./yfinance_stoc
 import { MarketContext } from "@/types";
 import { formatDate, isValidDateStr } from "./yfinance_common";
 import { subDays, parseISO } from "date-fns";
-import { ENV } from "@/config";
+import { getConfigValue } from "@/config";
 
 import { INDICATOR_DESCRIPTIONS } from "../common/constants";
 
@@ -169,7 +169,8 @@ export async function getIndicatorsWindow(symbol: string, indicator: string, cur
         const endDateDt = parseISO(currDate);
         const startDateDt = subDays(endDateDt, lookBackDays);
 
-        if (ENV.DATA_FORMAT_INDICATOR === "csv") {
+        const dataFormatIndicator = await getConfigValue<string>("DATA_FORMAT_INDICATOR");
+        if (dataFormatIndicator === "csv") {
             let resultStr = "";
             let currentDt = endDateDt; // Start from end (newest) to match Python output usually?
             // Python output: "date: value\n"
@@ -226,7 +227,8 @@ export async function getIndicator(symbol: string, indicator: string, currDate: 
         const data = await calculateIndicatorsBulk(symbol, indicator, currDate, market);
         const value = data[currDate] || "";
 
-        if (ENV.DATA_FORMAT_INDICATOR === "csv") {
+        const dataFormatIndicator = await getConfigValue<string>("DATA_FORMAT_INDICATOR");
+        if (dataFormatIndicator === "csv") {
             return `${currDate},${value}`;
         } else {
             // Default to JSON

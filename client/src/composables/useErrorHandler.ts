@@ -4,7 +4,7 @@
  */
 import { useToast } from "./useToast";
 import { useRouter } from "vue-router";
-import { errorMessages } from "@/i18n/errorMessages";
+import { useI18n } from "vue-i18n";
 
 export interface ErrorHandlerOptions {
     /** 預設的錯誤標題 */
@@ -37,14 +37,20 @@ interface ApiErrorResponse {
 export function useErrorHandler() {
     const { error: toastError } = useToast();
     const router = useRouter();
+    const { t, te } = useI18n(); // 使用 i18n
 
     // 翻譯錯誤訊息
     const translateError = (errorCode?: string, fallbackMessage: string = "Unknown error"): string => {
         if (!errorCode) return fallbackMessage;
 
-        // 這裡暫時寫死 'zh-TW'，未來可以整合 i18n 套件
-        const locale = "zh-TW";
-        return errorMessages[locale]?.[errorCode] || fallbackMessage;
+        // 檢查是否有對應的翻譯 (使用 errors. 前綴)
+        const errorKey = `errors.${errorCode}`;
+        if (te(errorKey)) {
+            return t(errorKey);
+        }
+
+        // 如果沒有翻譯，使用 fallback
+        return fallbackMessage;
     };
 
     /**
@@ -136,7 +142,7 @@ export function useErrorHandler() {
             return {
                 type: "NETWORK_ERROR",
                 title: "伺服器連線失敗",
-                message: "無法連線到伺服器,請確認伺服器是否正在運行",
+                message: translateError("NETWORK_ERROR", "無法連線到伺服器,請確認伺服器是否正在運行"),
             };
         }
 

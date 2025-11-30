@@ -7,6 +7,7 @@ import VueApexCharts from "vue3-apexcharts";
 import Tooltip from "primevue/tooltip";
 import ToastService from "primevue/toastservice";
 import Toast from "primevue/toast";
+import i18n from "@/locales"; // 引入 i18n
 
 // 引入全局樣式(包含 Tailwind CSS)
 import "./assets/global.css";
@@ -18,6 +19,7 @@ const app = createApp(App);
 
 app.use(createPinia());
 app.use(router);
+app.use(i18n); // 註冊 i18n
 app.use(PrimeVue, {
     theme: {
         preset: Aura,

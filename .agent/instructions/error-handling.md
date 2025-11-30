@@ -25,19 +25,35 @@ try {
 }
 ```
 
-### 2. 錯誤訊息翻譯 (`i18n/errorMessages.ts`)
+### 2. 錯誤訊息翻譯 (vue-i18n)
 
-**職責**：集中管理錯誤代碼與多語言翻譯
+**職責**：使用 vue-i18n 管理錯誤代碼與多語言翻譯，建議採用巢狀結構分類。
+
+**檔案位置**：
+
+-   `client/src/locales/zh-TW.ts`：繁體中文翻譯
+-   `client/src/locales/en.ts`：英文翻譯
+-   `client/src/locales/index.ts`：i18n 配置
 
 ```typescript
-export const errorMessages = {
-    "zh-TW": {
+// client/src/locales/zh-TW.ts
+export default {
+    errors: {
         AUTH_INVALID_CREDENTIALS: "帳號或密碼錯誤",
         VALIDATION_ERROR: "資料格式錯誤",
         // ...
     },
+    // 未來可擴展其他區域
+    // nav: { ... },
+    // buttons: { ... }
 };
 ```
+
+**新增錯誤翻譯**：
+
+1. 在 `client/src/locales/zh-TW.ts` 的 `errors` 物件中加入新的錯誤代碼翻譯
+2. 在 `client/src/locales/en.ts` 的 `errors` 物件中加入對應的英文翻譯
+3. `useErrorHandler` 會自動查找 `errors.{errorCode}` 的翻譯
 
 ### 2. Store 層 (Pinia)
 
@@ -139,12 +155,13 @@ watch(authStore.error, (err) => {
 ### 新增錯誤代碼流程
 
 1.  在後端 `server/src/utils/errors.ts` 或 Controller 中定義新的 Error Code。
-2.  在前端 `client/src/i18n/errorMessages.ts` 中加入對應的中文翻譯。
+2.  在前端 `client/src/locales/zh-TW.ts` 的 `errors` 區塊中加入對應的中文翻譯。
+3.  在前端 `client/src/locales/en.ts` 的 `errors` 區塊中加入對應的英文翻譯。
 
 ```typescript
-// client/src/i18n/errorMessages.ts
-export const errorMessages = {
-    "zh-TW": {
+// client/src/locales/zh-TW.ts
+export default {
+    errors: {
         // ...
         NEW_ERROR_CODE: "新的錯誤訊息中文翻譯",
     },

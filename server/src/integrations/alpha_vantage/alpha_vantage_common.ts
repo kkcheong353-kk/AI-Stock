@@ -29,36 +29,21 @@ export class AlphaVantagePremiumEndpointError extends Error {
     }
 }
 
+import { globalCache } from "../common/cache";
+
 //#region Api Cache
-// General in-memory cache to avoid duplicate API requests
-const apiCache = new Map<string, { data: string; timestamp: number }>();
-const CACHE_EXPIRY_MS = ENV.API_CACHE_EXPIRY_MS; // 從環境變數讀取快取過期時間
-
-function clearExpiredCache() {
-    const now = Date.now();
-    for (const [key, value] of apiCache.entries()) {
-        if (now - value.timestamp > CACHE_EXPIRY_MS) {
-            apiCache.delete(key);
-        }
-    }
-}
-
-// Periodic cleanup to prevent unbounded memory growth
-setInterval(clearExpiredCache, 10 * 60 * 1000);
+// Use global cache instance shared across all integrations
+// Keys are prefixed with "alpha_vantage:" to avoid collisions
 //#endregion
 
 export async function makeApiRequest(functionName: string, params: Record<string, string>): Promise<string> {
     // Generate a general cache key based on functionName and params
-    const cacheKey = `${functionName}_${JSON.stringify(params)}`;
+    const cacheKey = `alpha_vantage:${functionName}_${JSON.stringify(params)}`;
 
-    // Check cache and remove if expired
-    const cached = apiCache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < CACHE_EXPIRY_MS) {
-        console.log(`🔄 Using cached data for ${functionName}`);
-        return cached.data;
-    } else if (cached) {
-        // Expired, remove it
-        apiCache.delete(cacheKey);
+    // Check cache
+    const cached = globalCache.get(cacheKey);
+    if (cached) {
+        return cached;
     }
 
     // Proceed to make the API request
@@ -81,7 +66,7 @@ export async function makeApiRequest(functionName: string, params: Record<string
     }
 
     // Cache the response
-    apiCache.set(cacheKey, { data: responseText, timestamp: Date.now() });
+    globalCache.set(cacheKey, responseText);
 
     // Check for JSON errors
     try {

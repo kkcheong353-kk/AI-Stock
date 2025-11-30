@@ -4,6 +4,7 @@
 import YahooFinance from "yahoo-finance2";
 import { ENV } from "@/config";
 import { format, parse, isValid } from "date-fns";
+import { globalCache } from "../common/cache";
 
 // 共享的 YahooFinance 實例
 export const yf = new YahooFinance();
@@ -24,44 +25,21 @@ export class YahooFinanceDataNotFoundError extends YahooFinanceError {
 }
 
 //#region Api Cache
-// General in-memory cache to avoid duplicate API requests
-// Using 'any' for data to support various response types (JSON objects, arrays, etc.)
-const apiCache = new Map<string, { data: any; timestamp: number }>();
-const CACHE_EXPIRY_MS = ENV.API_CACHE_EXPIRY_MS; // Default 5 minutes from ENV
-
-function clearExpiredCache() {
-    const now = Date.now();
-    for (const [key, value] of apiCache.entries()) {
-        if (now - value.timestamp > CACHE_EXPIRY_MS) {
-            apiCache.delete(key);
-        }
-    }
-}
-
-// Periodic cleanup to prevent unbounded memory growth
-// Run every 10 minutes
-setInterval(clearExpiredCache, 10 * 60 * 1000);
+// Use global cache instance shared across all integrations
+// Keys are prefixed with "yfinance:" to avoid collisions
 
 /**
  * Check if cache has valid data for the given key
  */
 export function getFromCache<T>(key: string): T | null {
-    const cached = apiCache.get(key);
-    if (cached && Date.now() - cached.timestamp < CACHE_EXPIRY_MS) {
-        console.log(`🔄 Using cached data for ${key}`);
-        return cached.data as T;
-    } else if (cached) {
-        // Expired
-        apiCache.delete(key);
-    }
-    return null;
+    return globalCache.get(`yfinance:${key}`);
 }
 
 /**
  * Set data to cache
  */
 export function setCache(key: string, data: any): void {
-    apiCache.set(key, { data, timestamp: Date.now() });
+    globalCache.set(`yfinance:${key}`, data);
 }
 //#endregion
 

@@ -2,4 +2,4 @@
 import "./alpha_vantage";
 import "./yfinance";
 
-export { registerVendor, routeToVendor } from "./interface";
+export { registerVendor, routeToVendor } from "./common/interface";

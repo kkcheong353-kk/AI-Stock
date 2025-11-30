@@ -1,7 +1,7 @@
 // Yahoo Finance Integration Entry Point
 // Registers all Yahoo Finance functions with the vendor routing system
 
-import { registerVendor } from "../interface";
+import { registerVendor } from "../common/interface";
 import { getStockData } from "./yfinance_stock";
 import { getIndicatorsWindow, getIndicator } from "./yfinance_indicators";
 import { getBalanceSheet, getCashflow, getIncomeStatement, getInsiderTransactions, getFundamentals } from "./yfinance_fundamentals";

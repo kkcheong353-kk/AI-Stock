@@ -1,5 +1,5 @@
 // Import functions from specialized modules
-import { registerVendor } from "../interface";
+import { registerVendor } from "../common/interface";
 import { getStock } from "./alpha_vantage_stock";
 import { getIndicator } from "./alpha_vantage_indicator";
 import { getFundamentals, getBalanceSheet, getCashflow, getIncomeStatement } from "./alpha_vantage_fundamentals";

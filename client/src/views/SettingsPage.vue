@@ -195,17 +195,15 @@
                       <InputNumber v-model="appConfig.dataLookback.marketDataMonths" showButtons :min="1" suffix=" 月"
                         class="w-full" />
                     </div>
-                    <div class="grid grid-cols-2 gap-4">
-                      <div class="field">
-                        <label class="block mb-2 font-medium text-sm">公司新聞回溯 (天)</label>
-                        <InputNumber v-model="appConfig.dataLookback.companyNewsDays" showButtons :min="1" suffix=" 天"
-                          class="w-full" />
-                      </div>
-                      <div class="field">
-                        <label class="block mb-2 font-medium text-sm">全球新聞回溯 (天)</label>
-                        <InputNumber v-model="appConfig.dataLookback.globalNewsDays" showButtons :min="1" suffix=" 天"
-                          class="w-full" />
-                      </div>
+                    <div class="field">
+                      <label class="block mb-2 font-medium text-sm">公司新聞回溯 (天)</label>
+                      <InputNumber v-model="appConfig.dataLookback.companyNewsDays" showButtons :min="1" suffix=" 天"
+                        class="w-full" />
+                    </div>
+                    <div class="field">
+                      <label class="block mb-2 font-medium text-sm">全球新聞回溯 (天)</label>
+                      <InputNumber v-model="appConfig.dataLookback.globalNewsDays" showButtons :min="1" suffix=" 天"
+                        class="w-full" />
                     </div>
                   </div>
                   <div class="flex justify-end mt-4 gap-2">

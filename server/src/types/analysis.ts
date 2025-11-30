@@ -9,7 +9,7 @@ export enum ProposalType {
 }
 
 export interface AnalysisResult {
-    content: string;
+    content?: string | null;
     proposal?: ProposalType | null;
     riskLevel?: number | null; // 0-100
     metadata: AnalysisMetadata;

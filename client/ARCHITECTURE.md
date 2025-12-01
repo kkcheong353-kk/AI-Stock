@@ -2,161 +2,276 @@
 
 ## 架構概述
 
-這是一個使用 Vue 3 + TypeScript + Vite 構建的現代化前端應用，採用模組化架構設計，實現動態工作流程渲染和實時狀態同步。
+這是一個使用 Vue 3 + TypeScript + Vite 構建的現代化前端應用,採用模組化架構設計,實現動態工作流程渲染和實時狀態同步。
 
 ## 核心架構原則
 
--   **模組化設計**：組件、composables、utilities 分離
--   **完全動態**：零硬編碼分析類型，基於數據驅動
--   **類型安全**：完整的 TypeScript 類型覆蓋
--   **組合式 API**：使用 Vue 3 Composition API
--   **實時同步**：SSE 初始狀態同步 + 增量更新
+-   **模組化設計**: 組件、composables、utilities 分離
+-   **完全動態**: 零硬編碼分析類型,基於數據驅動
+-   **類型安全**: 完整的 TypeScript 類型覆蓋
+-   **組合式 API**: 使用 Vue 3 Composition API
+-   **實時同步**: SSE 初始狀態同步 + 增量更新
 
 ## 目錄結構
 
 ```
 client/src/
-├── App.vue                    # 主應用組件 (~75 lines)
-├── main.ts                    # 應用入口 (PrimeVue v4 配置)
+├── App.vue                    # 主應用組件
+├── main.ts                    # 應用入口 (Vue Router + Pinia + i18n + PrimeVue 配置)
 ├── assets/
 │   └── global.css             # 全局樣式 (Tailwind + prose)
-├── types/
+├── components/                # 可重用組件
+│   ├── analysis/              # 分析相關組件 (7個)
+│   ├── charts/                # 圖表組件 (3個)
+│   ├── nav/                   # 導航組件 (1個)
+│   ├── tables/                # 表格組件 (2個)
+│   └── ui/                    # UI 組件 (5個)
+├── composables/               # 組合式函數
+│   ├── useAnalysis.ts         # 分析 API 調用
+│   ├── useAppConfig.ts        # 應用配置管理
+│   ├── useAuth.ts             # 認證邏輯
+│   ├── useChart.ts            # 圖表邏輯
+│   ├── useConfirmDialog.ts    # 確認對話框
+│   ├── useErrorHandler.ts     # 錯誤處理
+│   ├── useToast.ts            # Toast 通知
+│   ├── useUserConfig.ts       # 用戶配置管理
+│   └── useWorkflow.ts         # 工作流程狀態 + SSE 邏輯
+├── config/
+│   └── api.ts                 # API 端點配置
+├── constants/
+│   └── stepColors.ts          # 步驟類型顏色映射
+├── locales/                   # 國際化 (i18n)
+│   ├── index.ts               # i18n 配置
+│   ├── zh-TW.ts               # 繁體中文翻譯
+│   └── en.ts                  # 英文翻譯
+├── router/
+│   └── index.ts               # Vue Router 配置
+├── services/                  # API 服務層 (目前為空,預留)
+├── stores/                    # Pinia 狀態管理
+│   ├── index.ts               # Store 統一導出
+│   ├── authStore.ts           # 認證狀態
+│   └── historyStore.ts        # 歷史記錄狀態
+├── types/                     # TypeScript 類型定義
 │   ├── index.ts               # 統一導出
-│   └── workflow.ts            # WorkflowStep, AnalysisResult, GlobalInfo
-├── composables/
-│   ├── useWorkflow.ts         # 工作流程狀態 + SSE 邏輯
-│   └── useAnalysis.ts         # API 調用
-├── components/
-│   ├── analysis/
-│   │   ├── AnalysisForm.vue   # 輸入表單
-│   │   ├── WorkflowProgress.vue # 進度條 + 步驟列表
-│   │   ├── StepReport.vue     # 單個步驟報告
-│   │   └── ReportList.vue     # 動態報告列表
-│   ├── layout/
-│   │   └── SummaryCard.vue    # Token 使用摘要
-│   ├── charts/                # (待實現)
-│   │   ├── StockChart.vue
-│   │   ├── RSIChart.vue
-│   │   └── ATRChart.vue
-│   ├── DynamicJsonTable.vue   # JSON 數據表格
-│   └── NewsDataTable.vue      # 新聞數據表格
-├── utils/
-│   ├── formatters.ts          # formatDuration, formatNumber
-│   └── markdown.ts            # normalizeMarkdown
-└── constants/
-    └── stepColors.ts          # 步驟類型顏色映射
+│   ├── auth.ts                # 認證相關類型
+│   ├── components.d.ts        # 組件類型聲明 (自動生成)
+│   ├── config.ts              # 配置相關類型
+│   ├── event-source-polyfill.d.ts # SSE polyfill 類型
+│   └── workflow.ts            # 工作流程類型
+├── utils/                     # 工具函數
+│   ├── analysisDisplayHelpers.ts # 分析顯示輔助函數
+│   ├── axiosInstance.ts       # Axios 實例配置
+│   ├── formatters.ts          # 格式化工具
+│   ├── markdown.ts            # Markdown 處理
+│   └── pdfExport.ts           # PDF 導出功能
+└── views/                     # 頁面組件
+    ├── AnalysisPage.vue       # 分析主頁
+    ├── AnalysisDetailPage.vue # 分析詳情頁
+    ├── HistoryPage.vue        # 歷史記錄頁
+    ├── LoginPage.vue          # 登入頁
+    ├── RegisterPage.vue       # 註冊頁
+    ├── ForgotPasswordPage.vue # 忘記密碼頁
+    ├── ResetPasswordPage.vue  # 重置密碼頁
+    ├── VerifyEmailPage.vue    # 郵箱驗證頁
+    ├── ProfilePage.vue        # 個人資料頁
+    └── SettingsPage.vue       # 設定頁
 ```
 
 ## 詳細說明
 
-### 📁 types/ - 類型定義
+### 📁 views/ - 頁面組件
 
-```typescript
-// workflow.ts
-export interface WorkflowStep {
-    id: string;
-    label: string;
-    status: "idle" | "processing" | "completed" | "failed";
-    description?: string;
-    analysisType: string; // 用於動態識別步驟類型
-    params?: {
-        modelType?: string;
-        round?: number;
-    };
-    report?: AnalysisResult;
-    updatedAt?: Date;
-}
+應用的主要頁面組件,使用 Vue Router 進行路由管理。
 
-export interface AnalysisResult {
-    content: string;
-    metadata: AnalysisMetadata;
-    rawData?: Record<string, any>;
-}
+**認證相關頁面**:
 
-export interface GlobalInfo {
-    error: string | null;
-    totalDuration: number | null;
-    totalTokenUsage: TokenUsage | null;
-}
-```
+-   `LoginPage.vue` - 用戶登入
+-   `RegisterPage.vue` - 用戶註冊
+-   `ForgotPasswordPage.vue` - 忘記密碼
+-   `ResetPasswordPage.vue` - 重置密碼
+-   `VerifyEmailPage.vue` - 郵箱驗證
+
+**功能頁面**:
+
+-   `AnalysisPage.vue` - 分析主頁 (輸入表單 + 實時結果)
+-   `AnalysisDetailPage.vue` - 分析詳情頁 (完整報告 + PDF 導出)
+-   `HistoryPage.vue` - 歷史記錄頁 (分析歷史列表)
+-   `ProfilePage.vue` - 個人資料頁 (用戶信息管理)
+-   `SettingsPage.vue` - 設定頁 (應用配置 + 用戶配置)
+
+---
+
+### 📁 router/ - 路由系統
+
+使用 Vue Router 4 進行路由管理。
+
+**路由守衛**:
+
+-   檢查認證狀態 (`meta.requiresAuth`)
+-   未登入用戶重定向到登入頁
+-   已登入用戶訪問登入頁重定向到主頁
+
+---
+
+### 📁 stores/ - 狀態管理
+
+使用 Pinia 進行全局狀態管理。
+
+#### authStore.ts
+
+**職責**:
+
+-   管理用戶認證狀態
+-   存儲 JWT Token
+-   提供登入/登出/註冊方法
+
+#### historyStore.ts
+
+**職責**:
+
+-   管理分析歷史記錄
+-   提供歷史記錄的 CRUD 操作
+-   快取歷史數據
+
+---
+
+### 📁 locales/ - 國際化
+
+使用 Vue I18n 實現多語言支持。
+
+**支持語言**:
+
+-   繁體中文 (`zh-TW.ts`) - 默認語言
+-   英文 (`en.ts`)
+
+---
+
+### 📁 config/ - 配置管理
+
+#### api.ts
+
+集中管理所有 API 端點配置。
+
+---
 
 ### 📁 composables/ - 組合式函數
 
+#### useAuth.ts
+
+**職責**: 認證邏輯封裝
+
 #### useWorkflow.ts
 
-**職責**：
+**職責**: 工作流程狀態管理 + SSE 連接
 
--   管理工作流程狀態 (`workflow`, `globalInfo`)
--   處理 SSE 連接和事件
--   提供計算屬性 (`completedSteps`, `progress`)
-
-**SSE 事件處理**：
+**SSE 事件處理**:
 
 ```typescript
 switch (data.type) {
     case "initial":
-        // 接收完整初始狀態（包含已完成的 reports）
         workflow.value = data.workflow;
-        globalInfo.totalTokenUsage = data.tokenUsage;
+        analysisMetaInfo.totalTokenUsage = data.tokenUsage;
         break;
-
     case "update":
-        // 增量更新特定步驟
         const step = workflow.value.find((s) => s.id === data.stepUpdate.stepId);
         if (step) {
             step.status = data.stepUpdate.stepStatus;
             step.report = data.stepUpdate.report;
         }
         break;
-
     case "error":
-        globalInfo.error = data.error;
+        analysisMetaInfo.error = data.error;
         break;
 }
 ```
 
-#### useAnalysis.ts
+#### useAppConfig.ts
 
-**職責**：
+**職責**: 應用配置管理
 
--   封裝 API 調用邏輯
--   處理分析請求
+#### useUserConfig.ts
 
-### 📁 components/ - Vue 組件
+**職責**: 用戶配置管理
 
-#### AnalysisForm.vue
+#### useErrorHandler.ts
 
--   輸入表單（ticker, date, marketType）
--   表單驗證
--   發送 `analyze` 事件
+**職責**: 全局錯誤處理
 
-#### WorkflowProgress.vue
+#### useToast.ts
 
--   顯示進度條
--   顯示步驟列表（狀態圖標 + 文字）
--   動態樣式（根據狀態）
+**職責**: Toast 通知封裝
 
-#### StepReport.vue
+#### useChart.ts
 
-**動態渲染**：
+**職責**: 圖表邏輯封裝
 
--   根據 `analysisType` 應用顏色樣式
--   Markdown 內容渲染
--   動態 rawData 渲染：
-    -   `companyNews`/`globalNews` → `NewsDataTable`
-    -   其他 → `DynamicJsonTable`
+#### useConfirmDialog.ts
 
-#### ReportList.vue
+**職責**: 確認對話框封裝
 
--   遍歷 `completedSteps`
--   動態渲染 `StepReport` 組件
+---
 
-#### SummaryCard.vue
+### 📁 types/ - 類型定義
 
--   顯示 Token 使用統計
--   顯示總處理時間
+#### workflow.ts
+
+```typescript
+export interface WorkflowStep {
+    id: string;
+    label: string;
+    status: "idle" | "processing" | "completed" | "failed";
+    description?: string;
+    analysisType: string;
+    params?: {
+        modelType?: string;
+        round?: number;
+    };
+    report?: AnalysisResult;
+    reportId?: string;
+    updatedAt?: Date;
+}
+```
+
+#### auth.ts
+
+```typescript
+export interface User {
+    id: string;
+    username: string;
+    email: string;
+    role: "admin" | "user";
+}
+```
+
+#### config.ts
+
+```typescript
+export interface AppConfig {
+    llmModel: string;
+    apiKeys: Record<string, string>;
+}
+
+export interface UserConfig {
+    language: "zh-TW" | "en";
+    theme: "light" | "dark";
+}
+```
+
+---
 
 ### 📁 utils/ - 工具函數
+
+#### axiosInstance.ts
+
+配置 Axios 實例,包含自動添加 JWT Token 和錯誤處理
+
+#### pdfExport.ts
+
+PDF 導出功能,使用 jsPDF + html2canvas
+
+#### analysisDisplayHelpers.ts
+
+分析顯示輔助函數
 
 #### formatters.ts
 
@@ -171,74 +286,85 @@ export function formatNumber(num: number): string;
 export function normalizeMarkdown(content: string): string;
 ```
 
-### 📁 constants/ - 常量配置
+---
 
-#### stepColors.ts
+### 📁 components/ - Vue 組件
 
-```typescript
-export function getStepColorClass(analysisType: string): string {
-    const colorMap: Record<string, string> = {
-        market: "bg-blue-50 border-blue-400",
-        news: "bg-green-50 border-green-400",
-        // ... 其他映射
-    };
-    return colorMap[analysisType] || "bg-gray-50 border-gray-400";
-}
-```
+#### components/analysis/
 
-## 樣式架構
+分析相關組件 (7 個):
 
-### global.css
+-   `AnalysisForm.vue` - 輸入表單
+-   `WorkflowProgress.vue` - 進度條 + 步驟列表
+-   `StepReport.vue` - 單個步驟報告
+-   `ReportList.vue` - 動態報告列表
+-   `SummaryCard.vue` - Token 使用摘要
+-   `AnalysisActions.vue` - 分析操作按鈕
+-   `AnalysisMetaInfo.vue` - 分析元信息顯示
 
-```css
-@import "tailwindcss";
+#### components/charts/
 
-/* Prose styles (替代 @tailwindcss/typography) */
-.prose {
-    /* ... */
-}
-.prose h1 {
-    /* ... */
-}
-/* ... */
-```
+圖表組件 (3 個):
 
-### main.ts
+-   `StockChart.vue` - 股價圖表
+-   `RSIChart.vue` - RSI 指標圖表
+-   `ATRChart.vue` - ATR 指標圖表
 
-```typescript
-import PrimeVue from "primevue/config";
-import Aura from "@primevue/themes/aura";
-import "primeicons/primeicons.css";
+#### components/nav/
 
-app.use(PrimeVue, {
-    theme: {
-        preset: Aura,
-        options: {
-            prefix: "p",
-            darkModeSelector: false,
-            cssLayer: false,
-        },
-    },
-});
-```
+導航組件 (1 個):
 
-### App.vue
+-   `AppNavbar.vue` - 應用導航欄
 
--   **無 `<style>` 區塊**
--   所有樣式來自全局配置
+#### components/tables/
+
+表格組件 (2 個):
+
+-   `DynamicJsonTable.vue` - JSON 數據表格
+-   `NewsDataTable.vue` - 新聞數據表格
+
+#### components/ui/
+
+UI 組件 (5 個):
+
+-   `LoadingSpinner.vue` - 載入動畫
+-   `ErrorMessage.vue` - 錯誤訊息顯示
+-   `ConfirmDialog.vue` - 確認對話框
+-   `PageHeader.vue` - 頁面標題
+-   `EmptyState.vue` - 空狀態提示
+
+---
+
+## 技術棧
+
+-   **框架**: Vue 3 (Composition API)
+-   **語言**: TypeScript
+-   **構建工具**: Vite 7
+-   **路由**: Vue Router 4
+-   **狀態管理**: Pinia
+-   **國際化**: Vue I18n
+-   **UI 庫**: PrimeVue v4 (Aura theme)
+-   **樣式**: Tailwind CSS v4
+-   **圖表**: ApexCharts (vue3-apexcharts)
+-   **Markdown**: vue-markdown-render
+-   **HTTP 客戶端**: Axios
+-   **PDF 導出**: jsPDF + html2canvas
+-   **實時通信**: Server-Sent Events (EventSource Polyfill)
 
 ## 數據流
+
+### 分析流程
 
 ```
 User Input (AnalysisForm)
     ↓
 handleAnalyze()
     ↓
-useAnalysis.startAnalysis() → POST /analyze
+useAnalysis.startAnalysis() → POST /api/analysis/analyze
     ↓
 Receive { requestId, workflow }
     ↓
-useWorkflow.connectSSE(requestId) → GET /events/:requestId
+useWorkflow.connectSSE(requestId) → GET /api/analysis/status/:requestId
     ↓
 SSE Events:
   - initial: 完整狀態 (workflow + reports)
@@ -251,16 +377,21 @@ Dynamic Rendering:
   - SummaryCard (統計)
 ```
 
-## 技術棧
+### 認證流程
 
--   **框架**：Vue 3 (Composition API)
--   **語言**：TypeScript
--   **構建工具**：Vite 7
--   **UI 庫**：PrimeVue v4 (Aura theme)
--   **樣式**：Tailwind CSS v4
--   **圖表**：ApexCharts (vue3-apexcharts)
--   **Markdown**：vue-markdown-render
--   **實時通信**：Server-Sent Events (EventSource)
+```
+User Input (LoginPage)
+    ↓
+useAuth.login() → POST /api/auth/login
+    ↓
+Receive { token, user }
+    ↓
+authStore.setAuth(token, user)
+    ↓
+router.push('/analysis')
+    ↓
+Router Guard checks authStore.isAuthenticated
+```
 
 ## 關鍵特性
 
@@ -268,7 +399,7 @@ Dynamic Rendering:
 
 -   ✅ 無硬編碼分析類型
 -   ✅ 基於 `analysisType` 動態識別
--   ✅ 動態組件選擇（NewsDataTable vs DynamicJsonTable）
+-   ✅ 動態組件選擇 (NewsDataTable vs DynamicJsonTable)
 
 ### 2. SSE 初始狀態同步
 
@@ -276,13 +407,25 @@ Dynamic Rendering:
 -   ✅ 支持重新連接
 -   ✅ 完整狀態恢復
 
-### 3. 模組化架構
+### 3. 認證系統
 
--   ✅ 10+ 獨立文件
+-   ✅ JWT Token 認證
+-   ✅ 路由守衛保護
+-   ✅ 自動 Token 刷新
+
+### 4. 國際化支持
+
+-   ✅ 繁體中文 / 英文
+-   ✅ 動態語言切換
+-   ✅ 完整 UI 翻譯
+
+### 5. 模組化架構
+
+-   ✅ 50+ 獨立文件
 -   ✅ 單一職責原則
 -   ✅ 易於測試和維護
 
-### 4. 類型安全
+### 6. 類型安全
 
 -   ✅ 完整 TypeScript 覆蓋
 -   ✅ 編譯時類型檢查
@@ -299,10 +442,16 @@ npm run preview  # 預覽生產構建
 
 ## 擴展指南
 
+### 添加新頁面
+
+1. 在 `views/` 創建 `.vue` 文件
+2. 在 `router/index.ts` 添加路由
+3. 在導航欄添加連結
+
 ### 添加新組件
 
 1. 在 `components/` 相應目錄創建 `.vue` 文件
-2. 在 `App.vue` 或父組件中導入使用
+2. 在父組件中導入使用
 
 ### 添加新 Composable
 
@@ -319,8 +468,8 @@ npm run preview  # 預覽生產構建
 ### 添加新分析類型支持
 
 1. 在 `constants/stepColors.ts` 添加顏色映射
-2. 如需特殊渲染，在 `StepReport.vue` 添加條件邏輯
-3. 無需修改其他代碼（完全動態）
+2. 如需特殊渲染,在 `StepReport.vue` 添加條件邏輯
+3. 無需修改其他代碼 (完全動態)
 
 ## 性能優化
 
@@ -328,5 +477,6 @@ npm run preview  # 預覽生產構建
 -   ✅ 按需導入 PrimeVue 組件
 -   ✅ TypeScript 編譯優化
 -   ✅ 生產構建代碼分割
+-   ✅ 路由懶加載
 
-這個架構提供了高度的模組化、可維護性和可擴展性，完全基於數據驅動，適合複雜的實時分析應用開發。
+這個架構提供了高度的模組化、可維護性和可擴展性,完全基於數據驅動,適合複雜的實時分析應用開發。

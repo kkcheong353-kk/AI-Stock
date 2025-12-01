@@ -90,6 +90,8 @@
       class="mb-4" />
     <ATRChart v-if="atrSeries.length > 0" ref="atrChartRef" :atrSeries="atrSeries" :atrOptions="atrChartOptions"
       class="mb-4" />
+    <MACDChart v-if="macdSeries.length > 0" ref="macdChartRef" :macdSeries="macdSeries" :macdOptions="macdChartOptions"
+      class="mb-4" />
 
     <!-- Report List -->
     <ReportList :completedSteps="completedSteps" class="mb-4" />
@@ -117,6 +119,7 @@ import { SummaryCard } from '@/components/analysis'
 import StockChart from '@/components/charts/StockChart.vue'
 import RSIChart from '@/components/charts/RSIChart.vue'
 import ATRChart from '@/components/charts/ATRChart.vue'
+import MACDChart from '@/components/charts/MACDChart.vue'
 import ReportList from '@/components/analysis/ReportList.vue'
 import { useHistoryStore } from '@/stores/historyStore'
 import {
@@ -156,7 +159,7 @@ const {
   reset
 } = useWorkflow()
 
-const { chartSeries, rsiSeries, atrSeries, chartOptions, rsiChartOptions, atrChartOptions } = useChart(workflow, computed(() => analysisMetaInfo.ticker || '未知'))
+const { chartSeries, rsiSeries, atrSeries, macdSeries, chartOptions, rsiChartOptions, atrChartOptions, macdChartOptions } = useChart(workflow, computed(() => analysisMetaInfo.ticker || '未知'))
 const toast = useToast()
 const { handleError } = useErrorHandler()
 
@@ -165,6 +168,7 @@ const exporting = ref(false)
 const stockChartRef = ref<any>(null)
 const rsiChartRef = ref<any>(null)
 const atrChartRef = ref<any>(null)
+const macdChartRef = ref<any>(null)
 
 // Get requestId from route params
 const requestId = route.params.requestId as string
@@ -205,7 +209,8 @@ async function handleExport() {
       workflow.value,
       stockChartRef.value?.chartElement,
       rsiChartRef.value?.chartElement,
-      atrChartRef.value?.chartElement
+      atrChartRef.value?.chartElement,
+      macdChartRef.value?.chartElement
     )
     toast.success('匯出成功', 'PDF 報告已下載')
   } catch (error) {

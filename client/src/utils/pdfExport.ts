@@ -47,7 +47,14 @@ async function loadFont(url: string): Promise<string> {
     return window.btoa(binary);
 }
 
-export async function exportToPDF(analysisMetaInfo: AnalysisMetaInfo, workflow: WorkflowStep[], chartElement: HTMLElement | null, rsiChartElement?: HTMLElement | null, atrChartElement?: HTMLElement | null) {
+export async function exportToPDF(
+    analysisMetaInfo: AnalysisMetaInfo,
+    workflow: WorkflowStep[],
+    chartElement: HTMLElement | null,
+    rsiChartElement?: HTMLElement | null,
+    atrChartElement?: HTMLElement | null,
+    macdChartElement?: HTMLElement | null
+) {
     // Filter completed steps with reports
     const completedSteps = workflow.filter((step) => step.status === "completed" && step.report);
 
@@ -323,6 +330,10 @@ export async function exportToPDF(analysisMetaInfo: AnalysisMetaInfo, workflow: 
 
         if (atrChartElement) {
             await addChart(atrChartElement, "ATR 指標圖表", "#f59e0b");
+        }
+
+        if (macdChartElement) {
+            await addChart(macdChartElement, "MACD 指標圖表", "#3b82f6");
         }
 
         // --- Workflow Steps ---

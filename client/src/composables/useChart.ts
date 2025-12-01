@@ -254,6 +254,51 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         ];
     });
 
+    // MACD series
+    const macdSeries = computed<ChartSeries[]>(() => {
+        const step = marketStep.value;
+        if (!step?.report?.rawData) return [];
+
+        const indicators = parseIndicatorsForChart(step.report.rawData.indicators || "");
+
+        // 需要至少有 MACD 線才顯示圖表
+        if (!indicators.macd) return [];
+
+        const series: ChartSeries[] = [];
+
+        // MACD 柱狀圖 (如果有的話,放在最底層)
+        if (indicators.macdh) {
+            series.push({
+                data: indicators.macdh,
+                name: "MACD 柱狀圖",
+                type: "bar",
+                color: "#94a3b8", // 灰藍色
+            });
+        }
+
+        // MACD 線
+        series.push({
+            data: indicators.macd,
+            name: "MACD",
+            type: "line",
+            color: "#3b82f6", // 藍色
+            strokeWidth: 2,
+        });
+
+        // MACD 信號線
+        if (indicators.macds) {
+            series.push({
+                data: indicators.macds,
+                name: "信號線",
+                type: "line",
+                color: "#ef4444", // 紅色
+                strokeWidth: 2,
+            });
+        }
+
+        return series;
+    });
+
     // Chart options
     const chartOptions = computed(() => {
         return {
@@ -562,13 +607,112 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         },
     }));
 
+    // MACD chart options
+    const macdChartOptions = computed(() => ({
+        chart: {
+            type: "line",
+            height: 200,
+            id: "macd-chart",
+            group: "sync-group", // 同步圖表群組
+            toolbar: {
+                show: false,
+            },
+        },
+        colors: ["#94a3b8", "#3b82f6", "#ef4444"], // 柱狀圖、MACD線、信號線
+        stroke: {
+            width: [0, 2, 2], // 柱狀圖無邊框,線條寬度為2
+            curve: "straight",
+        },
+        plotOptions: {
+            bar: {
+                columnWidth: "80%",
+                colors: {
+                    ranges: [
+                        {
+                            from: -Infinity,
+                            to: 0,
+                            color: "#ef4444", // 負值紅色
+                        },
+                        {
+                            from: 0,
+                            to: Infinity,
+                            color: "#10b981", // 正值綠色
+                        },
+                    ],
+                },
+            },
+        },
+        legend: {
+            show: true,
+            position: "top",
+            horizontalAlign: "left",
+        },
+        xaxis: {
+            type: "datetime",
+            labels: {
+                show: false, // 隱藏 x 軸標籤,因為主圖已經顯示
+            },
+        },
+        yaxis: {
+            labels: {
+                formatter: (value: number) => {
+                    if (typeof value === "number" && !isNaN(value)) {
+                        return value.toFixed(2);
+                    }
+                    return "0.00";
+                },
+            },
+            title: {
+                text: "MACD",
+                style: {
+                    color: "#3b82f6",
+                },
+            },
+        },
+        annotations: {
+            yaxis: [
+                {
+                    y: 0,
+                    borderColor: "#6b7280",
+                    strokeDashArray: 2,
+                    label: {
+                        borderColor: "#6b7280",
+                        style: {
+                            color: "#fff",
+                            background: "#6b7280",
+                        },
+                        text: "零軸",
+                    },
+                },
+            ],
+        },
+        tooltip: {
+            enabled: true,
+            shared: true,
+            theme: "light",
+            x: {
+                format: "yyyy-MM-dd",
+            },
+            y: {
+                formatter: (value: number, { seriesIndex }: any) => {
+                    if (seriesIndex === 0) return `柱狀圖: ${value.toFixed(2)}`;
+                    if (seriesIndex === 1) return `MACD: ${value.toFixed(2)}`;
+                    if (seriesIndex === 2) return `信號線: ${value.toFixed(2)}`;
+                    return value.toFixed(2);
+                },
+            },
+        },
+    }));
+
     return {
         marketStep,
         chartSeries,
         rsiSeries,
         atrSeries,
+        macdSeries,
         chartOptions,
         rsiChartOptions,
         atrChartOptions,
+        macdChartOptions,
     };
 }

@@ -54,6 +54,9 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                 })
                 .filter((item) => item !== null);
 
+            // 按時間戳升序排序,確保圖表從左到右顯示從舊到新的數據
+            data.sort((a, b) => a.x - b.x);
+
             return data;
         } catch (error) {
             console.error("❌ [Chart] Error parsing stock data for chart:", error);
@@ -105,6 +108,8 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             }
 
             if (data.length > 0) {
+                // 按時間戳升序排序,確保與股價數據順序一致
+                data.sort((a, b) => a.x - b.x);
                 indicators[indicatorName] = data;
             }
         });
@@ -256,7 +261,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                 type: "candlestick",
                 height: 400,
                 id: "main-chart",
-                group: "sync-group",  // 同步圖表群組
+                group: "sync-group", // 同步圖表群組
                 toolbar: {
                     show: true,
                     tools: {
@@ -408,7 +413,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             type: "line",
             height: 200,
             id: "rsi-chart",
-            group: "sync-group",  // 同步圖表群組
+            group: "sync-group", // 同步圖表群組
             toolbar: {
                 show: false,
             },
@@ -501,7 +506,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             type: "line",
             height: 200,
             id: "atr-chart",
-            group: "sync-group",  // 同步圖表群組
+            group: "sync-group", // 同步圖表群組
             toolbar: {
                 show: false,
             },

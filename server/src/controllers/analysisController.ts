@@ -93,11 +93,17 @@ export const getStatusStream = async (req: Request, res: Response, next: NextFun
 
     console.log(`🔌 [${requestId}] Client connected to SSE stream`);
 
+    // 心跳機制: 每 30 秒發送一次心跳以保持連接活躍
+    const heartbeatInterval = setInterval(() => {
+        res.write(`:heartbeat\n\n`); // SSE 註釋格式,不會觸發前端 onmessage
+    }, 30000); // 30 秒
+
     try {
         // 1. Query current Request state
         const request = await AnalysisRequest.findOne({ requestId });
 
         if (!request) {
+            clearInterval(heartbeatInterval);
             res.write(`data: ${JSON.stringify({ type: "error", error: "Request not found" })}\n\n`);
             res.end();
             return;
@@ -155,6 +161,7 @@ export const getStatusStream = async (req: Request, res: Response, next: NextFun
         // 5. If already completed/failed, close connection
         if (request.status === "completed" || request.status === "failed") {
             console.log(`✅ [${requestId}] Request already ${request.status}, closing SSE`);
+            clearInterval(heartbeatInterval);
             setTimeout(() => res.end(), 1000);
             return;
         }
@@ -167,6 +174,7 @@ export const getStatusStream = async (req: Request, res: Response, next: NextFun
             if (data.type === "finish" || data.type === "error") {
                 setTimeout(() => {
                     statusEmitter.off(`status:${requestId}`, listener);
+                    clearInterval(heartbeatInterval);
                     res.end();
                 }, 1000);
             }
@@ -178,9 +186,11 @@ export const getStatusStream = async (req: Request, res: Response, next: NextFun
         req.on("close", () => {
             console.log(`🔌 [${requestId}] Client disconnected from SSE stream`);
             statusEmitter.off(`status:${requestId}`, listener);
+            clearInterval(heartbeatInterval);
         });
     } catch (error) {
         console.error(`❌ [${requestId}] Failed to get status:`, error);
+        clearInterval(heartbeatInterval);
         // For SSE, we can't use next(error) effectively if headers are sent
         // But if headers aren't sent, we could.
         // Here we just write error to stream as we likely already sent headers

@@ -374,68 +374,78 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                     format: "yyyy-MM-dd HH:mm",
                 },
                 custom: function ({ series, seriesIndex, dataPointIndex, w }: any) {
-                    // 如果沒有有效的數據點索引，返回空
-                    if (dataPointIndex === -1) return "";
+                    try {
+                        // 如果沒有有效的數據點索引,返回空
+                        if (dataPointIndex === -1) return "";
 
-                    // 使用滑鼠位置最近的數據點來確定日期
-                    let targetDate: number | null = null;
-                    let targetIndex = dataPointIndex;
+                        // 使用滑鼠位置最近的數據點來確定日期
+                        let targetDate: number | null = null;
+                        let targetIndex = dataPointIndex;
 
-                    // 找到最接近滑鼠位置的數據點
-                    w.config.series.forEach((s: any, index: number) => {
-                        if (s.data && s.data[targetIndex]) {
-                            const point = s.data[targetIndex];
-                            if (point && point.x) {
-                                targetDate = point.x;
+                        // 找到最接近滑鼠位置的數據點
+                        w.config.series.forEach((s: any, index: number) => {
+                            if (s.data && s.data[targetIndex]) {
+                                const point = s.data[targetIndex];
+                                if (point && point.x) {
+                                    targetDate = point.x;
+                                }
                             }
-                        }
-                    });
+                        });
 
-                    if (!targetDate) return "";
+                        if (!targetDate) return "";
 
-                    const date = new Date(targetDate).toLocaleDateString("zh-TW");
-                    let tooltipContent = `<div style="padding: 10px; background: white; border: 1px solid #ddd; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                        <div style="font-weight: bold; margin-bottom: 8px; color: #333;">${date}</div>`;
+                        const date = new Date(targetDate).toLocaleDateString("zh-TW");
+                        let tooltipContent = `<div style="padding: 10px; background: white; border: 1px solid #ddd; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                            <div style="font-weight: bold; margin-bottom: 8px; color: #333;">${date}</div>`;
 
-                    // 顯示所有系列的數據，找到最接近日期的數據點
-                    w.config.series.forEach((s: any, index: number) => {
-                        if (s.data && s.data.length > 0) {
-                            // 找到最接近目標日期的數據點
-                            //let closestPoint: { point: any; index: number } | null = null;
-                            let closestPoint: any | null = null;
-                            let minDiff = Infinity;
+                        // 顯示所有系列的數據,找到最接近日期的數據點
+                        w.config.series.forEach((s: any, index: number) => {
+                            if (s.data && s.data.length > 0) {
+                                // 找到最接近目標日期的數據點
+                                //let closestPoint: { point: any; index: number } | null = null;
+                                let closestPoint: any | null = null;
+                                let minDiff = Infinity;
 
-                            s.data.forEach((point: any, idx: number) => {
-                                if (point && point.x && targetDate) {
-                                    const diff = Math.abs(point.x - targetDate);
-                                    if (diff < minDiff) {
-                                        minDiff = diff;
-                                        closestPoint = { point, index: idx };
+                                s.data.forEach((point: any, idx: number) => {
+                                    if (point && point.x && targetDate) {
+                                        const diff = Math.abs(point.x - targetDate);
+                                        if (diff < minDiff) {
+                                            minDiff = diff;
+                                            closestPoint = { point, index: idx };
+                                        }
+                                    }
+                                });
+
+                                if (closestPoint) {
+                                    const value = closestPoint.point.y;
+                                    const name = s.name;
+
+                                    if (name === "價格" && Array.isArray(value)) {
+                                        const [open, high, low, close] = value;
+                                        tooltipContent += `<div style="margin: 4px 0; color: #2563eb;">
+                                            <span style="font-weight: bold;">${name}:</span>
+                                            開 $${open.toFixed(2)} 高 $${high.toFixed(2)} 低 $${low.toFixed(2)} 收 $${close.toFixed(2)}
+                                        </div>`;
+                                    } else if (typeof value === "number") {
+                                        // 安全地獲取顏色,使用預設值作為後備
+                                        const color = (w.config.colors && w.config.colors[index]) || "#008FFB";
+                                        tooltipContent += `<div style="margin: 4px 0;">
+                                            <span style="font-weight: bold; color: ${color};">${name}:</span> $${value.toFixed(2)}
+                                        </div>`;
                                     }
                                 }
-                            });
-
-                            if (closestPoint) {
-                                const value = closestPoint.point.y;
-                                const name = s.name;
-
-                                if (name === "價格" && Array.isArray(value)) {
-                                    const [open, high, low, close] = value;
-                                    tooltipContent += `<div style="margin: 4px 0; color: #2563eb;">
-                                        <span style="font-weight: bold;">${name}:</span>
-                                        開 $${open.toFixed(2)} 高 $${high.toFixed(2)} 低 $${low.toFixed(2)} 收 $${close.toFixed(2)}
-                                    </div>`;
-                                } else if (typeof value === "number") {
-                                    tooltipContent += `<div style="margin: 4px 0;">
-                                        <span style="font-weight: bold; color: ${w.config.colors[index]};">${name}:</span> $${value.toFixed(2)}
-                                    </div>`;
-                                }
                             }
-                        }
-                    });
+                        });
 
-                    tooltipContent += "</div>";
-                    return tooltipContent;
+                        tooltipContent += "</div>";
+                        return tooltipContent;
+                    } catch (error) {
+                        console.error("❌ [Chart] Tooltip error:", error);
+                        // 返回簡單的錯誤提示而不是讓整個 tooltip 失效
+                        return `<div style="padding: 10px; background: white; border: 1px solid #ddd;">
+                            <div style="color: #ef4444;">Tooltip 顯示錯誤</div>
+                        </div>`;
+                    }
                 },
             },
             plotOptions: {

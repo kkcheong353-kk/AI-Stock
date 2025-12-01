@@ -22,7 +22,7 @@ client/src/
 │   └── global.css             # 全局樣式 (Tailwind + prose)
 ├── components/                # 可重用組件
 │   ├── analysis/              # 分析相關組件 (7個)
-│   ├── charts/                # 圖表組件 (3個)
+│   ├── charts/                # 圖表組件 (4個)
 │   ├── nav/                   # 導航組件 (1個)
 │   ├── tables/                # 表格組件 (2個)
 │   └── ui/                    # UI 組件 (5個)
@@ -203,7 +203,28 @@ switch (data.type) {
 
 #### useChart.ts
 
-**職責**: 圖表邏輯封裝
+**職責**: 圖表數據處理和配置
+
+**功能**:
+
+-   解析股價數據 (CSV 格式)
+-   解析技術指標數據 (MACD, RSI, ATR, 均線, 布林帶等)
+-   生成圖表配置選項
+-   數據時間排序 (確保圖表從左到右顯示從舊到新)
+
+**提供的圖表**:
+
+-   `chartSeries` - 主圖 (K 線 + 均線 + 布林帶)
+-   `rsiSeries` - RSI 指標
+-   `atrSeries` - ATR 指標
+-   `macdSeries` - MACD 指標 (MACD 線 + 信號線 + 柱狀圖)
+
+**關鍵實作**:
+
+```typescript
+// 數據排序確保正確的時間順序
+data.sort((a, b) => a.x - b.x);
+```
 
 #### useConfirmDialog.ts
 

@@ -10,7 +10,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import Card from "primevue/card";
 import type { ChartSeries } from "@/types";
 
@@ -19,10 +19,9 @@ defineProps<{
     macdOptions: any;
 }>();
 
-const chartRef = ref();
+const chartRef = ref<any>(null);
 
-// Expose chart ref for parent component to access
 defineExpose({
-    chartRef,
+    chartElement: computed(() => chartRef.value?.$el)
 });
 </script>

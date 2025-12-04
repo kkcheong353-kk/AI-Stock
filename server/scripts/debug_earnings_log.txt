@@ -1,9 +1,0 @@
-[2025-12-04T14:15:58.077Z] 🕵️ Investigating Earnings Summary for 02628...
-[2025-12-04T14:15:58.079Z] 
---- Testing URL: https://www.aastocks.com/tc/stocks/analysis/company-fundamental/earnings-summary?symbol=02628 ---
-[2025-12-04T14:16:01.001Z] Page Title: 中國人壽 (02628.HK) - 盈利摘要 Earnings Summary
-[2025-12-04T14:16:01.007Z] Profit Row Data: ["盈利(百萬)","59,645","62,092","74,762","50,901","113,725"]
-[2025-12-04T14:16:01.019Z] 
---- Testing URL: https://www.aastocks.com/tc/stocks/analysis/company-fundamental/earnings-summary/02628 ---
-[2025-12-04T14:16:03.874Z] Page Title: 長和 (00001.HK) - 盈利摘要 Earnings Summary
-[2025-12-04T14:16:03.878Z] Profit Row Data: ["盈利(百萬)","29,143","33,484","36,680","23,500","17,088"]

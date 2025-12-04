@@ -19,6 +19,13 @@
  * - getBalanceSheet(): 提取資產負債表 (多年度數據)
  * - getCashflow(): 提取現金流量表 (多年度數據)
  *
+ * Phase 2 功能 (2025-12-04 新增):
+ * - getFinancialRatios(): 提取財務比率
+ * - getDividendHistory(): 提取派息紀錄
+ * - getEarningsSummary(): 提取盈利摘要
+ * - getCompanyOverview(): 提取公司概括
+ * - getShareBuyback(): 提取股份回購記錄
+ *
  * 技術細節:
  * - 使用 Playwright headless browser 處理客戶端渲染
  * - 通過 page.evaluate() 在瀏覽器環境中提取數據
@@ -140,54 +147,41 @@ export async function getKeyMetrics(ticker: string): Promise<AAStocksKeyMetrics>
 
 /**
  * 通用財務報表提取邏輯 (在瀏覽器中執行)
+ * 改進版: 排除廣告和非數據表格
  */
 function extractFinancialTable() {
     let periods: string[] = [];
     const items: { name: string; values: Record<string, string | number> }[] = [];
     let headerRow: HTMLTableRowElement | null = null;
 
+    // Select only relevant tables if possible, or filter all trs
     const rows = Array.from(document.querySelectorAll("tr"));
 
     // 1. Find Header Row
     for (const row of rows) {
+        // Skip rows that look like ads or scripts
+        if (row.innerHTML.includes("OA_show") || row.innerHTML.includes("script")) continue;
+
         const cells = row.querySelectorAll("td");
         let isHeader = false;
         const tempPeriods: string[] = [];
 
         cells.forEach((cell) => {
             const text = cell.textContent?.trim() || "";
-            // Check for year format (contains 20xx)
-            if (/\d{4}/.test(text) && (text.includes("/") || text.length === 4)) {
-                isHeader = true;
+            // Stricter check: must look like a year/period (e.g. 2020/12)
+            // And avoid picking up "Last Update" or similar single dates
+            if (/\d{4}\/\d{2}/.test(text)) {
                 tempPeriods.push(text);
             }
         });
 
-        if (isHeader && tempPeriods.length > 0) {
+        // We need at least 2 periods to consider it a valid financial table header
+        // Or if it contains specific keywords like "截止日期"
+        if (tempPeriods.length >= 2 || (tempPeriods.length > 0 && (row.textContent?.includes("截止日期") || row.textContent?.includes("年結日")))) {
+            isHeader = true;
             headerRow = row;
             periods = tempPeriods;
             break;
-        }
-    }
-
-    // Fallback search for header
-    if (!headerRow) {
-        for (const row of rows) {
-            if (row.textContent?.includes("截止日期") || row.textContent?.includes("年結日")) {
-                const cells = row.querySelectorAll("td");
-                const tempPeriods: string[] = [];
-                cells.forEach((cell) => {
-                    const text = cell.textContent?.trim() || "";
-                    if (/\d{4}/.test(text)) {
-                        tempPeriods.push(text);
-                    }
-                });
-                if (tempPeriods.length > 0) {
-                    headerRow = row;
-                    periods = tempPeriods;
-                    break;
-                }
-            }
         }
     }
 
@@ -204,12 +198,15 @@ function extractFinancialTable() {
 
     for (let i = startIndex + 1; i < rowsToProcess.length; i++) {
         const row = rowsToProcess[i];
+        // Skip ad rows
+        if (row.innerHTML.includes("OA_show") || row.innerHTML.includes("script")) continue;
+
         const cells = row.querySelectorAll("td");
 
         if (cells.length < periods.length + 1) continue;
 
         const name = cells[0].textContent?.trim() || "";
-        if (!name || name === "截止日期" || name === "年結日") continue;
+        if (!name || name === "截止日期" || name === "年結日" || name === "走勢") continue;
 
         const values: Record<string, string | number> = {};
         let hasValue = false;
@@ -243,6 +240,207 @@ function extractFinancialTable() {
 
         if (hasValue) {
             items.push({ name, values });
+        }
+    }
+
+    return { periods, items };
+}
+
+/**
+ * 派息紀錄提取邏輯
+ */
+function extractDividendHistoryTable() {
+    const periods = ["年度/截至", "派息事項", "派息內容", "方式", "除淨日", "派息日"];
+    const items: { name: string; values: Record<string, string | number> }[] = [];
+
+    // Find the table with "公佈日期"
+    const headers = Array.from(document.querySelectorAll("td")).filter((td) => td.textContent?.trim() === "公佈日期");
+    if (headers.length === 0) return { periods: [], items: [] };
+
+    const headerCell = headers[0];
+    const headerRow = headerCell.closest("tr");
+    const table = headerRow?.closest("table");
+
+    if (!table) return { periods: [], items: [] };
+
+    const rows = Array.from(table.querySelectorAll("tr"));
+    // Skip header
+    const dataRows = rows.slice(rows.indexOf(headerRow!) + 1);
+
+    for (const row of dataRows) {
+        const cells = row.querySelectorAll("td");
+        if (cells.length < 8) continue;
+
+        const name = cells[1].textContent?.trim() || ""; // Use Year/Period as name/identifier
+        if (!name) continue;
+
+        const values: Record<string, string | number> = {};
+        values["年度/截至"] = cells[1].textContent?.trim() || "";
+        values["派息事項"] = cells[2].textContent?.trim() || "";
+        values["派息內容"] = cells[3].textContent?.trim() || "";
+        values["方式"] = cells[4].textContent?.trim() || "";
+        values["除淨日"] = cells[5].textContent?.trim() || "";
+        values["派息日"] = cells[7].textContent?.trim() || "";
+
+        items.push({ name, values });
+    }
+
+    return { periods, items };
+}
+
+/**
+ * 盈利摘要提取邏輯
+ */
+function extractEarningsSummaryTable() {
+    let periods: string[] = [];
+    const items: { name: string; values: Record<string, string | number> }[] = [];
+
+    // 1. Find Header Row (ref-2nd="date")
+    const headerRow = document.querySelector("tr[ref-2nd='date']");
+    if (!headerRow) {
+        return { periods: [], items: [] };
+    }
+
+    const cells = headerRow.querySelectorAll("td");
+    cells.forEach((cell) => {
+        const text = cell.textContent?.trim() || "";
+        // Extract dates like 2020/12
+        if (/\d{4}\/\d{2}/.test(text)) {
+            periods.push(text);
+        }
+    });
+
+    if (periods.length === 0) return { periods: [], items: [] };
+
+    // 2. Process Data Rows (ref-2nd="0")
+    const dataRows = document.querySelectorAll("tr[ref-2nd='0']");
+
+    dataRows.forEach((row) => {
+        const cells = row.querySelectorAll("td");
+        // Cell 0 is name, subsequent cells are values.
+        // Note: The HTML shows the first cell has class "fieldWithoutBorder mcFont".
+        // The values start from the 2nd cell (index 1).
+
+        if (cells.length < periods.length + 1) return;
+
+        const name = cells[0].textContent?.trim() || "";
+        if (!name) return;
+
+        const values: Record<string, string | number> = {};
+        let hasValue = false;
+
+        for (let j = 0; j < periods.length; j++) {
+            const cellIndex = j + 1; // Values start at index 1
+            if (cellIndex < cells.length) {
+                const period = periods[j];
+                let value = cells[cellIndex].textContent?.trim() || "";
+
+                if (value === "-" || value === "" || value === "--") {
+                    value = "0";
+                }
+
+                let isNegative = false;
+                // Handle negative values in spans or parentheses
+                if (value.includes("(") && value.includes(")")) {
+                    isNegative = true;
+                    value = value.replace(/\(|\)/g, "");
+                } else if (cells[cellIndex].querySelector(".neg")) {
+                    isNegative = true;
+                }
+
+                // Remove commas and non-numeric chars (except dot and minus)
+                const numValue = parseFloat(value.replace(/,/g, ""));
+
+                if (!isNaN(numValue)) {
+                    values[period] = isNegative ? -Math.abs(numValue) : numValue;
+                    hasValue = true;
+                } else {
+                    values[period] = value;
+                    if (value) hasValue = true;
+                }
+            }
+        }
+
+        if (hasValue) {
+            items.push({ name, values });
+        }
+    });
+
+    return { periods, items };
+}
+
+/**
+ * 公司概括提取邏輯
+ */
+function extractCompanyOverviewContent() {
+    let overview = "";
+    // Look for the table row containing "公司業務"
+    const rows = Array.from(document.querySelectorAll("tr"));
+    for (const row of rows) {
+        const cells = row.querySelectorAll("td");
+        if (cells.length >= 2) {
+            const label = cells[0].textContent?.trim();
+            if (label === "公司業務") {
+                overview = cells[1].textContent?.trim() || "";
+                break;
+            }
+        }
+    }
+    return { overview };
+}
+
+/**
+ * 股份回購提取邏輯
+ */
+function extractShareBuybackTable() {
+    const periods = ["數量", "最高價", "最低價"];
+    const items: { name: string; values: Record<string, string | number> }[] = [];
+
+    // The headers we identified: 日期, 數量 (股), 最高價, 最低價
+    // Find the table that contains these headers
+    const tables = Array.from(document.querySelectorAll("table"));
+    let targetTable: HTMLTableElement | null = null;
+
+    for (const table of tables) {
+        const text = table.textContent || "";
+        if (text.includes("日期") && text.includes("數量") && (text.includes("最高價") || text.includes("最低價"))) {
+            targetTable = table;
+            break;
+        }
+    }
+
+    if (!targetTable) {
+        return { periods, items: [] };
+    }
+
+    const rows = Array.from(targetTable.querySelectorAll("tr"));
+    // Skip header row(s)
+
+    for (const row of rows) {
+        const cells = row.querySelectorAll("td");
+        if (cells.length < 4) continue;
+
+        const date = cells[0].textContent?.trim() || "";
+        // Check if it looks like a date
+        if (!/\d{4}\/\d{2}\/\d{2}/.test(date)) continue;
+
+        const quantityStr = cells[1].textContent?.trim() || "0";
+        const priceHighStr = cells[2].textContent?.trim() || "0";
+        const priceLowStr = cells[3].textContent?.trim() || "0";
+
+        const quantity = parseFloat(quantityStr.replace(/,/g, ""));
+        const priceHigh = parseFloat(priceHighStr.replace(/,/g, ""));
+        const priceLow = parseFloat(priceLowStr.replace(/,/g, ""));
+
+        if (!isNaN(quantity)) {
+            items.push({
+                name: date,
+                values: {
+                    數量: quantity,
+                    最高價: isNaN(priceHigh) ? 0 : priceHigh,
+                    最低價: isNaN(priceLow) ? 0 : priceLow,
+                },
+            });
         }
     }
 
@@ -301,6 +499,146 @@ export async function getCashflow(ticker: string): Promise<AAStocksFinancialStat
     console.log(`📊 Fetching Cash Flow for ${formattedTicker}`);
 
     const data = await fetchDataWithPlaywright(url, extractFinancialTable);
+
+    globalCache.set(cacheKey, JSON.stringify(data));
+    return data;
+}
+
+/**
+ * 獲取財務比率 (Phase 2)
+ */
+export async function getFinancialRatios(ticker: string): Promise<AAStocksFinancialStatement> {
+    const cacheKey = `aastocks:financial_ratios:${ticker}`;
+    const cached = await globalCache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+
+    const formattedTicker = ticker.padStart(5, "0");
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/financial-ratios?symbol=${formattedTicker}`;
+
+    console.log(`📊 Fetching Financial Ratios for ${formattedTicker}`);
+
+    const data = await fetchDataWithPlaywright(url, extractFinancialTable);
+
+    globalCache.set(cacheKey, JSON.stringify(data));
+    return data;
+}
+
+/**
+ * 獲取派息紀錄 (Phase 2)
+ */
+export async function getDividendHistory(ticker: string): Promise<AAStocksFinancialStatement> {
+    const cacheKey = `aastocks:dividend_history:${ticker}`;
+    const cached = await globalCache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+
+    const formattedTicker = ticker.padStart(5, "0");
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/dividend-history?symbol=${formattedTicker}`;
+
+    console.log(`📊 Fetching Dividend History for ${formattedTicker}`);
+
+    const data = await fetchDataWithPlaywright(url, extractDividendHistoryTable);
+
+    globalCache.set(cacheKey, JSON.stringify(data));
+    return data;
+}
+
+/**
+ * 獲取盈利摘要 (Phase 2)
+ */
+export async function getEarningsSummary(ticker: string): Promise<AAStocksFinancialStatement> {
+    const cacheKey = `aastocks:earnings_summary:${ticker}`;
+    const cached = await globalCache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+
+    const formattedTicker = ticker.padStart(5, "0");
+    // Correct URL: /earnings-summary/
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/earnings-summary/${formattedTicker}`;
+
+    console.log(`📊 Fetching Earnings Summary for ${formattedTicker}`);
+
+    const data = await browserManager.withPage(
+        async (page) => {
+            await page.goto(url, { waitUntil: "domcontentloaded" });
+
+            // Wait for the specific table structure
+            try {
+                await page.waitForSelector("tr[ref-2nd='date']", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for earnings summary table for ${formattedTicker}`);
+            }
+
+            return await page.evaluate(extractEarningsSummaryTable);
+        },
+        { referer: AASTOCKS_REFERER }
+    );
+
+    globalCache.set(cacheKey, JSON.stringify(data));
+    return data;
+}
+
+/**
+ * 獲取公司概括 (Phase 2)
+ */
+export async function getCompanyOverview(ticker: string): Promise<AAStocksCompanyInfo> {
+    const cacheKey = `aastocks:company_overview:${ticker}`;
+    const cached = await globalCache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+
+    const formattedTicker = ticker.padStart(5, "0");
+    // Correct URL: /company-profile/
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/company-profile/${formattedTicker}`;
+
+    console.log(`📊 Fetching Company Overview for ${formattedTicker}`);
+
+    const data = await browserManager.withPage(
+        async (page) => {
+            await page.goto(url, { waitUntil: "domcontentloaded" });
+
+            // Wait for the content to be visible
+            try {
+                await page.waitForSelector(".comm-panel", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for company profile content for ${formattedTicker}`);
+            }
+
+            return await page.evaluate(extractCompanyOverviewContent);
+        },
+        { referer: AASTOCKS_REFERER }
+    );
+
+    globalCache.set(cacheKey, JSON.stringify(data));
+    return data;
+}
+
+/**
+ * 獲取股份回購記錄 (Phase 2)
+ */
+export async function getShareBuyback(ticker: string): Promise<AAStocksFinancialStatement> {
+    const cacheKey = `aastocks:share_buyback:${ticker}`;
+    const cached = await globalCache.get(cacheKey);
+    if (cached) return JSON.parse(cached);
+
+    const formattedTicker = ticker.padStart(5, "0");
+    // Correct URL: /securities-buyback/
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/securities-buyback/${formattedTicker}`;
+
+    console.log(`📊 Fetching Share Buyback for ${formattedTicker}`);
+
+    const data = await browserManager.withPage(
+        async (page) => {
+            await page.goto(url, { waitUntil: "domcontentloaded" });
+
+            // Wait for table
+            try {
+                await page.waitForSelector("table", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for share buyback table for ${formattedTicker}`);
+            }
+
+            return await page.evaluate(extractShareBuybackTable);
+        },
+        { referer: AASTOCKS_REFERER }
+    );
 
     globalCache.set(cacheKey, JSON.stringify(data));
     return data;

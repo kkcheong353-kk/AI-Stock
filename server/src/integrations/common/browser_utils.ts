@@ -59,6 +59,18 @@ class BrowserManager {
         const page = await context.newPage();
         return page;
     }
+
+    /**
+     * 使用頁面執行操作並自動關閉
+     */
+    public async withPage<T>(action: (page: Page) => Promise<T>, options?: PageOptions): Promise<T> {
+        const page = await this.getNewPage(options);
+        try {
+            return await action(page);
+        } finally {
+            await page.close();
+        }
+    }
 }
 
 export const browserManager = BrowserManager.getInstance();

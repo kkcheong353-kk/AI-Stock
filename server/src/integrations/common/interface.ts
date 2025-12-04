@@ -5,27 +5,120 @@ export interface VendorFunction {
     (...args: any[]): Promise<any>;
 }
 
+import { MarketType } from "@/types";
+
+interface VendorMethodConfig {
+    vendors: string[];
+    marketRestrictions?: Record<string, MarketType[]>;
+}
+
 // Mapping of methods to their vendor priority order (first in array = highest priority)
-const VENDOR_METHODS: Record<string, string[]> = {
+const VENDOR_METHODS: Record<string, VendorMethodConfig> = {
     // core_stock_apis
-    get_stock_data: ["yfinance", "alpha_vantage"], // "local"],
+    get_stock_data: {
+        vendors: ["yfinance", "alpha_vantage"],
+        marketRestrictions: {
+            alpha_vantage: [MarketType.US],
+            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
     // technical_indicators
-    get_indicators: ["yfinance", "alpha_vantage"], // "local"],
+    get_indicators: {
+        vendors: ["yfinance", "alpha_vantage"],
+        marketRestrictions: {
+            alpha_vantage: [MarketType.US],
+            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
     // fundamental_data
-    get_fundamentals: ["aastocks", "yfinance", "alpha_vantage"], // "openai"],
-    get_balance_sheet: ["aastocks", "yfinance", "alpha_vantage"], // "local"],
-    get_cashflow: ["aastocks", "yfinance", "alpha_vantage"], // "local"],
-    get_income_statement: ["aastocks", "yfinance", "alpha_vantage"], // "local"],
-    get_financial_ratios: ["aastocks"],
-    get_dividend_history: ["aastocks"],
-    get_earnings_summary: ["aastocks"],
-    get_company_overview: ["aastocks"],
-    get_share_buyback: ["aastocks"],
+    get_fundamentals: {
+        vendors: ["aastocks", "yfinance", "alpha_vantage"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+            alpha_vantage: [MarketType.US],
+            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
+    get_balance_sheet: {
+        vendors: ["aastocks", "yfinance", "alpha_vantage"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+            alpha_vantage: [MarketType.US],
+            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
+    get_cashflow: {
+        vendors: ["aastocks", "yfinance", "alpha_vantage"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+            alpha_vantage: [MarketType.US],
+            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
+    get_income_statement: {
+        vendors: ["aastocks", "yfinance", "alpha_vantage"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+            alpha_vantage: [MarketType.US],
+            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
+    get_financial_ratios: {
+        vendors: ["aastocks"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+        },
+    },
+    get_dividend_history: {
+        vendors: ["aastocks"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+        },
+    },
+    get_earnings_summary: {
+        vendors: ["aastocks"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+        },
+    },
+    get_company_overview: {
+        vendors: ["aastocks"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+        },
+    },
+    get_share_buyback: {
+        vendors: ["aastocks"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+        },
+    },
     // news_data
-    get_news: ["aastocks", "alpha_vantage", "google"], //, "local"],
-    get_global_news: ["aastocks", "alpha_vantage", "google"], //, "local"],
-    get_insider_sentiment: ["local"],
-    get_insider_transactions: ["yfinance"], // "alpha_vantage", "local"],
+    get_news: {
+        vendors: ["aastocks", "alpha_vantage", "google"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+            alpha_vantage: [MarketType.US],
+            google: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
+    get_global_news: {
+        vendors: ["aastocks", "alpha_vantage", "google"],
+        marketRestrictions: {
+            aastocks: [MarketType.HK],
+            alpha_vantage: [MarketType.US],
+            google: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
+    get_insider_sentiment: {
+        vendors: ["local"],
+    },
+    get_insider_transactions: {
+        vendors: ["yfinance"],
+        marketRestrictions: {
+            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+        },
+    },
 };
 
 import { formatSymbolForVendor, isVendorSupportedForMarket } from "./symbolUtils";
@@ -44,20 +137,30 @@ export function registerVendor(vendorName: string, methodName: string, implement
 
 // Main routing function - simplified version using VENDOR_METHODS priority order
 export async function routeToVendor(methodName: string, ticker: string, market?: MarketContext, ...args: any[]): Promise<any> {
-    const vendors = VENDOR_METHODS[methodName];
+    const methodConfig = VENDOR_METHODS[methodName];
 
-    if (!vendors) {
+    if (!methodConfig) {
         throw new Error(`Method '${methodName}' not supported`);
     }
 
+    const vendors = methodConfig.vendors;
     console.log(`🔄 Routing ${methodName} - Vendor order: [${vendors.join(" → ")}]`);
 
     // Try each vendor in priority order
     for (const vendorName of vendors) {
-        // 檢查市場支援
+        // 1. Check global market support (via symbolUtils)
         if (market && !isVendorSupportedForMarket(vendorName, market.marketType)) {
-            console.log(`⚠️ Skip ${vendorName}: unsupported market ${market.marketType}`);
+            console.log(`⚠️ Skip ${vendorName}: unsupported market ${market.marketType} (global check)`);
             continue;
+        }
+
+        // 2. Check method-specific market restrictions
+        if (market && methodConfig.marketRestrictions && methodConfig.marketRestrictions[vendorName]) {
+            const allowedMarkets = methodConfig.marketRestrictions[vendorName];
+            if (!allowedMarkets.includes(market.marketType)) {
+                console.log(`⚠️ Skip ${vendorName}: unsupported market ${market.marketType} (method restriction)`);
+                continue;
+            }
         }
 
         // Check if vendor implementation is registered

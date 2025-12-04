@@ -34,9 +34,15 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
 
     try {
         // 2. Fetch Data
+        // 重要發現：Yahoo Finance API 的 period2 參數不包含當天數據
+        // 數據範圍是從 period1 到 period2 的前一天
+        // 因此，將 period2 調整為 endDate + 1 天，以確保包含 endDate 當天的數據（如果可用）
+        const adjustedEndDate = new Date(endDate);
+        adjustedEndDate.setDate(adjustedEndDate.getDate() + 1);
+
         const queryOptions = {
             period1: startDate,
-            period2: endDate,
+            period2: adjustedEndDate.toISOString().split("T")[0],
             // interval: '1d' // default
         };
 
@@ -62,11 +68,16 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
             volume: quote.volume,
         }));
 
+        // 過濾掉超出原始 endDate 的數據（因為我們調整了 period2）
+        // 確保返回的數據範圍精確，不包含 endDate 之後的數據
+        const endDateObj = new Date(endDate);
+        const filteredData = formattedData.filter((quote) => new Date(quote.date) <= endDateObj);
+
         // 4. Return based on format
         const dataFormatStock = await getConfigValue<string>("DATA_FORMAT_STOCK");
         if (dataFormatStock === "csv" && !forceJson) {
             const header = "date,open,high,low,close,volume";
-            const rows = formattedData.map((d) => `${d.date},${d.open.toFixed(2)},${d.high.toFixed(2)},${d.low.toFixed(2)},${d.close.toFixed(2)},${d.volume}`);
+            const rows = filteredData.map((d) => `${d.date},${d.open.toFixed(2)},${d.high.toFixed(2)},${d.low.toFixed(2)},${d.close.toFixed(2)},${d.volume}`);
             const csvString = [header, ...rows].join("\n");
 
             setCache(cacheKey, csvString);
@@ -75,7 +86,7 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
             // JSON format
             const response: StockDataResponse = {
                 symbol: symbol,
-                data: formattedData,
+                data: filteredData,
             };
 
             setCache(cacheKey, response);

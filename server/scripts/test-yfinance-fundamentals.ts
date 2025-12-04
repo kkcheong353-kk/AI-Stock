@@ -29,7 +29,7 @@ async function testYFinanceFundamentals() {
     console.log("🧪 測試 Yahoo Finance Fundamentals 函數\n");
     console.log("=".repeat(60));
 
-    const symbol = "AAPL"; // 測試符號
+    const symbol = "NVDA"; // 測試符號
     console.log(`📋 測試符號: ${symbol}\n`);
 
     try {

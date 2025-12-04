@@ -16,7 +16,15 @@ export async function getNews(ticker: string, startDate: string, endDate: string
         limit: "50",
     };
 
-    return makeApiRequest("NEWS_SENTIMENT", params);
+    const response = await makeApiRequest("NEWS_SENTIMENT", params);
+    
+    // 解析 JSON 以檢查數據
+    const parsedData = JSON.parse(response);
+    if (!parsedData.feed || !Array.isArray(parsedData.feed) || parsedData.feed.length === 0) {
+        throw new Error("No news data available from Alpha Vantage");
+    }
+
+    return response;
 }
 
 /**
@@ -35,7 +43,15 @@ export async function getGlobalNews(currDate: string, lookBackDays: number = 7, 
         limit: limit.toString(),
     };
 
-    return makeApiRequest("NEWS_SENTIMENT", params);
+    const response = await makeApiRequest("NEWS_SENTIMENT", params);
+    
+    // 解析 JSON 以檢查數據
+    const parsedData = JSON.parse(response);
+    if (!parsedData.feed || !Array.isArray(parsedData.feed) || parsedData.feed.length === 0) {
+        throw new Error("No global news data available from Alpha Vantage");
+    }
+
+    return response;
 }
 
 /**
@@ -47,5 +63,13 @@ export async function getInsiderTransactions(symbol: string, market?: MarketCont
         symbol: symbol,
     };
 
-    return makeApiRequest("INSIDER_TRANSACTIONS", params);
+    const response = await makeApiRequest("INSIDER_TRANSACTIONS", params);
+    
+    // 解析 JSON 以檢查數據
+    const parsedData = JSON.parse(response);
+    if (!parsedData.data || !Array.isArray(parsedData.data) || parsedData.data.length === 0) {
+        throw new Error("No insider transactions data available from Alpha Vantage");
+    }
+
+    return response;
 }

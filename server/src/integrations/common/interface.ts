@@ -119,6 +119,14 @@ const VENDOR_METHODS: Record<string, VendorMethodConfig> = {
             yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
         },
     },
+    // search
+    search_stocks: {
+        vendors: ["yfinance", "alpha_vantage"],
+        marketRestrictions: {
+            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+            alpha_vantage: [MarketType.US],
+        },
+    },
 };
 
 import { formatSymbolForVendor, isVendorSupportedForMarket } from "./symbolUtils";

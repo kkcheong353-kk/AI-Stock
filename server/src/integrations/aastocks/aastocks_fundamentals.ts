@@ -58,7 +58,13 @@ export async function getCompanyInfo(ticker: string): Promise<AAStocksCompanyInf
         async (page) => {
             // Changed to domcontentloaded to avoid timeouts on ads/tracking scripts
             await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-            await page.waitForTimeout(2000);
+
+            // Wait for data table content
+            try {
+                await page.waitForSelector("td", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for company info table for ${formattedTicker}`);
+            }
 
             return await page.evaluate(() => {
                 const result: Record<string, string> = {};
@@ -127,7 +133,13 @@ export async function getKeyMetrics(ticker: string): Promise<AAStocksKeyMetrics>
         async (page) => {
             // Changed to domcontentloaded
             await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-            await page.waitForTimeout(2000);
+
+            // Wait for data table content
+            try {
+                await page.waitForSelector("td", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for key metrics table for ${formattedTicker}`);
+            }
 
             return await page.evaluate(() => {
                 const result: Record<string, string> = {};
@@ -468,8 +480,9 @@ function extractShareBuybackTable() {
         const priceLowStr = cells[3].textContent?.trim() || "0";
 
         const quantity = parseFloat(quantityStr.replace(/,/g, ""));
-        const priceHigh = parseFloat(priceHighStr.replace(/,/g, ""));
-        const priceLow = parseFloat(priceLowStr.replace(/,/g, ""));
+        // Remove non-numeric characters (except dot) to handle currency prefixes like "加元 20.710"
+        const priceHigh = parseFloat(priceHighStr.replace(/[^\d.]/g, ""));
+        const priceLow = parseFloat(priceLowStr.replace(/[^\d.]/g, ""));
 
         if (!isNaN(quantity)) {
             items.push({
@@ -503,7 +516,12 @@ export async function getIncomeStatement(ticker: string): Promise<AAStocksFinanc
         async (page) => {
             // Changed to domcontentloaded
             await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-            await page.waitForTimeout(2000);
+            // Wait for table rows
+            try {
+                await page.waitForSelector("tr", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for income statement table for ${formattedTicker}`);
+            }
             return await page.evaluate(extractFinancialTable);
         },
         { referer: AASTOCKS_REFERER }
@@ -530,7 +548,12 @@ export async function getBalanceSheet(ticker: string): Promise<AAStocksFinancial
         async (page) => {
             // Changed to domcontentloaded
             await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-            await page.waitForTimeout(2000);
+            // Wait for table rows
+            try {
+                await page.waitForSelector("tr", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for balance sheet table for ${formattedTicker}`);
+            }
             return await page.evaluate(extractFinancialTable);
         },
         { referer: AASTOCKS_REFERER }
@@ -557,7 +580,12 @@ export async function getCashflow(ticker: string): Promise<AAStocksFinancialStat
         async (page) => {
             // Changed to domcontentloaded
             await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-            await page.waitForTimeout(2000);
+            // Wait for table rows
+            try {
+                await page.waitForSelector("tr", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for cash flow table for ${formattedTicker}`);
+            }
             return await page.evaluate(extractFinancialTable);
         },
         { referer: AASTOCKS_REFERER }
@@ -584,7 +612,12 @@ export async function getFinancialRatios(ticker: string): Promise<AAStocksFinanc
         async (page) => {
             // Changed to domcontentloaded
             await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-            await page.waitForTimeout(2000);
+            // Wait for table rows
+            try {
+                await page.waitForSelector("tr", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for financial ratios table for ${formattedTicker}`);
+            }
             return await page.evaluate(extractFinancialTable);
         },
         { referer: AASTOCKS_REFERER }
@@ -611,7 +644,12 @@ export async function getDividendHistory(ticker: string): Promise<AAStocksFinanc
         async (page) => {
             // Changed to domcontentloaded
             await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
-            await page.waitForTimeout(2000);
+            // Wait for table rows
+            try {
+                await page.waitForSelector("tr", { timeout: 10000 });
+            } catch (e) {
+                console.warn(`Timeout waiting for dividend history table for ${formattedTicker}`);
+            }
             return await page.evaluate(extractDividendHistoryTable);
         },
         { referer: AASTOCKS_REFERER }

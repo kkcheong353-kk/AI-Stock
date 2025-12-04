@@ -196,7 +196,7 @@ async function testAllFunctions(ticker: string) {
 
 async function main() {
     try {
-        const ticker = "02628"; // China Life (中國人壽)
+        const ticker = "00945"; // Manulife
         const results = await testAllFunctions(ticker);
 
         // 保存完整 JSON 到檔案

@@ -114,12 +114,57 @@ export async function getKeyMetrics(ticker: string): Promise<AAStocksKeyMetrics>
     if (cached) return JSON.parse(cached);
 
     const formattedTicker = ticker.padStart(5, "0");
-    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/basic-data?symbol=${formattedTicker}`;
+    // Correct URL per user request: /basic-information
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/basic-information?symbol=${formattedTicker}`;
 
     console.log(`📊 Fetching Key Metrics for ${formattedTicker}`);
 
     const data = await fetchDataWithPlaywright(url, () => {
         const result: Record<string, string> = {};
+
+        // Allowed keys based on user requirements (from images)
+        const allowedKeys = [
+            // Basic Information
+            "公司名稱",
+            "財政年度起始日",
+            "財政年度截止日",
+            "上市日期",
+            "交易貨幣",
+            "報告貨幣",
+            "面值幣種",
+            "股票面值",
+            "法定股本(股)",
+            "已發行股本(股)",
+            "已發行股本-H股(股)",
+            "買賣單位",
+            "每股淨資產值(港元)",
+            "每股盈利(港元)",
+            "市盈率(倍)",
+            "每股派息(港元)",
+            "周息率(%)",
+            "股價/每股淨資產值(倍)",
+            "指數成份股",
+            // Stock Price & Turnover
+            "1個月股價變動(%)",
+            "3個月股價變動(%)",
+            "1年股價變動(%)",
+            "1個月相對恆指變動(%)",
+            "3個月相對恆指變動(%)",
+            "52週相對恆指變動(%)",
+            "總市值",
+            "52週高價",
+            "52週低價",
+            "1個月平均成交股數(股)",
+            "3個月平均成交股數(股)",
+            "收盤價",
+            // Technical Indicators
+            "10天移動平均線",
+            "50天移動平均線",
+            "90天移動平均線",
+            "250天移動平均線",
+            "14天相對強弱指數",
+        ];
+
         const rows = document.querySelectorAll("tr");
         rows.forEach((row) => {
             const cells = row.querySelectorAll("td");
@@ -129,9 +174,12 @@ export async function getKeyMetrics(ticker: string): Promise<AAStocksKeyMetrics>
                         let key = cells[j].textContent?.trim() || "";
                         let value = cells[j + 1].textContent?.trim() || "";
 
+                        // Clean up key (remove colons)
                         key = key.replace(/[:：]/g, "").trim();
+                        // Remove "①", "②" etc. from key if present (sometimes footnotes)
+                        key = key.replace(/[①②③④⑤⑥⑦⑧⑨⑩]/g, "").trim();
 
-                        if (key && value) {
+                        if (key && value && allowedKeys.includes(key)) {
                             result[key] = value;
                         }
                     }

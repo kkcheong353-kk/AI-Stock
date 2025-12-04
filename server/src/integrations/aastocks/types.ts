@@ -28,3 +28,10 @@ export interface AAStocksFinancialStatement {
     periods: string[]; // 期間列表 ["2023/12", "2022/12", "2021/12"]
     items: AAStocksFinancialItem[]; // 各項目數據
 }
+
+// 綜合基本面數據
+export interface AAStocksFundamentals {
+    companyInfo: AAStocksCompanyInfo;
+    companyOverview: AAStocksCompanyInfo;
+    keyMetrics: AAStocksKeyMetrics;
+}

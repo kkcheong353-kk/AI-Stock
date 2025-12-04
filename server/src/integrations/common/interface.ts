@@ -12,13 +12,18 @@ const VENDOR_METHODS: Record<string, string[]> = {
     // technical_indicators
     get_indicators: ["yfinance", "alpha_vantage"], // "local"],
     // fundamental_data
-    get_fundamentals: ["yfinance", "alpha_vantage"], // "openai"],
-    get_balance_sheet: ["yfinance", "alpha_vantage"], // "local"],
-    get_cashflow: ["yfinance", "alpha_vantage"], // "local"],
-    get_income_statement: ["yfinance", "alpha_vantage"], // "local"],
+    get_fundamentals: ["aastocks", "yfinance", "alpha_vantage"], // "openai"],
+    get_balance_sheet: ["aastocks", "yfinance", "alpha_vantage"], // "local"],
+    get_cashflow: ["aastocks", "yfinance", "alpha_vantage"], // "local"],
+    get_income_statement: ["aastocks", "yfinance", "alpha_vantage"], // "local"],
+    get_financial_ratios: ["aastocks"],
+    get_dividend_history: ["aastocks"],
+    get_earnings_summary: ["aastocks"],
+    get_company_overview: ["aastocks"],
+    get_share_buyback: ["aastocks"],
     // news_data
-    get_news: ["alpha_vantage", "google"], //, "local"],
-    get_global_news: ["alpha_vantage", "google"], //, "local"],
+    get_news: ["aastocks", "alpha_vantage", "google"], //, "local"],
+    get_global_news: ["aastocks", "alpha_vantage", "google"], //, "local"],
     get_insider_sentiment: ["local"],
     get_insider_transactions: ["yfinance"], // "alpha_vantage", "local"],
 };

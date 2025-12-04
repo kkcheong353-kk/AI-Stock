@@ -17,6 +17,7 @@ import {
     getEarningsSummary,
     getCompanyOverview,
     getShareBuyback,
+    getFundamentals,
 } from "../src/integrations/aastocks";
 import { browserManager } from "../src/integrations/common/browser_utils";
 import { globalCache } from "../src/integrations/common/cache";
@@ -187,6 +188,20 @@ async function testAllFunctions(ticker: string) {
         log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 筆記錄`);
     } catch (error: any) {
         results.phase2.shareBuyback = { error: error.message };
+        logError(`  ❌ Error: ${error.message}`);
+    }
+
+    // 11. Fundamentals Aggregation
+    try {
+        log("  🔍 Testing getFundamentals (Aggregation)...");
+        const data = await getFundamentals(ticker);
+        results.phase2.fundamentals = data;
+        log(`  ✅ Aggregated Data:`);
+        log(`    - Company Info: ${Object.keys(data.companyInfo).length} fields`);
+        log(`    - Company Overview: ${Object.keys(data.companyOverview).length} fields`);
+        log(`    - Key Metrics: ${Object.keys(data.keyMetrics).length} metrics`);
+    } catch (error: any) {
+        results.phase2.fundamentals = { error: error.message };
         logError(`  ❌ Error: ${error.message}`);
     }
 

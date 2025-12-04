@@ -35,10 +35,23 @@
 
 import { globalCache } from "../common/cache";
 import { browserManager } from "../common/browser_utils";
-import { AAStocksCompanyInfo, AAStocksKeyMetrics, AAStocksFinancialStatement, AAStocksFinancialItem } from "./types";
+import { AAStocksCompanyInfo, AAStocksKeyMetrics, AAStocksFinancialStatement, AAStocksFinancialItem, AAStocksFundamentals } from "./types";
 
 /** AAStocks 首頁,用於設置 Referer header */
 const AASTOCKS_REFERER = "https://www.aastocks.com/tc/default.aspx";
+
+/**
+ * 獲取綜合基本面數據 (包含公司資料、概括、關鍵指標)
+ */
+export async function getFundamentals(ticker: string): Promise<AAStocksFundamentals> {
+    const [companyInfo, companyOverview, keyMetrics] = await Promise.all([getCompanyInfo(ticker), getCompanyOverview(ticker), getKeyMetrics(ticker)]);
+
+    return {
+        companyInfo,
+        companyOverview,
+        keyMetrics,
+    };
+}
 
 /**
  * 獲取公司基本資料

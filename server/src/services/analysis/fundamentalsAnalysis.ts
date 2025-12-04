@@ -22,6 +22,10 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
     let balanceSheet: any = undefined;
     let cashflow: any = undefined;
     let incomeStatement: any = undefined;
+    let financialRatios: any = undefined;
+    let dividendHistory: any = undefined;
+    let earningsSummary: any = undefined;
+    let shareBuyback: any = undefined;
     let existingReportId: string | undefined = undefined;
 
     if (isComplete) {
@@ -36,6 +40,10 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         balanceSheet = rawData.balanceSheet;
         cashflow = rawData.cashflow;
         incomeStatement = rawData.incomeStatement;
+        financialRatios = rawData.financialRatios;
+        dividendHistory = rawData.dividendHistory;
+        earningsSummary = rawData.earningsSummary;
+        shareBuyback = rawData.shareBuyback;
         existingReportId = cachedResult?.reportId; // 取得現有報告 ID
 
         // 確保 Early Save 的數據有對應的報告 ID
@@ -45,6 +53,10 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
             balanceSheet = undefined;
             cashflow = undefined;
             incomeStatement = undefined;
+            financialRatios = undefined;
+            dividendHistory = undefined;
+            earningsSummary = undefined;
+            shareBuyback = undefined;
             existingReportId = undefined;
         }
     }
@@ -114,6 +126,26 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
             });
             console.log(`📊 Income statement result (first 50 chars): ${String(incomeStatement).slice(0, 50)}...`);
 
+            // Fetch advanced data for HK market
+            if (market.config.type === "HK") {
+                console.log(`📊 Fetching advanced data for HK stock ${ticker}...`);
+                try {
+                    const [ratios, dividends, earnings, buybacks] = await Promise.all([
+                        routeToVendor("get_financial_ratios", ticker),
+                        routeToVendor("get_dividend_history", ticker),
+                        routeToVendor("get_earnings_summary", ticker),
+                        routeToVendor("get_share_buyback", ticker),
+                    ]);
+                    financialRatios = ratios;
+                    dividendHistory = dividends;
+                    earningsSummary = earnings;
+                    shareBuyback = buybacks;
+                    console.log(`✅ Advanced data fetched for ${ticker}`);
+                } catch (e) {
+                    console.warn(`⚠️ Failed to fetch some advanced data for ${ticker}:`, e);
+                }
+            }
+
             const dataFetchDuration = Date.now() - dataFetchStartTime;
             console.log(`📊 Data fetch completed in ${dataFetchDuration}ms`);
 
@@ -133,6 +165,10 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
                     balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
                     cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
                     incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
+                    financialRatios: typeof financialRatios === "string" ? financialRatios : JSON.stringify(financialRatios),
+                    dividendHistory: typeof dividendHistory === "string" ? dividendHistory : JSON.stringify(dividendHistory),
+                    earningsSummary: typeof earningsSummary === "string" ? earningsSummary : JSON.stringify(earningsSummary),
+                    shareBuyback: typeof shareBuyback === "string" ? shareBuyback : JSON.stringify(shareBuyback),
                 },
             };
             const earlyReportId = await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
@@ -150,6 +186,10 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
             balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
             cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
             incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
+            financialRatios: typeof financialRatios === "string" ? financialRatios : JSON.stringify(financialRatios),
+            dividendHistory: typeof dividendHistory === "string" ? dividendHistory : JSON.stringify(dividendHistory),
+            earningsSummary: typeof earningsSummary === "string" ? earningsSummary : JSON.stringify(earningsSummary),
+            shareBuyback: typeof shareBuyback === "string" ? shareBuyback : JSON.stringify(shareBuyback),
         };
 
         // 立即清理基本面數據以減少 token 使用量
@@ -157,6 +197,10 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         fundamentalsData.balanceSheet = cleanJsonString(fundamentalsData.balanceSheet);
         fundamentalsData.cashflow = cleanJsonString(fundamentalsData.cashflow);
         fundamentalsData.incomeStatement = cleanJsonString(fundamentalsData.incomeStatement);
+        fundamentalsData.financialRatios = cleanJsonString(fundamentalsData.financialRatios);
+        fundamentalsData.dividendHistory = cleanJsonString(fundamentalsData.dividendHistory);
+        fundamentalsData.earningsSummary = cleanJsonString(fundamentalsData.earningsSummary);
+        fundamentalsData.shareBuyback = cleanJsonString(fundamentalsData.shareBuyback);
 
         console.log(`🧹 Cleaned fundamentals data lengths:`);
         console.log(`   Fundamentals: ${fundamentalsData.fundamentals.length}`);
@@ -198,6 +242,24 @@ ${market.config.category === "stock" ? "現金流量表：" : market.config.cate
 ${market.config.category === "stock" ? "損益表：" : market.config.category === "commodity" ? "價格歷史：" : "市值數據："}
 {incomeStatement}
 
+${
+    market.config.type === "HK"
+        ? `
+財務比率：
+{financialRatios}
+
+派息紀錄：
+{dividendHistory}
+
+盈利摘要：
+{earningsSummary}
+
+回購紀錄：
+{shareBuyback}
+`
+        : ""
+}
+
 請基於提供的財務數據生成基本面分析報告。`,
             ],
         ]);
@@ -209,6 +271,10 @@ ${market.config.category === "stock" ? "損益表：" : market.config.category =
             balanceSheet: fundamentalsData.balanceSheet,
             cashflow: fundamentalsData.cashflow,
             incomeStatement: fundamentalsData.incomeStatement,
+            financialRatios: fundamentalsData.financialRatios || "",
+            dividendHistory: fundamentalsData.dividendHistory || "",
+            earningsSummary: fundamentalsData.earningsSummary || "",
+            shareBuyback: fundamentalsData.shareBuyback || "",
         })) as LangChainResponse;
 
         const finalContent = String(result.content);
@@ -220,6 +286,10 @@ ${market.config.category === "stock" ? "損益表：" : market.config.category =
             balanceSheet: fundamentalsData.balanceSheet,
             cashflow: fundamentalsData.cashflow,
             incomeStatement: fundamentalsData.incomeStatement,
+            financialRatios: fundamentalsData.financialRatios,
+            dividendHistory: fundamentalsData.dividendHistory,
+            earningsSummary: fundamentalsData.earningsSummary,
+            shareBuyback: fundamentalsData.shareBuyback,
         });
 
         console.log(`📝 Fundamentals analysis generated`);

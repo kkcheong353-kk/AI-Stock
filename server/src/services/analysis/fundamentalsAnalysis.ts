@@ -3,7 +3,16 @@ import { routeToVendor } from "@/integrations";
 
 import { AnalysisContext, WorkflowStep, AnalysisResult, LangChainResponse } from "@/types";
 import { getAnalysisCache, saveAnalysisCache, validateCachedResult, createAnalysisMetadata, enrichAnalysisResult, cleanJsonString } from "@/utils";
-import { getFundamentalsTool, getBalanceSheetTool, getCashflowTool, getIncomeStatementTool } from "@/services/tools";
+import {
+    getFundamentalsTool,
+    getBalanceSheetTool,
+    getCashflowTool,
+    getIncomeStatementTool,
+    getFinancialRatiosTool,
+    getDividendHistoryTool,
+    getEarningsSummaryTool,
+    getShareBuybackTool,
+} from "@/services/tools";
 import { getConfigValue } from "@/config";
 
 export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowStep): Promise<AnalysisResult> => {
@@ -131,10 +140,10 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
                 console.log(`📊 Fetching advanced data for HK stock ${ticker}...`);
                 try {
                     const [ratios, dividends, earnings, buybacks] = await Promise.all([
-                        routeToVendor("get_financial_ratios", ticker),
-                        routeToVendor("get_dividend_history", ticker),
-                        routeToVendor("get_earnings_summary", ticker),
-                        routeToVendor("get_share_buyback", ticker),
+                        getFinancialRatiosTool.invoke({ ticker, market }),
+                        getDividendHistoryTool.invoke({ ticker, market }),
+                        getEarningsSummaryTool.invoke({ ticker, market }),
+                        getShareBuybackTool.invoke({ ticker, market }),
                     ]);
                     financialRatios = ratios;
                     dividendHistory = dividends;

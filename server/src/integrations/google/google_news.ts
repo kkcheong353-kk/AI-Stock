@@ -6,6 +6,7 @@ import Parser from "rss-parser";
 import { globalCache } from "../common/cache";
 import { MarketContext } from "@/types";
 import { getConfigValue } from "@/config/env";
+import { makeRequestWithRetry } from "../common/utils";
 
 // Multiple selector strategies for resilience against HTML changes
 const SELECTORS = {
@@ -54,62 +55,6 @@ function extractText($el: any, selectors: string[]): string {
         }
     }
     return "";
-}
-
-/**
- * Random delay to avoid detection
- */
-function randomDelay(min: number = 2000, max: number = 6000): Promise<void> {
-    const delay = Math.random() * (max - min) + min;
-    return new Promise((resolve) => setTimeout(resolve, delay));
-}
-
-/**
- * Sleep for a given duration
- */
-function sleep(ms: number): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Make HTTP request with manual retry logic for rate limiting
- */
-async function makeRequestWithRetry(url: string, maxRetries: number = 5): Promise<string> {
-    let lastError: Error | null = null;
-
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        try {
-            await randomDelay();
-
-            const response = await fetch(url, {
-                headers: {
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " + "AppleWebKit/537.36 (KHTML, like Gecko) " + "Chrome/101.0.4951.54 Safari/537.36",
-                },
-            });
-
-            if (response.status === 429) {
-                const waitTime = Math.min(4000 * Math.pow(2, attempt - 1), 60000);
-                console.log(`🔄 Attempt ${attempt}/${maxRetries} - Rate limited. Waiting ${waitTime}ms...`);
-                await sleep(waitTime);
-                continue;
-            }
-
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
-            }
-
-            return await response.text();
-        } catch (error) {
-            lastError = error as Error;
-            if (attempt < maxRetries) {
-                const waitTime = Math.min(4000 * Math.pow(2, attempt - 1), 60000);
-                console.log(`🔄 Attempt ${attempt}/${maxRetries} failed. Waiting ${waitTime}ms...`);
-                await sleep(waitTime);
-            }
-        }
-    }
-
-    throw lastError || new Error("Failed after max retries");
 }
 
 /**

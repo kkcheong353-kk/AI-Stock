@@ -1,4 +1,5 @@
 // 測試 yf.chart 的 endDate 是否包含當天數據
+// npx ts-node -r tsconfig-paths/register scripts/test-yfinance-stock.ts
 
 import { yf } from "../src/integrations/yfinance/yfinance_common";
 import { globalCache } from "../src/integrations/common/cache";

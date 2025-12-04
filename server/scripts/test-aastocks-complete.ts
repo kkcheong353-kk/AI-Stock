@@ -22,7 +22,32 @@ import { browserManager } from "../src/integrations/common/browser_utils";
 import { globalCache } from "../src/integrations/common/cache";
 import * as fs from "fs";
 
+const LOG_FILE = "test_aastocks_log.txt";
+
+function log(message: string = "") {
+    console.log(message);
+    try {
+        fs.appendFileSync(LOG_FILE, message + "\n", "utf8");
+    } catch (e) {
+        // Ignore file write errors
+    }
+}
+
+function logError(message: string = "") {
+    console.error(message);
+    try {
+        fs.appendFileSync(LOG_FILE, "[ERROR] " + message + "\n", "utf8");
+    } catch (e) {
+        // Ignore file write errors
+    }
+}
+
 async function testAllFunctions(ticker: string) {
+    // Clear log file
+    if (fs.existsSync(LOG_FILE)) {
+        fs.unlinkSync(LOG_FILE);
+    }
+
     const results: any = {
         ticker,
         testTime: new Date().toISOString(),
@@ -30,139 +55,141 @@ async function testAllFunctions(ticker: string) {
         phase2: {},
     };
 
-    console.log(`\n${"=".repeat(70)}`);
-    console.log(`📊 AAStocks Fundamentals Complete Test - 股票代碼: ${ticker}`);
-    console.log("=".repeat(70));
-    console.log();
+    log(`\n${"=".repeat(70)}`);
+    log(`📊 AAStocks Fundamentals Complete Test - 股票代碼: ${ticker}`);
+    log("=".repeat(70));
+    log("");
 
     // ============ Phase 1 ============
-    console.log("🔵 Phase 1 - 核心財務數據");
-    console.log("-".repeat(70));
+    log("🔵 Phase 1 - 核心財務數據");
+    log("-".repeat(70));
 
     // 1. Company Info
     try {
-        console.log("  🔍 Testing getCompanyInfo...");
+        log("  🔍 Testing getCompanyInfo...");
         const data = await getCompanyInfo(ticker);
         results.phase1.companyInfo = data;
-        console.log(`  ✅ ${Object.keys(data).length} 個欄位`);
+        log(`  ✅ ${Object.keys(data).length} 個欄位`);
     } catch (error: any) {
         results.phase1.companyInfo = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
     // 2. Key Metrics
     try {
-        console.log("  🔍 Testing getKeyMetrics...");
+        log("  🔍 Testing getKeyMetrics...");
         const data = await getKeyMetrics(ticker);
         results.phase1.keyMetrics = data;
-        console.log(`  ✅ ${Object.keys(data).length} 個指標`);
+        log(`  ✅ ${Object.keys(data).length} 個指標`);
     } catch (error: any) {
         results.phase1.keyMetrics = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
     // 3. Income Statement
     try {
-        console.log("  🔍 Testing getIncomeStatement...");
+        log("  🔍 Testing getIncomeStatement...");
         const data = await getIncomeStatement(ticker);
         results.phase1.incomeStatement = data;
-        console.log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個項目`);
+        log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個項目`);
     } catch (error: any) {
         results.phase1.incomeStatement = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
     // 4. Balance Sheet
     try {
-        console.log("  🔍 Testing getBalanceSheet...");
+        log("  🔍 Testing getBalanceSheet...");
         const data = await getBalanceSheet(ticker);
         results.phase1.balanceSheet = data;
-        console.log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個項目`);
+        log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個項目`);
     } catch (error: any) {
         results.phase1.balanceSheet = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
     // 5. Cash Flow
     try {
-        console.log("  🔍 Testing getCashflow...");
+        log("  🔍 Testing getCashflow...");
         const data = await getCashflow(ticker);
         results.phase1.cashFlow = data;
-        console.log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個項目`);
+        log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個項目`);
     } catch (error: any) {
         results.phase1.cashFlow = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
-    console.log();
+    log("");
 
     // ============ Phase 2 ============
-    console.log("🟢 Phase 2 - 擴展財務數據");
-    console.log("-".repeat(70));
+    log("🟢 Phase 2 - 擴展財務數據");
+    log("-".repeat(70));
 
     // 6. Financial Ratios
     try {
-        console.log("  🔍 Testing getFinancialRatios...");
+        log("  🔍 Testing getFinancialRatios...");
         const data = await getFinancialRatios(ticker);
         results.phase2.financialRatios = data;
-        console.log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個比率`);
+        log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個比率`);
     } catch (error: any) {
         results.phase2.financialRatios = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
     // 7. Dividend History
     try {
-        console.log("  🔍 Testing getDividendHistory...");
+        log("  🔍 Testing getDividendHistory...");
         const data = await getDividendHistory(ticker);
         results.phase2.dividendHistory = data;
-        console.log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 筆記錄`);
+        log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 筆記錄`);
     } catch (error: any) {
         results.phase2.dividendHistory = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
     // 8. Earnings Summary
     try {
-        console.log("  🔍 Testing getEarningsSummary...");
+        log("  🔍 Testing getEarningsSummary...");
         const data = await getEarningsSummary(ticker);
         results.phase2.earningsSummary = data;
-        console.log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個項目`);
+        log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 個項目`);
     } catch (error: any) {
         results.phase2.earningsSummary = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
     // 9. Company Overview
     try {
-        console.log("  🔍 Testing getCompanyOverview...");
+        log("  🔍 Testing getCompanyOverview...");
         const data = await getCompanyOverview(ticker);
         results.phase2.companyOverview = data;
-        const textLength = data.overview?.length || 0;
-        console.log(`  ✅ ${textLength} 字元的公司描述`);
+        log(`  ✅ ${Object.keys(data).length} 個欄位`);
+        Object.entries(data).forEach(([key, value]) => {
+            log(`    - ${key}: ${value.substring(0, 50)}${value.length > 50 ? "..." : ""}`);
+        });
     } catch (error: any) {
         results.phase2.companyOverview = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
     // 10. Share Buyback
     try {
-        console.log("  🔍 Testing getShareBuyback...");
+        log("  🔍 Testing getShareBuyback...");
         const data = await getShareBuyback(ticker);
         results.phase2.shareBuyback = data;
-        console.log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 筆記錄`);
+        log(`  ✅ ${data.periods.length} 個期間, ${data.items.length} 筆記錄`);
     } catch (error: any) {
         results.phase2.shareBuyback = { error: error.message };
-        console.error(`  ❌ Error: ${error.message}`);
+        logError(`  ❌ Error: ${error.message}`);
     }
 
-    console.log();
-    console.log("=".repeat(70));
-    console.log("📝 測試完成!");
-    console.log(`   Phase 1: 5 個核心功能`);
-    console.log(`   Phase 2: 5 個擴展功能`);
-    console.log(`   總計: 10 個功能全部測試完成 ✅`);
-    console.log("=".repeat(70));
+    log("");
+    log("=".repeat(70));
+    log("📝 測試完成!");
+    log(`   Phase 1: 5 個核心功能`);
+    log(`   Phase 2: 5 個擴展功能`);
+    log(`   總計: 10 個功能全部測試完成 ✅`);
+    log("=".repeat(70));
 
     return results;
 }
@@ -176,15 +203,15 @@ async function main() {
         const filename = `aastocks-${ticker}-complete-${Date.now()}.json`;
         fs.writeFileSync(filename, JSON.stringify(results, null, 2));
 
-        console.log();
-        console.log(`\n📄 完整資料已保存至: ${filename}`);
-        console.log(`\n📊 JSON 輸出 (前 50 行預覽):\n`);
+        log("");
+        log(`\n📄 完整資料已保存至: ${filename}`);
+        log(`\n📊 JSON 輸出 (前 50 行預覽):\n`);
 
         const jsonLines = JSON.stringify(results, null, 2).split("\n");
-        console.log(jsonLines.slice(0, 50).join("\n"));
+        log(jsonLines.slice(0, 50).join("\n"));
 
         if (jsonLines.length > 50) {
-            console.log(`\n... (還有 ${jsonLines.length - 50} 行,請查看檔案)`);
+            log(`\n... (還有 ${jsonLines.length - 50} 行,請查看檔案)`);
         }
     } finally {
         await browserManager.closeBrowser();
@@ -192,4 +219,4 @@ async function main() {
     }
 }
 
-main().catch(console.error);
+main().catch((err) => logError(err));

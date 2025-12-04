@@ -41,30 +41,6 @@ import { AAStocksCompanyInfo, AAStocksKeyMetrics, AAStocksFinancialStatement, AA
 const AASTOCKS_REFERER = "https://www.aastocks.com/tc/default.aspx";
 
 /**
- * Helper to fetch data using Playwright
- * @param url Target URL
- * @param extractFn Function to extract data from the page
- */
-async function fetchDataWithPlaywright<T>(url: string, extractFn: () => T): Promise<T> {
-    const page = await browserManager.getNewPage({ referer: AASTOCKS_REFERER });
-    try {
-        console.log(`🌐 Navigating to ${url}`);
-        await page.goto(url, { waitUntil: "networkidle", timeout: 60000 });
-
-        // Wait for dynamic content to load
-        await page.waitForTimeout(2000);
-
-        const data = await page.evaluate(extractFn);
-        return data;
-    } catch (error) {
-        console.error(`❌ Error fetching ${url}:`, error);
-        throw error;
-    } finally {
-        await page.close();
-    }
-}
-
-/**
  * 獲取公司基本資料
  */
 export async function getCompanyInfo(ticker: string): Promise<AAStocksCompanyInfo> {
@@ -73,33 +49,61 @@ export async function getCompanyInfo(ticker: string): Promise<AAStocksCompanyInf
     if (cached) return JSON.parse(cached);
 
     const formattedTicker = ticker.padStart(5, "0");
-    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/company-profile?symbol=${formattedTicker}`;
+    // Correct URL per user request: /company-information
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/company-information?symbol=${formattedTicker}`;
 
     console.log(`📊 Fetching Company Info for ${formattedTicker}`);
 
-    const data = await fetchDataWithPlaywright(url, () => {
-        const result: Record<string, string> = {};
-        const rows = document.querySelectorAll("tr");
-        rows.forEach((row) => {
-            const cells = row.querySelectorAll("td");
-            if (cells.length >= 2) {
-                for (let j = 0; j < cells.length; j += 2) {
-                    if (j + 1 < cells.length) {
-                        let key = cells[j].textContent?.trim() || "";
-                        let value = cells[j + 1].textContent?.trim() || "";
+    const data = await browserManager.withPage(
+        async (page) => {
+            // Changed to domcontentloaded to avoid timeouts on ads/tracking scripts
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+            await page.waitForTimeout(2000);
 
-                        // Clean up key (remove colons)
-                        key = key.replace(/[:：]/g, "").trim();
+            return await page.evaluate(() => {
+                const result: Record<string, string> = {};
 
-                        if (key && value) {
-                            result[key] = value;
+                // Allowed keys based on user requirements (from image)
+                const allowedKeys = [
+                    "主要股東",
+                    "公司董事",
+                    "相關上市公司",
+                    "公司秘書",
+                    "往來銀行",
+                    "律師",
+                    "核數師",
+                    "註冊辦事處",
+                    "股份過戶登記處",
+                    "股份過戶登記處電話",
+                    "公司網址",
+                    "電郵地址",
+                    "電話號碼",
+                    "傳真號碼",
+                ];
+
+                const rows = document.querySelectorAll("tr");
+                rows.forEach((row) => {
+                    const cells = row.querySelectorAll("td");
+                    if (cells.length >= 2) {
+                        for (let j = 0; j < cells.length; j += 2) {
+                            if (j + 1 < cells.length) {
+                                let key = cells[j].textContent?.trim() || "";
+                                let value = (cells[j + 1] as HTMLElement).innerText?.trim() || cells[j + 1].textContent?.trim() || "";
+
+                                key = key.replace(/[:：]/g, "").trim();
+
+                                if (key && value && allowedKeys.includes(key)) {
+                                    result[key] = value;
+                                }
+                            }
                         }
                     }
-                }
-            }
-        });
-        return result;
-    });
+                });
+                return result;
+            });
+        },
+        { referer: AASTOCKS_REFERER }
+    );
 
     globalCache.set(cacheKey, JSON.stringify(data));
     return data;
@@ -119,75 +123,82 @@ export async function getKeyMetrics(ticker: string): Promise<AAStocksKeyMetrics>
 
     console.log(`📊 Fetching Key Metrics for ${formattedTicker}`);
 
-    const data = await fetchDataWithPlaywright(url, () => {
-        const result: Record<string, string> = {};
+    const data = await browserManager.withPage(
+        async (page) => {
+            // Changed to domcontentloaded
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+            await page.waitForTimeout(2000);
 
-        // Allowed keys based on user requirements (from images)
-        const allowedKeys = [
-            // Basic Information
-            "公司名稱",
-            "財政年度起始日",
-            "財政年度截止日",
-            "上市日期",
-            "交易貨幣",
-            "報告貨幣",
-            "面值幣種",
-            "股票面值",
-            "法定股本(股)",
-            "已發行股本(股)",
-            "已發行股本-H股(股)",
-            "買賣單位",
-            "每股淨資產值(港元)",
-            "每股盈利(港元)",
-            "市盈率(倍)",
-            "每股派息(港元)",
-            "周息率(%)",
-            "股價/每股淨資產值(倍)",
-            "指數成份股",
-            // Stock Price & Turnover
-            "1個月股價變動(%)",
-            "3個月股價變動(%)",
-            "1年股價變動(%)",
-            "1個月相對恆指變動(%)",
-            "3個月相對恆指變動(%)",
-            "52週相對恆指變動(%)",
-            "總市值",
-            "52週高價",
-            "52週低價",
-            "1個月平均成交股數(股)",
-            "3個月平均成交股數(股)",
-            "收盤價",
-            // Technical Indicators
-            "10天移動平均線",
-            "50天移動平均線",
-            "90天移動平均線",
-            "250天移動平均線",
-            "14天相對強弱指數",
-        ];
+            return await page.evaluate(() => {
+                const result: Record<string, string> = {};
 
-        const rows = document.querySelectorAll("tr");
-        rows.forEach((row) => {
-            const cells = row.querySelectorAll("td");
-            if (cells.length >= 2) {
-                for (let j = 0; j < cells.length; j += 2) {
-                    if (j + 1 < cells.length) {
-                        let key = cells[j].textContent?.trim() || "";
-                        let value = cells[j + 1].textContent?.trim() || "";
+                // Allowed keys based on user requirements (from images)
+                const allowedKeys = [
+                    // Basic Information
+                    "公司名稱",
+                    "財政年度起始日",
+                    "財政年度截止日",
+                    "上市日期",
+                    "交易貨幣",
+                    "報告貨幣",
+                    "面值幣種",
+                    "股票面值",
+                    "法定股本(股)",
+                    "已發行股本(股)",
+                    "已發行股本-H股(股)",
+                    "買賣單位",
+                    "每股淨資產值(港元)",
+                    "每股盈利(港元)",
+                    "市盈率(倍)",
+                    "每股派息(港元)",
+                    "周息率(%)",
+                    "股價/每股淨資產值(倍)",
+                    "指數成份股",
+                    // Stock Price & Turnover
+                    "1個月股價變動(%)",
+                    "3個月股價變動(%)",
+                    "1年股價變動(%)",
+                    "1個月相對恆指變動(%)",
+                    "3個月相對恆指變動(%)",
+                    "52週相對恆指變動(%)",
+                    "總市值",
+                    "52週高價",
+                    "52週低價",
+                    "1個月平均成交股數(股)",
+                    "3個月平均成交股數(股)",
+                    "收盤價",
+                    // Technical Indicators
+                    "10天移動平均線",
+                    "50天移動平均線",
+                    "90天移動平均線",
+                    "250天移動平均線",
+                    "14天相對強弱指數",
+                ];
 
-                        // Clean up key (remove colons)
-                        key = key.replace(/[:：]/g, "").trim();
-                        // Remove "①", "②" etc. from key if present (sometimes footnotes)
-                        key = key.replace(/[①②③④⑤⑥⑦⑧⑨⑩]/g, "").trim();
+                const rows = document.querySelectorAll("tr");
+                rows.forEach((row) => {
+                    const cells = row.querySelectorAll("td");
+                    if (cells.length >= 2) {
+                        for (let j = 0; j < cells.length; j += 2) {
+                            if (j + 1 < cells.length) {
+                                let key = cells[j].textContent?.trim() || "";
+                                let value = cells[j + 1].textContent?.trim() || "";
 
-                        if (key && value && allowedKeys.includes(key)) {
-                            result[key] = value;
+                                key = key.replace(/[:：]/g, "").trim();
+                                key = key.replace(/[①②③④⑤⑥⑦⑧⑨⑩]/g, "").trim();
+
+                                if (key && value && allowedKeys.includes(key)) {
+                                    result[key] = value;
+                                }
+                            }
                         }
                     }
-                }
-            }
-        });
-        return result;
-    });
+                });
+                return result;
+            });
+        },
+        { referer: AASTOCKS_REFERER }
+    );
 
     globalCache.set(cacheKey, JSON.stringify(data));
     return data;
@@ -418,26 +429,6 @@ function extractEarningsSummaryTable() {
 }
 
 /**
- * 公司概括提取邏輯
- */
-function extractCompanyOverviewContent() {
-    let overview = "";
-    // Look for the table row containing "公司業務"
-    const rows = Array.from(document.querySelectorAll("tr"));
-    for (const row of rows) {
-        const cells = row.querySelectorAll("td");
-        if (cells.length >= 2) {
-            const label = cells[0].textContent?.trim();
-            if (label === "公司業務") {
-                overview = cells[1].textContent?.trim() || "";
-                break;
-            }
-        }
-    }
-    return { overview };
-}
-
-/**
  * 股份回購提取邏輯
  */
 function extractShareBuybackTable() {
@@ -508,7 +499,15 @@ export async function getIncomeStatement(ticker: string): Promise<AAStocksFinanc
 
     console.log(`📊 Fetching Income Statement for ${formattedTicker}`);
 
-    const data = await fetchDataWithPlaywright(url, extractFinancialTable);
+    const data = await browserManager.withPage(
+        async (page) => {
+            // Changed to domcontentloaded
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+            await page.waitForTimeout(2000);
+            return await page.evaluate(extractFinancialTable);
+        },
+        { referer: AASTOCKS_REFERER }
+    );
 
     globalCache.set(cacheKey, JSON.stringify(data));
     return data;
@@ -527,7 +526,15 @@ export async function getBalanceSheet(ticker: string): Promise<AAStocksFinancial
 
     console.log(`📊 Fetching Balance Sheet for ${formattedTicker}`);
 
-    const data = await fetchDataWithPlaywright(url, extractFinancialTable);
+    const data = await browserManager.withPage(
+        async (page) => {
+            // Changed to domcontentloaded
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+            await page.waitForTimeout(2000);
+            return await page.evaluate(extractFinancialTable);
+        },
+        { referer: AASTOCKS_REFERER }
+    );
 
     globalCache.set(cacheKey, JSON.stringify(data));
     return data;
@@ -546,7 +553,15 @@ export async function getCashflow(ticker: string): Promise<AAStocksFinancialStat
 
     console.log(`📊 Fetching Cash Flow for ${formattedTicker}`);
 
-    const data = await fetchDataWithPlaywright(url, extractFinancialTable);
+    const data = await browserManager.withPage(
+        async (page) => {
+            // Changed to domcontentloaded
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+            await page.waitForTimeout(2000);
+            return await page.evaluate(extractFinancialTable);
+        },
+        { referer: AASTOCKS_REFERER }
+    );
 
     globalCache.set(cacheKey, JSON.stringify(data));
     return data;
@@ -565,7 +580,15 @@ export async function getFinancialRatios(ticker: string): Promise<AAStocksFinanc
 
     console.log(`📊 Fetching Financial Ratios for ${formattedTicker}`);
 
-    const data = await fetchDataWithPlaywright(url, extractFinancialTable);
+    const data = await browserManager.withPage(
+        async (page) => {
+            // Changed to domcontentloaded
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+            await page.waitForTimeout(2000);
+            return await page.evaluate(extractFinancialTable);
+        },
+        { referer: AASTOCKS_REFERER }
+    );
 
     globalCache.set(cacheKey, JSON.stringify(data));
     return data;
@@ -584,7 +607,15 @@ export async function getDividendHistory(ticker: string): Promise<AAStocksFinanc
 
     console.log(`📊 Fetching Dividend History for ${formattedTicker}`);
 
-    const data = await fetchDataWithPlaywright(url, extractDividendHistoryTable);
+    const data = await browserManager.withPage(
+        async (page) => {
+            // Changed to domcontentloaded
+            await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+            await page.waitForTimeout(2000);
+            return await page.evaluate(extractDividendHistoryTable);
+        },
+        { referer: AASTOCKS_REFERER }
+    );
 
     globalCache.set(cacheKey, JSON.stringify(data));
     return data;
@@ -599,8 +630,8 @@ export async function getEarningsSummary(ticker: string): Promise<AAStocksFinanc
     if (cached) return JSON.parse(cached);
 
     const formattedTicker = ticker.padStart(5, "0");
-    // Correct URL: /earnings-summary/
-    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/earnings-summary/${formattedTicker}`;
+    // Correct URL: /earnings-summary?symbol=
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/earnings-summary?symbol=${formattedTicker}`;
 
     console.log(`📊 Fetching Earnings Summary for ${formattedTicker}`);
 
@@ -633,8 +664,8 @@ export async function getCompanyOverview(ticker: string): Promise<AAStocksCompan
     if (cached) return JSON.parse(cached);
 
     const formattedTicker = ticker.padStart(5, "0");
-    // Correct URL: /company-profile/
-    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/company-profile/${formattedTicker}`;
+    // Correct URL: /company-profile?symbol=
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/company-profile?symbol=${formattedTicker}`;
 
     console.log(`📊 Fetching Company Overview for ${formattedTicker}`);
 
@@ -659,6 +690,30 @@ export async function getCompanyOverview(ticker: string): Promise<AAStocksCompan
 }
 
 /**
+ * 公司概括提取邏輯
+ */
+function extractCompanyOverviewContent() {
+    const result: Record<string, string> = {};
+    const allowedKeys = ["集團主席", "發行股本(股)", "面值幣種", "股票面值", "行業分類", "公司業務"];
+
+    const rows = Array.from(document.querySelectorAll("tr"));
+    for (const row of rows) {
+        const cells = row.querySelectorAll("td");
+        if (cells.length >= 2) {
+            let key = cells[0].textContent?.trim() || "";
+            // Remove colons if present
+            key = key.replace(/[:：]/g, "").trim();
+
+            if (allowedKeys.includes(key)) {
+                const value = cells[1].textContent?.trim() || "";
+                result[key] = value;
+            }
+        }
+    }
+    return result;
+}
+
+/**
  * 獲取股份回購記錄 (Phase 2)
  */
 export async function getShareBuyback(ticker: string): Promise<AAStocksFinancialStatement> {
@@ -667,8 +722,8 @@ export async function getShareBuyback(ticker: string): Promise<AAStocksFinancial
     if (cached) return JSON.parse(cached);
 
     const formattedTicker = ticker.padStart(5, "0");
-    // Correct URL: /securities-buyback/
-    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/securities-buyback/${formattedTicker}`;
+    // Correct URL: /securities-buyback?symbol=
+    const url = `https://www.aastocks.com/tc/stocks/analysis/company-fundamental/securities-buyback?symbol=${formattedTicker}`;
 
     console.log(`📊 Fetching Share Buyback for ${formattedTicker}`);
 

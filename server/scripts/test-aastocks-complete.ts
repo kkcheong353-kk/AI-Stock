@@ -21,8 +21,15 @@ import {
 import { browserManager } from "../src/integrations/common/browser_utils";
 import { globalCache } from "../src/integrations/common/cache";
 import * as fs from "fs";
+import * as path from "path";
 
-const LOG_FILE = "test_aastocks_log.txt";
+const LOG_DIR = path.join("logs", "test");
+const LOG_FILE = path.join(LOG_DIR, "test_aastocks_log.txt");
+
+// Ensure log directory exists
+if (!fs.existsSync(LOG_DIR)) {
+    fs.mkdirSync(LOG_DIR, { recursive: true });
+}
 
 function log(message: string = "") {
     console.log(message);
@@ -200,7 +207,8 @@ async function main() {
         const results = await testAllFunctions(ticker);
 
         // 保存完整 JSON 到檔案
-        const filename = `aastocks-${ticker}-complete-${Date.now()}.json`;
+        // 保存完整 JSON 到檔案
+        const filename = path.join(LOG_DIR, `aastocks-${ticker}-complete-${Date.now()}.json`);
         fs.writeFileSync(filename, JSON.stringify(results, null, 2));
 
         log("");

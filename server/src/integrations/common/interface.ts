@@ -28,6 +28,9 @@ const VENDOR_METHODS: Record<string, string[]> = {
     get_insider_transactions: ["yfinance"], // "alpha_vantage", "local"],
 };
 
+import { formatSymbolForVendor, isVendorSupportedForMarket } from "./symbolUtils";
+import { MarketContext } from "@/types";
+
 // Vendor implementations registry
 const VENDOR_IMPLEMENTATIONS: Record<string, Record<string, VendorFunction>> = {};
 
@@ -40,7 +43,7 @@ export function registerVendor(vendorName: string, methodName: string, implement
 }
 
 // Main routing function - simplified version using VENDOR_METHODS priority order
-export async function routeToVendor(methodName: string, ...args: any[]): Promise<any> {
+export async function routeToVendor(methodName: string, ticker: string, market?: MarketContext, ...args: any[]): Promise<any> {
     const vendors = VENDOR_METHODS[methodName];
 
     if (!vendors) {
@@ -51,16 +54,25 @@ export async function routeToVendor(methodName: string, ...args: any[]): Promise
 
     // Try each vendor in priority order
     for (const vendorName of vendors) {
+        // 檢查市場支援
+        if (market && !isVendorSupportedForMarket(vendorName, market.marketType)) {
+            console.log(`⚠️ Skip ${vendorName}: unsupported market ${market.marketType}`);
+            continue;
+        }
+
         // Check if vendor implementation is registered
         if (!VENDOR_IMPLEMENTATIONS[vendorName]?.[methodName]) {
             console.log(`⚠️ Vendor '${vendorName}' implementation not registered for method '${methodName}'`);
             continue;
         }
 
-        console.log(`🔄 Attempting vendor '${vendorName}' for ${methodName}`);
+        // 格式化代碼
+        const formattedTicker = market ? formatSymbolForVendor(ticker, market.marketType, vendorName) : ticker;
+
+        console.log(`🔄 Attempting vendor '${vendorName}' for ${methodName} with ticker: ${formattedTicker}`);
 
         try {
-            const result = await VENDOR_IMPLEMENTATIONS[vendorName][methodName](...args);
+            const result = await VENDOR_IMPLEMENTATIONS[vendorName][methodName](formattedTicker, ...args);
             console.log(`✅ SUCCESS: Vendor '${vendorName}' completed successfully`);
             return result;
         } catch (error) {
@@ -69,6 +81,5 @@ export async function routeToVendor(methodName: string, ...args: any[]): Promise
         }
     }
 
-    // If all vendors fail, throw an error
     throw new Error(`All vendors failed for method: ${methodName}`);
 }

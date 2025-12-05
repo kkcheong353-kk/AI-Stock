@@ -59,14 +59,17 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
         // yahoo-finance2 returns data sorted by date usually, but good to ensure
 
         // Map to standard format
-        const formattedData: StockDataPoint[] = quotes.map((quote) => ({
-            date: formatDate(quote.date),
-            open: quote.open,
-            high: quote.high,
-            low: quote.low,
-            close: quote.close,
-            volume: quote.volume,
-        }));
+        // Map to standard format
+        const formattedData: StockDataPoint[] = quotes
+            .filter((quote) => quote.date && typeof quote.open === "number" && typeof quote.high === "number" && typeof quote.low === "number" && typeof quote.close === "number")
+            .map((quote) => ({
+                date: formatDate(quote.date),
+                open: quote.open,
+                high: quote.high,
+                low: quote.low,
+                close: quote.close,
+                volume: quote.volume || 0,
+            }));
 
         // 過濾掉超出原始 endDate 的數據（因為我們調整了 period2）
         // 確保返回的數據範圍精確，不包含 endDate 之後的數據

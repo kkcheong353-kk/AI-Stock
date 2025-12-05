@@ -1,5 +1,5 @@
 import { ref } from "vue";
-import { StockInput } from "@/types/stock";
+import type { StockInput } from "@/types/stock";
 
 export function useStockValidation() {
     const error = ref<string | null>(null);

@@ -19,6 +19,7 @@
     "@tailwindcss/typography": "^0.5.19",
     "@tailwindcss/vite": "^4.1.17",
     "@types/jspdf": "^1.3.3",
+    "@vueuse/core": "^14.1.0",
     "apexcharts": "^5.3.6",
     "autoprefixer": "^10.4.21",
     "axios": "^1.13.2",

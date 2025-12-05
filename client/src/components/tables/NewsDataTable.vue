@@ -3,7 +3,8 @@
     <!-- 分頁控制 -->
     <div class="flex justify-between items-center mb-4">
       <div class="text-sm text-gray-600">
-        顯示 {{ (currentPage - 1) * itemsPerPage + 1 }} - {{ Math.min(currentPage * itemsPerPage, totalItems) }} 條，共 {{ totalItems }} 條
+        顯示 {{ (currentPage - 1) * itemsPerPage + 1 }} - {{ Math.min(currentPage * itemsPerPage, totalItems) }} 條,共 {{
+        totalItems }} 條
       </div>
       <div class="flex items-center gap-2">
         <label class="text-sm text-gray-600">每頁顯示:</label>
@@ -18,15 +19,18 @@
 
     <!-- 新聞卡片網格 -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
-      <div v-for="(news, index) in paginatedNews" :key="index" class="news-card bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-200 border border-gray-200 overflow-hidden h-96 flex flex-col">
+      <div v-for="(news, index) in paginatedNews" :key="index"
+        class="news-card bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-200 border border-gray-200 overflow-hidden h-96 flex flex-col">
         <!-- 縮圖區域 -->
         <div class="relative h-32 overflow-hidden bg-gray-200 flex items-center justify-center">
-          <img v-if="news.banner_image" :src="news.banner_image" :alt="news.title" class="w-full h-full object-cover object-center block" />
+          <img v-if="news.banner_image" :src="news.banner_image" :alt="news.title"
+            class="w-full h-full object-cover object-center block" />
           <div v-else class="text-gray-500 text-sm flex items-center justify-center gap-2 w-full h-full">
             <i class="pi pi-image"></i> 無圖片
           </div>
           <div class="absolute top-2 right-2">
-            <span :class="getSentimentBadgeClass(news.overall_sentiment_label)" class="px-2 py-1 text-xs font-medium rounded-full">
+            <span :class="getSentimentBadgeClass(news.overall_sentiment_label)"
+              class="px-2 py-1 text-xs font-medium rounded-full">
               {{ news.overall_sentiment_label }}
             </span>
           </div>
@@ -35,16 +39,16 @@
         <!-- 內容區域 -->
         <div class="p-4">
           <!-- 標題 -->
-          <h3 class="font-semibold text-gray-900 mb-2 line-clamp-2" 
-              v-tooltip.top="{ value: news.title, showDelay: 500, hideDelay: 300 }">
+          <h3 class="font-semibold text-gray-900 mb-2 line-clamp-2"
+            v-tooltip.top="{ value: news.title, showDelay: 500, hideDelay: 300 }">
             <a :href="news.url" target="_blank" class="hover:text-blue-600 transition-colors">
               {{ news.title }}
             </a>
           </h3>
 
           <!-- 摘要 -->
-          <p class="text-sm text-gray-600 mb-3 line-clamp-3" 
-             v-tooltip.top="{ value: news.summary, showDelay: 500, hideDelay: 300 }">
+          <p class="text-sm text-gray-600 mb-3 line-clamp-3"
+            v-tooltip.top="{ value: news.summary, showDelay: 500, hideDelay: 300 }">
             {{ news.summary }}
           </p>
 
@@ -77,7 +81,8 @@
 
           <!-- 主題標籤 -->
           <div v-if="news.topics && news.topics.length > 0" class="flex flex-wrap gap-1">
-            <span v-for="topic in news.topics.slice(0, 3)" :key="topic.topic" class="inline-block px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-full">
+            <span v-for="topic in news.topics.slice(0, 3)" :key="topic.topic"
+              class="inline-block px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-full">
               #{{ topic.topic }}
             </span>
             <span v-if="news.topics.length > 3" class="text-xs text-gray-500 self-center">
@@ -90,23 +95,17 @@
 
     <!-- 分頁按鈕 -->
     <div class="flex justify-center items-center gap-2">
-      <button
-        @click="currentPage = Math.max(1, currentPage - 1)"
-        :disabled="currentPage === 1"
-        class="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-      >
+      <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1"
+        class="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
         <i class="pi pi-chevron-left"></i> 上一頁
       </button>
 
       <span class="text-sm text-gray-600">
-        第 {{ currentPage }} 頁，共 {{ totalPages }} 頁
+        第 {{ currentPage }} 頁,共 {{ totalPages }} 頁
       </span>
 
-      <button
-        @click="currentPage = Math.min(totalPages, currentPage + 1)"
-        :disabled="currentPage === totalPages"
-        class="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-      >
+      <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages"
+        class="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
         下一頁 <i class="pi pi-chevron-right"></i>
       </button>
     </div>
@@ -131,9 +130,27 @@ const itemsPerPage = ref(3)
 const parsedNews = computed(() => {
   try {
     const parsed = JSON.parse(props.newsJson)
+
+    // Case 1: Alpha Vantage format ({ feed: [...] })
     if (parsed && parsed.feed && Array.isArray(parsed.feed)) {
       return parsed.feed
     }
+
+    // Case 2: AAStocks format (Array of objects)
+    if (Array.isArray(parsed)) {
+      return parsed.map((item: any) => ({
+        title: item.title,
+        url: item.link, // Map link to url
+        summary: item.summary,
+        time_published: item.time, // Map time to time_published
+        source: item.source || 'AAStocks',
+        banner_image: null, // AAStocks doesn't provide images usually
+        overall_sentiment_label: 'Neutral', // Default to Neutral as AAStocks doesn't provide sentiment
+        authors: [],
+        topics: []
+      }))
+    }
+
     return []
   } catch (error) {
     console.error('解析新聞數據失敗:', error)
@@ -227,7 +244,7 @@ const isUrl = (str: string): boolean => {
 }
 
 /* 確保卡片內容區域正確佈局 */
-.news-card > div:last-child {
+.news-card>div:last-child {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -241,16 +258,17 @@ const isUrl = (str: string): boolean => {
 /* 摘要區域 */
 .news-card p {
   flex: 1;
-  min-height: 0; /* 允許 flex 子項縮小 */
+  min-height: 0;
+  /* 允許 flex 子項縮小 */
 }
 
 /* 元信息區域 */
-.news-card > div:last-child > div:nth-child(3) {
+.news-card>div:last-child>div:nth-child(3) {
   flex-shrink: 0;
 }
 
 /* 主題標籤區域 */
-.news-card > div:last-child > div:last-child {
+.news-card>div:last-child>div:last-child {
   flex-shrink: 0;
 }
 
@@ -272,7 +290,7 @@ const isUrl = (str: string): boolean => {
 }
 
 /* 強制固定圖片容器高度 */
-.news-card > div:first-child {
+.news-card>div:first-child {
   height: 128px !important;
   min-height: 128px !important;
   max-height: 128px !important;

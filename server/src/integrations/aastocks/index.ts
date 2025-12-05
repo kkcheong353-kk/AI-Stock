@@ -31,6 +31,10 @@ registerVendor("aastocks", "get_dividend_history", getDividendHistory);
 registerVendor("aastocks", "get_earnings_summary", getEarningsSummary);
 registerVendor("aastocks", "get_share_buyback", getShareBuyback);
 
+// News
+registerVendor("aastocks", "get_news", getNews);
+registerVendor("aastocks", "get_global_news", getGlobalNews);
+
 console.log("✅ AAStocks integration registered");
 
 export {

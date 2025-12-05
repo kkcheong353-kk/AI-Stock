@@ -41,7 +41,7 @@ export const getNewsTool = tool(
                     description: "Market configuration object containing market type and settings",
                 },
             },
-            required: ["query", "start_date", "end_date"],
+            required: ["query", "start_date", "end_date", "market"],
         },
     }
 );
@@ -89,7 +89,7 @@ export const getGlobalNewsTool = tool(
                     description: "Market configuration object containing market type and settings",
                 },
             },
-            required: ["curr_date"],
+            required: ["curr_date", "market"],
         },
     }
 );
@@ -129,7 +129,7 @@ export const getInsiderTransactionsTool = tool(
                     description: "Market configuration object containing market type and settings",
                 },
             },
-            required: ["ticker", "curr_date"],
+            required: ["ticker", "curr_date", "market"],
         },
     }
 );

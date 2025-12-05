@@ -148,7 +148,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 query: ticker,
                 start_date: startDateStr,
                 end_date: dateStr,
-                marketConfig: market.config,
+                market: market,
             });
             console.log(`📰 Company news result (first 50 chars): ${String(companyNews).slice(0, 50)}...`);
             //logger.info(companyNews)
@@ -160,6 +160,7 @@ export const analyzeNews = async (ctx: AnalysisContext, step: WorkflowStep): Pro
                 curr_date: dateStr,
                 look_back_days: globalNewsLookbackDays,
                 limit: 10,
+                market: market,
             });
             console.log(`📰 Global news result (first 50 chars): ${String(globalNews).slice(0, 50)}...`);
             //logger.info(globalNews)

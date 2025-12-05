@@ -57,6 +57,7 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
         // 3. Process Data
         // Filter out any data outside the range (just in case) and format
         // yahoo-finance2 returns data sorted by date usually, but good to ensure
+        // console.log("Quotes:", JSON.stringify(quotes));
 
         // Map to standard format
         // Map to standard format

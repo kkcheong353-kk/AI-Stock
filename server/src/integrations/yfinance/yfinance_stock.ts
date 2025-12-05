@@ -8,11 +8,11 @@ import { getFromCache, setCache, formatDate, YahooFinanceDataNotFoundError, Yaho
 // Define interface for the result object to match Alpha Vantage structure
 export interface StockDataPoint {
     date: string;
-    open: number;
-    high: number;
-    low: number;
-    close: number;
-    volume: number;
+    open: number | null;
+    high: number | null;
+    low: number | null;
+    close: number | null;
+    volume: number | null;
 }
 
 export interface StockDataResponse {
@@ -60,17 +60,15 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
         // console.log("Quotes:", JSON.stringify(quotes));
 
         // Map to standard format
-        // Map to standard format
-        const formattedData: StockDataPoint[] = quotes
-            .filter((quote) => quote.date && typeof quote.open === "number" && typeof quote.high === "number" && typeof quote.low === "number" && typeof quote.close === "number")
-            .map((quote) => ({
-                date: formatDate(quote.date),
-                open: quote.open,
-                high: quote.high,
-                low: quote.low,
-                close: quote.close,
-                volume: quote.volume || 0,
-            }));
+        // Allow nulls for non-trading days/holidays
+        const formattedData: StockDataPoint[] = quotes.map((quote) => ({
+            date: formatDate(quote.date),
+            open: quote.open ?? null,
+            high: quote.high ?? null,
+            low: quote.low ?? null,
+            close: quote.close ?? null,
+            volume: quote.volume ?? null,
+        }));
 
         // 過濾掉超出原始 endDate 的數據（因為我們調整了 period2）
         // 確保返回的數據範圍精確，不包含 endDate 之後的數據
@@ -81,7 +79,14 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
         const dataFormatStock = await getConfigValue<string>("DATA_FORMAT_STOCK");
         if (dataFormatStock === "csv" && !forceJson) {
             const header = "date,open,high,low,close,volume";
-            const rows = filteredData.map((d) => `${d.date},${d.open.toFixed(2)},${d.high.toFixed(2)},${d.low.toFixed(2)},${d.close.toFixed(2)},${d.volume}`);
+            const rows = filteredData.map((d) => {
+                const open = d.open !== null ? d.open.toFixed(2) : "";
+                const high = d.high !== null ? d.high.toFixed(2) : "";
+                const low = d.low !== null ? d.low.toFixed(2) : "";
+                const close = d.close !== null ? d.close.toFixed(2) : "";
+                const volume = d.volume !== null ? d.volume : "";
+                return `${d.date},${open},${high},${low},${close},${volume}`;
+            });
             const csvString = [header, ...rows].join("\n");
 
             setCache(cacheKey, csvString);

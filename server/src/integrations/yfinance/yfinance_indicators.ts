@@ -57,14 +57,32 @@ export async function calculateIndicatorsBulk(symbol: string, indicator: string,
     const stockResponse = (await getStockData(symbol, startDate, endDate, market, true)) as StockDataResponse;
     const data = stockResponse.data;
 
-    // 3. Prepare data arrays
-    const closes = data.map((d) => d.close);
-    const highs = data.map((d) => d.high);
-    const lows = data.map((d) => d.low);
-    const volumes = data.map((d) => d.volume);
+    // 3. Prepare data arrays (Filter out nulls for calculation)
+    // Separation Strategy:
+    // 1. Extract valid trading days (non-null) for calculation.
+    // 2. Calculate indicators using the valid series.
+    // 3. Map results back to the original date range.
+
+    const validData = data.filter((d) => d.close !== null && d.high !== null && d.low !== null && d.open !== null && d.volume !== null) as {
+        date: string;
+        open: number;
+        high: number;
+        low: number;
+        close: number;
+        volume: number;
+    }[];
+
+    if (validData.length === 0) {
+        return {};
+    }
+
+    const closes = validData.map((d) => d.close);
+    const highs = validData.map((d) => d.high);
+    const lows = validData.map((d) => d.low);
+    const volumes = validData.map((d) => d.volume);
 
     let results: number[] = [];
-    let offset = 0; // How many initial points are missing in the result
+    let offset = 0; // How many initial points are missing in the result (relative to validData)
 
     // 4. Calculate Indicator
     switch (indicator) {
@@ -138,14 +156,14 @@ export async function calculateIndicatorsBulk(symbol: string, indicator: string,
     // 5. Map results to dates
     const resultMap: Record<string, string> = {};
 
-    // The results align with the END of the data array.
-    // So result[0] corresponds to data[offset]
-    // result[i] corresponds to data[offset + i]
+    // The results align with the END of the validData array.
+    // So result[0] corresponds to validData[offset]
+    // result[i] corresponds to validData[offset + i]
 
     for (let i = 0; i < results.length; i++) {
         const dataIdx = offset + i;
-        if (dataIdx < data.length) {
-            const date = data[dataIdx].date;
+        if (dataIdx < validData.length) {
+            const date = validData[dataIdx].date;
             resultMap[date] = results[i].toFixed(2); // Format to 2 decimal places
         }
     }

@@ -9,7 +9,7 @@ export const getNewsTool = tool(
 
         try {
             // Use the routing system similar to Python's route_to_vendor
-            const result = await routeToVendor("get_news", query, start_date, end_date, market);
+            const result = await routeToVendor("get_news", query, market, start_date, end_date);
             return result;
         } catch (error) {
             console.error(`❌ Failed to get news for query "${query}":`, error);
@@ -55,7 +55,7 @@ export const getGlobalNewsTool = tool(
 
         try {
             // Use the routing system similar to Python's route_to_vendor
-            const result = await routeToVendor("get_global_news", curr_date, lookBack, limitVal, market);
+            const result = await routeToVendor("get_global_news", curr_date, market, lookBack, limitVal);
             return result;
         } catch (error) {
             console.error(`❌ Failed to get global news for ${curr_date}:`, error);
@@ -101,7 +101,7 @@ export const getInsiderTransactionsTool = tool(
 
         try {
             // Use the routing system similar to Python's route_to_vendor
-            const result = await routeToVendor("get_insider_transactions", ticker, curr_date, market);
+            const result = await routeToVendor("get_insider_transactions", ticker, market, curr_date);
             return result;
         } catch (error) {
             console.error(`❌ Failed to get insider transactions for ${ticker}:`, error);

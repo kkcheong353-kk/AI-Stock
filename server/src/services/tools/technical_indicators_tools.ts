@@ -10,7 +10,7 @@ export const getIndicatorsTool = tool(
 
         try {
             // Route to appropriate vendor implementation
-            const result = await routeToVendor("get_indicators", symbol, indicator, curr_date, lookBack, market);
+            const result = await routeToVendor("get_indicators", symbol, market, indicator, curr_date, lookBack);
             return result;
         } catch (error) {
             console.error(`❌ getIndicators tool failed:`, error);

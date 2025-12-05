@@ -9,7 +9,7 @@ export const getStockDataTool = tool(
 
         try {
             // Use the routing system similar to Python's route_to_vendor
-            const result = await routeToVendor("get_stock_data", symbol, start_date, end_date, market);
+            const result = await routeToVendor("get_stock_data", symbol, market, start_date, end_date);
             return result;
         } catch (error) {
             console.error(`❌ Failed to get stock data for ${symbol}:`, error);

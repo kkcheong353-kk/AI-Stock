@@ -15,7 +15,14 @@ export function formatSymbolForVendor(symbol: string, marketType: MarketType, ve
 
     switch (vendor) {
         case "yfinance":
-            if (marketType === MarketType.HK) return `${cleanSymbol}.HK`;
+            if (marketType === MarketType.HK) {
+                // HK stocks: Pad to at least 4 digits (e.g., 5 -> 0005, 700 -> 0700)
+                // If already 5 digits (e.g., 21234), keep as is.
+                // Remove leading zeros first to handle cases like "00005" correctly
+                const numericSymbol = parseInt(cleanSymbol, 10).toString();
+                const paddedSymbol = numericSymbol.length < 4 ? numericSymbol.padStart(4, "0") : numericSymbol;
+                return `${paddedSymbol}.HK`;
+            }
             if (marketType === MarketType.CN) return `${cleanSymbol}.SS`; // 上海交易所
             return cleanSymbol; // US 不加後綴
 

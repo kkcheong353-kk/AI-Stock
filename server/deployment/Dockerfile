@@ -1,5 +1,5 @@
 # Production Dockerfile - 使用已建置的 dist 目錄
-FROM mcr.microsoft.com/playwright:v1.49.0-jammy
+FROM mcr.microsoft.com/playwright:v1.57.0-jammy
 
 WORKDIR /app
 

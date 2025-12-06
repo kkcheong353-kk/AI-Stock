@@ -75,19 +75,6 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "`nStep 2/4: Pushing to Artifact Registry..." -ForegroundColor Green
 docker push $imageName
 if ($LASTEXITCODE -ne 0) { 
-    Write-Host "[ERROR] Docker push failed!" -ForegroundColor Red
-    exit 1 
-}
-
-# Deploy
-Write-Host "`nStep 3/4: Deploying to Cloud Run..." -ForegroundColor Green
-gcloud run deploy trading-analysis --image $imageName --region asia-east1 --platform managed --port 8080 --memory 512Mi --cpu 1 --timeout 300
-if ($LASTEXITCODE -ne 0) { 
-    Write-Host "[ERROR] Deployment failed!" -ForegroundColor Red
-    exit 1 
-}
-
-# Clean up
 Write-Host "`nStep 4/4: Cleaning up local image..." -ForegroundColor Green
 docker rmi $imageName
 Write-Host "[OK] Local image removed: $imageName" -ForegroundColor Green

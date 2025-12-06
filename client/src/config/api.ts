@@ -15,6 +15,7 @@ export const API_ENDPOINTS = {
     ANALYSIS_REQUESTS: "/api/analysis/requests",
     ANALYSIS_RETRY: (requestId: string) => `/api/analysis/requests/${requestId}/retry`,
     ANALYSIS_DELETE: (requestId: string) => `/api/analysis/requests/${requestId}`,
+    ANALYSIS_USER_EVENTS: "/api/analysis/events/user",
 
     // Auth Endpoints
     AUTH_LOGIN: "/api/auth/login",

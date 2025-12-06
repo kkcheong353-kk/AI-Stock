@@ -1,7 +1,8 @@
-import { ref, onUnmounted } from "vue";
+import { ref } from "vue";
 import { useHistoryStore } from "@/stores/historyStore";
 import { useAuthStore } from "@/stores/authStore";
-import { API_BASE_URL } from "@/config/api";
+import { API_BASE_URL, API_ENDPOINTS } from "@/config/api";
+import { EventSourcePolyfill } from "event-source-polyfill";
 
 export function useUserRequestsStream() {
     const historyStore = useHistoryStore();
@@ -16,6 +17,16 @@ export function useUserRequestsStream() {
     const MAX_RECONNECT_ATTEMPTS = 5;
     const BASE_RECONNECT_DELAY = 1000; // 1 second
 
+    function checkAndAutoDisconnect() {
+        // 檢查是否有進行中的請求
+        const hasActive = historyStore.requests.some((r) => r.status === "pending" || r.status === "processing");
+
+        if (!hasActive && isConnected.value) {
+            console.log("📴 No active requests, disconnecting immediately");
+            disconnect();
+        }
+    }
+
     function connect() {
         if (eventSource) {
             console.warn("SSE already connected");
@@ -28,17 +39,19 @@ export function useUserRequestsStream() {
             return;
         }
 
-        // Use strict concatenation to ensure correct URL formation
-        // API_BASE_URL is from config/api.ts which handles production/dev logic
-        const url = `${API_BASE_URL}/api/analysis/events/user?token=${token}`;
+        const url = `${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_USER_EVENTS}`;
         console.log("🔌 Connecting to user requests SSE:", url);
 
         try {
-            eventSource = new EventSource(url, {
-                withCredentials: true, // Include auth cookies if any, though key is query param
+            // Setup local instance first
+            const es = new EventSourcePolyfill(url, {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+                heartbeatTimeout: 45000,
             });
 
-            eventSource.onopen = () => {
+            es.onopen = () => {
                 console.log("✅ SSE connection established");
                 isConnected.value = true;
                 isReconnecting.value = false;
@@ -46,18 +59,20 @@ export function useUserRequestsStream() {
                 reconnectAttempts = 0;
             };
 
-            eventSource.onmessage = (event) => {
+            es.onmessage = (event: MessageEvent) => {
                 try {
                     const data = JSON.parse(event.data);
-                    // console.log('📨 SSE message received:', data.type);
 
                     if (data.type === "initial") {
-                        // Initial state: replace all requests
                         historyStore.setRequests(data.requests);
+                        checkAndAutoDisconnect();
                     } else if (data.type === "update") {
-                        // Update: merge with existing request
                         historyStore.updateRequest(data);
+                        checkAndAutoDisconnect();
                     } else if (data.type === "error") {
+                        // 註: 目前後端在發送 type: "error" 後會立即關閉連線 (res.end())
+                        // 因此這個分支實際上不會被執行到，因為 onerror 會先觸發
+                        // 保留此邏輯以備未來後端可能在保持連線的情況下發送錯誤訊息
                         console.error("❌ SSE error from server:", data.error);
                         error.value = data.error;
                     }
@@ -66,16 +81,27 @@ export function useUserRequestsStream() {
                 }
             };
 
-            eventSource.onerror = (err) => {
+            es.onerror = (err: any) => {
                 console.error("❌ SSE connection error:", err);
                 isConnected.value = false;
                 error.value = "Connection lost";
 
-                // Close current connection
-                eventSource?.close();
-                eventSource = null;
+                if (eventSource) {
+                    eventSource.close();
+                    eventSource = null;
+                }
 
-                // Attempt reconnection with exponential backoff
+                // 檢查是否有進行中的請求，沒有的話就不重連
+                const hasActive = historyStore.requests.some((r) => r.status === "pending" || r.status === "processing");
+
+                if (!hasActive) {
+                    console.log("📴 No active requests, skipping reconnection");
+                    error.value = null; // 清除錯誤狀態（因為沒有必要重連）
+                    isReconnecting.value = false;
+                    return;
+                }
+
+                // 有進行中的請求才嘗試重連
                 if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
                     const delay = BASE_RECONNECT_DELAY * Math.pow(2, reconnectAttempts);
                     console.log(`🔄 Reconnecting in ${delay}ms (attempt ${reconnectAttempts + 1}/${MAX_RECONNECT_ATTEMPTS})`);
@@ -92,6 +118,8 @@ export function useUserRequestsStream() {
                     isReconnecting.value = false;
                 }
             };
+
+            eventSource = es as any;
         } catch (err) {
             console.error("Failed to create EventSource:", err);
             error.value = "Failed to establish connection";
@@ -115,11 +143,6 @@ export function useUserRequestsStream() {
         isReconnecting.value = false;
         reconnectAttempts = 0;
     }
-
-    // Auto cleanup on component unmount
-    onUnmounted(() => {
-        disconnect();
-    });
 
     return {
         connect,

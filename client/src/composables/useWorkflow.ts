@@ -23,6 +23,9 @@ export function useWorkflow() {
 
     // SSE connection reference
     let currentEventSource: EventSource | null = null;
+    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+    let reconnectAttempts = 0;
+    const MAX_RECONNECT_ATTEMPTS = 3;
 
     // Computed properties
     const completedSteps = computed(() => {
@@ -37,13 +40,18 @@ export function useWorkflow() {
 
     // SSE connection
     function connectSSE(requestId: string) {
-        // Close existing connection if any
-        if (currentEventSource) {
-            currentEventSource.close();
-        }
+        // 清空舊狀態，避免顯示上一個請求的數據
+        reset();
+        // 設置載入狀態
+        loading.value = true;
 
         const authStore = useAuthStore();
         const token = authStore.token;
+
+        if (!token) {
+            console.warn("No auth token available, skipping SSE connection");
+            return null;
+        }
 
         const eventSource = new EventSourcePolyfill(`${API_BASE_URL}${API_ENDPOINTS.ANALYSIS_STATUS_STREAM(requestId)}`, {
             headers: {
@@ -72,6 +80,9 @@ export function useWorkflow() {
                         analysisMetaInfo.proposal = data.proposal;
                         analysisMetaInfo.riskLevel = data.riskLevel;
                         analysisMetaInfo.createdAt = data.createdAt;
+
+                        // Connection successful, reset attempts
+                        reconnectAttempts = 0;
 
                         if (data.status === "completed" || data.status === "failed") {
                             loading.value = false;
@@ -137,9 +148,30 @@ export function useWorkflow() {
 
         eventSource.onerror = (error: Event) => {
             console.error("SSE connection error:", error);
-            analysisMetaInfo.error = "Connection error";
-            loading.value = false;
-            eventSource.close();
+
+            if (eventSource) {
+                eventSource.close();
+            }
+
+            // Only attempt reconnection if analysis is still active (pending/processing)
+            if (status.value === "pending" || status.value === "processing") {
+                if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                    const delay = 2000 * Math.pow(2, reconnectAttempts);
+                    console.log(`🔄 Reconnecting to workflow stream in ${delay}ms... (Attempt ${reconnectAttempts + 1}/${MAX_RECONNECT_ATTEMPTS})`);
+
+                    reconnectAttempts++;
+                    reconnectTimeout = setTimeout(() => {
+                        connectSSE(requestId);
+                    }, delay);
+                } else {
+                    console.error("❌ Max reconnection attempts reached for workflow stream");
+                    analysisMetaInfo.error = "Connection lost. Please refresh the page.";
+                    loading.value = false;
+                }
+            } else {
+                console.log("Analysis not active, not reconnecting.");
+                loading.value = false;
+            }
         };
 
         return eventSource;
@@ -147,11 +179,17 @@ export function useWorkflow() {
 
     // Disconnect SSE
     function disconnectSSE() {
+        if (reconnectTimeout) {
+            clearTimeout(reconnectTimeout);
+            reconnectTimeout = null;
+        }
+
         if (currentEventSource) {
             console.log("Disconnecting SSE connection");
             currentEventSource.close();
             currentEventSource = null;
         }
+        reconnectAttempts = 0;
     }
 
     // Reset workflow state
@@ -159,10 +197,8 @@ export function useWorkflow() {
         // Disconnect SSE when resetting
         disconnectSSE();
 
-        workflow.value.forEach((step) => {
-            step.status = "idle";
-            step.report = undefined;
-        });
+        // 清空 workflow 狀態
+        workflow.value = [];
         analysisMetaInfo.error = null;
         analysisMetaInfo.totalDuration = null;
         analysisMetaInfo.totalTokenUsage = null;
@@ -173,6 +209,7 @@ export function useWorkflow() {
         analysisMetaInfo.riskLevel = null;
         analysisMetaInfo.createdAt = null;
         status.value = "pending";
+        loading.value = false; // 重置載入狀態
     }
 
     return {

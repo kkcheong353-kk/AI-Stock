@@ -204,7 +204,8 @@ export const getStatusStream = async (req: Request, res: Response, next: NextFun
  * Pushes real-time updates for all of user's analysis requests
  */
 export const getUserRequestsStream = async (req: Request, res: Response, next: NextFunction) => {
-    const userId = req.user!.userId; // From auth middleware
+    const userId = req.user!.userId;
+    const role = req.user!.role; // From auth middleware
 
     // Set headers for SSE
     res.setHeader("Content-Type", "text/event-stream");
@@ -213,7 +214,7 @@ export const getUserRequestsStream = async (req: Request, res: Response, next: N
     res.setHeader("Access-Control-Allow-Origin", "*");
     res.flushHeaders();
 
-    console.log(`🔌 [User:${userId}] Client connected to user requests SSE stream`);
+    console.log(`🔌 [User:${userId}|${role}] Client connected to user requests SSE stream`);
 
     // Heartbeat to keep connection alive
     const heartbeatInterval = setInterval(() => {
@@ -222,16 +223,19 @@ export const getUserRequestsStream = async (req: Request, res: Response, next: N
 
     try {
         // 1. Send initial state of all user's requests
-        const requests = await AnalysisRequest.find({
-            userId,
-            isDeleted: false,
-        }).sort({ createdAt: -1 });
+        const query: any = { isDeleted: false };
+        if (role === "user") {
+            query.userId = userId;
+        }
+
+        const requests = await AnalysisRequest.find(query).sort({ createdAt: -1 });
 
         res.write(
             `data: ${JSON.stringify({
                 type: "initial",
                 requests: requests.map((r) => ({
                     requestId: r.requestId,
+                    userId: r.userId,
                     ticker: r.ticker,
                     tradingDateStr: r.tradingDateStr,
                     marketType: r.marketType,
@@ -248,8 +252,8 @@ export const getUserRequestsStream = async (req: Request, res: Response, next: N
 
         // 2. Listen for updates to user's requests
         const listener = (data: any) => {
-            // Only send if this update is for this user
-            if (data.userId?.toString() === userId.toString()) {
+            // Send update if user is admin OR if update belongs to this user
+            if (role === "admin" || (data.userId && data.userId.toString() === userId.toString())) {
                 res.write(`data: ${JSON.stringify(data)}\n\n`);
             }
         };

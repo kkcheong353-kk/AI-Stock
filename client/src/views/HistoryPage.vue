@@ -8,8 +8,10 @@
             <!-- Connection Status Indicator -->
             <Tag v-if="isConnected" value="即時更新" severity="success" icon="pi pi-check-circle" />
             <Tag v-else-if="isReconnecting" value="重新連線中..." severity="warn" icon="pi pi-spin pi-spinner" />
-            <Tag v-else-if="sseError" value="連線中斷" severity="danger" icon="pi pi-times-circle"
-              v-tooltip.top="sseError" />
+            <Tag v-else-if="requests.some(r => ['pending', 'processing'].includes(r.status))" value="連線中斷"
+              severity="danger" icon="pi pi-times-circle" v-tooltip.top="sseError || '連線意外中斷'" />
+            <Tag v-else value="已自動斷線" severity="secondary" icon="pi pi-pause-circle"
+              v-tooltip.top="'無進行中的分析，已自動斷開以節省資源'" />
           </div>
           <Button icon="pi pi-refresh" text rounded severity="secondary" @click="refreshData" :disabled="loading"
             v-tooltip.top="'手動重載'" />
@@ -165,18 +167,24 @@ const filters = ref({
 })
 
 onMounted(async () => {
-  console.log('HistoryPage mounted, fetching requests...')
+  console.log('HistoryPage mounted')
 
-  // Initial fetch (fallback)
-  try {
-    await historyStore.fetchRequests()
-  } catch (err) {
-    handleError(err, { defaultTitle: '載入失敗' })
-  }
-
-  // Connect to SSE for real-time updates
+  // Connect to SSE for real-time updates (and initial data fetch)
   connect()
 })
+
+// Auto-reconnect when active requests appear
+watch(
+  requests,
+  (newRequests) => {
+    const hasActive = newRequests.some(r => ['pending', 'processing'].includes(r.status))
+    if (hasActive && !isConnected.value) {
+      console.log('🔄 Detected active requests, reconnecting SSE')
+      connect()
+    }
+  },
+  { deep: true }
+)
 
 onUnmounted(() => {
   disconnect()

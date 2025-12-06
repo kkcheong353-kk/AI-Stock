@@ -184,10 +184,10 @@ onMounted(async () => {
   currentRequestId.value = requestId
 })
 
-// Handle page leave - disconnect SSE
+// Handle page leave - disconnect SSE and reset state
 onBeforeRouteLeave(() => {
-  console.log('AnalysisDetailPage leaving, disconnecting SSE for request:', requestId)
-  disconnectSSE()
+  console.log('AnalysisDetailPage leaving, resetting workflow state for request:', requestId)
+  reset()
 })
 
 // Navigation functions

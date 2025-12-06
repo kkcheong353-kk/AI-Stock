@@ -170,14 +170,14 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
                     avgLogprobs: 0,
                 },
                 rawData: {
-                    fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals),
-                    balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
-                    cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
-                    incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
-                    financialRatios: typeof financialRatios === "string" ? financialRatios : JSON.stringify(financialRatios),
-                    dividendHistory: typeof dividendHistory === "string" ? dividendHistory : JSON.stringify(dividendHistory),
-                    earningsSummary: typeof earningsSummary === "string" ? earningsSummary : JSON.stringify(earningsSummary),
-                    shareBuyback: typeof shareBuyback === "string" ? shareBuyback : JSON.stringify(shareBuyback),
+                    fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals ?? null),
+                    balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet ?? null),
+                    cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow ?? null),
+                    incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement ?? null),
+                    financialRatios: typeof financialRatios === "string" ? financialRatios : JSON.stringify(financialRatios ?? null),
+                    dividendHistory: typeof dividendHistory === "string" ? dividendHistory : JSON.stringify(dividendHistory ?? null),
+                    earningsSummary: typeof earningsSummary === "string" ? earningsSummary : JSON.stringify(earningsSummary ?? null),
+                    shareBuyback: typeof shareBuyback === "string" ? shareBuyback : JSON.stringify(shareBuyback ?? null),
                 },
             };
             const earlyReportId = await saveAnalysisCache(market, ticker, analysisType, partialResult, { requestId });
@@ -191,14 +191,14 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
         const fundamentalsData = {
             // ticker,
             // dateStr: dateStr,
-            fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals),
-            balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet),
-            cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow),
-            incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement),
-            financialRatios: typeof financialRatios === "string" ? financialRatios : JSON.stringify(financialRatios),
-            dividendHistory: typeof dividendHistory === "string" ? dividendHistory : JSON.stringify(dividendHistory),
-            earningsSummary: typeof earningsSummary === "string" ? earningsSummary : JSON.stringify(earningsSummary),
-            shareBuyback: typeof shareBuyback === "string" ? shareBuyback : JSON.stringify(shareBuyback),
+            fundamentals: typeof fundamentals === "string" ? fundamentals : JSON.stringify(fundamentals ?? null),
+            balanceSheet: typeof balanceSheet === "string" ? balanceSheet : JSON.stringify(balanceSheet ?? null),
+            cashflow: typeof cashflow === "string" ? cashflow : JSON.stringify(cashflow ?? null),
+            incomeStatement: typeof incomeStatement === "string" ? incomeStatement : JSON.stringify(incomeStatement ?? null),
+            financialRatios: typeof financialRatios === "string" ? financialRatios : JSON.stringify(financialRatios ?? null),
+            dividendHistory: typeof dividendHistory === "string" ? dividendHistory : JSON.stringify(dividendHistory ?? null),
+            earningsSummary: typeof earningsSummary === "string" ? earningsSummary : JSON.stringify(earningsSummary ?? null),
+            shareBuyback: typeof shareBuyback === "string" ? shareBuyback : JSON.stringify(shareBuyback ?? null),
         };
 
         // 立即清理基本面數據以減少 token 使用量

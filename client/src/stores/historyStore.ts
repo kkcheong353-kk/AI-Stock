@@ -70,13 +70,15 @@ export const useHistoryStore = defineStore("history", () => {
         if (index !== -1) {
             // Update existing request
             const existing = requests.value[index];
+            if (!existing) return;
+
             requests.value[index] = {
                 ...existing,
                 ...update,
                 // Ensure proper null handling for optionals
                 proposal: update.proposal !== undefined ? update.proposal : existing.proposal,
                 riskLevel: update.riskLevel !== undefined ? update.riskLevel : existing.riskLevel,
-            };
+            } as RequestData;
         } else {
             // New request - logic to determine where to insert (usually top)
             // But ideally we should fetch full request info or trust the update contains enough

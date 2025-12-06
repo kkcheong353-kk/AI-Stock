@@ -1,10 +1,12 @@
 steps:
-  # Build Docker image (使用已建置的 dist 目錄)
+  # Build Docker image
   - name: "gcr.io/cloud-builders/docker"
     args:
       - "build"
       - "-t"
       - "asia-east1-docker.pkg.dev/klab-475703/trading/analysis:$BUILD_ID"
+      - "-f"
+      - "deployment/Dockerfile"
       - "."
 
   # Push to Artifact Registry

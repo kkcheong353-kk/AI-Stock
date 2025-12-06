@@ -7,7 +7,8 @@ try {
         $dockerRunning = $true
         Write-Host "[OK] Docker Desktop is running" -ForegroundColor Green
     }
-} catch {
+}
+catch {
     $dockerRunning = $false
 }
 
@@ -35,13 +36,15 @@ if (-not $dockerRunning) {
                     $dockerRunning = $true
                     break
                 }
-            } catch {
+            }
+            catch {
                 # Continue waiting
             }
             Write-Host "." -NoNewline
         }
         Write-Host ""
-    } else {
+    }
+    else {
         Write-Host "`n[ERROR] Docker Desktop not found at: $dockerPath" -ForegroundColor Red
         Write-Host "Please install Docker Desktop or start it manually." -ForegroundColor Yellow
         exit 1
@@ -62,7 +65,7 @@ Write-Host "`nBuilding and deploying with tag: $timestamp" -ForegroundColor Cyan
 
 # Build
 Write-Host "`nStep 1/4: Building Docker image..." -ForegroundColor Green
-docker build -t $imageName .
+docker build -t $imageName -f deployment/Dockerfile .
 if ($LASTEXITCODE -ne 0) { 
     Write-Host "[ERROR] Docker build failed!" -ForegroundColor Red
     exit 1 

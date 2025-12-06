@@ -1,0 +1,15 @@
+node_modules
+.env
+.env.*
+!.env.example
+!.env.prod.example
+logs
+backups
+*.log
+.git
+.gitignore
+README.md
+ARCHITECTURE.md
+scripts
+tsconfig.json
+src

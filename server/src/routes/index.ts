@@ -7,11 +7,11 @@ import stockSearchRoutes from "./stockSearch";
 
 const router = Router();
 
-// Mount analysis routes under /api/analysis prefix
-router.use("/api/analysis", analysisRoutes);
-router.use("/api/auth", authRoutes);
-router.use("/api/app-config", appConfigRoutes);
-router.use("/api/user-config", userConfigRoutes);
-router.use("/api/stocks", stockSearchRoutes);
+// Mount routes (prefix /api is added in server.ts)
+router.use("/analysis", analysisRoutes);
+router.use("/auth", authRoutes);
+router.use("/app-config", appConfigRoutes);
+router.use("/user-config", userConfigRoutes);
+router.use("/stocks", stockSearchRoutes);
 
 export default router;

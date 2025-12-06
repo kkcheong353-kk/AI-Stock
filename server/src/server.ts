@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import morgan from "morgan";
 import * as dotenv from "dotenv";
+import path from "path";
 
 // Load environment variables
 dotenv.config();
@@ -28,11 +29,21 @@ import { errorHandler, notFoundHandler } from "@/middlewares/errorHandler";
         const morganFormat = getMorganFormat(ENV.NODE_ENV);
         app.use(morgan(morganFormat, { stream: morganStream }));
 
-        // Routes
-        app.use(routes);
+        // Serve static files from public directory (production build of client)
+        const publicPath = path.join(__dirname, "public");
+        app.use(express.static(publicPath));
 
-        // 404 Handler (Must be after all routes)
-        app.use(notFoundHandler);
+        // API Routes
+        app.use("/api", routes);
+
+        // SPA fallback - serve index.html for all non-API routes
+        app.get("*", (req, res) => {
+            res.sendFile(path.join(publicPath, "index.html"));
+        });
+
+        // 404 Handler (for API routes only, since SPA fallback handles other routes)
+        // This is now redundant but kept for explicit API 404s
+        app.use("/api/*", notFoundHandler);
 
         // Error handling (Must be last)
         app.use(errorHandler);

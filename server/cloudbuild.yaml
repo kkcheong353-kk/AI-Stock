@@ -1,0 +1,43 @@
+steps:
+  # Build Docker image (使用已建置的 dist 目錄)
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "build"
+      - "-t"
+      - "asia-east1-docker.pkg.dev/klab-475703/trading/analysis:$BUILD_ID"
+      - "."
+
+  # Push to Artifact Registry
+  - name: "gcr.io/cloud-builders/docker"
+    args:
+      - "push"
+      - "asia-east1-docker.pkg.dev/klab-475703/trading/analysis:$BUILD_ID"
+
+  # Deploy to Cloud Run
+  - name: "gcr.io/google.com/cloudsdktool/cloud-sdk"
+    entrypoint: gcloud
+    args:
+      - "run"
+      - "deploy"
+      - "trading-analysis"
+      - "--image"
+      - "asia-east1-docker.pkg.dev/klab-475703/trading/analysis:$BUILD_ID"
+      - "--region"
+      - "asia-east1"
+      - "--platform"
+      - "managed"
+      - "--port"
+      - "8080"
+      - "--memory"
+      - "512Mi"
+      - "--cpu"
+      - "1"
+      - "--timeout"
+      - "300"
+
+# Store images in Artifact Registry
+images:
+  - "asia-east1-docker.pkg.dev/klab-475703/trading/analysis:$BUILD_ID"
+
+# Build timeout (20 minutes)
+timeout: 1200s

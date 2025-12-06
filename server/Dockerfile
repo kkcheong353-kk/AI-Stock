@@ -1,21 +1,19 @@
-# Use Playwright's official Docker image for Cloud Run
+# Production Dockerfile - 使用已建置的 dist 目錄
 FROM mcr.microsoft.com/playwright:v1.40.0-jammy
 
-# Create app directory
-WORKDIR /usr/src/app
+WORKDIR /app
 
-# Install app dependencies
+# 複製 package files
 COPY package*.json ./
-RUN npm install
 
-# Copy app source
-COPY . .
+# 安裝 production dependencies
+RUN npm ci --only=production
 
-# Build TypeScript
-RUN npm run build
+# 複製已建置的 dist 目錄
+COPY dist ./dist
 
 # Expose port
 EXPOSE 8080
 
 # Start command
-CMD [ "npm", "start" ]
+CMD ["node", "dist/server.js"]

@@ -17,6 +17,7 @@ import { ConfirmationDialog, ToastNotification } from '@/components/ui'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useToast } from '@/composables/useToast'
 import { useAuthStore } from '@/stores/authStore'
+import { useTheme } from '@/composables/useTheme'
 
 const confirmDialogRef = ref()
 const toastRef = ref()
@@ -24,10 +25,14 @@ const toastRef = ref()
 const { setDialogRef } = useConfirmDialog()
 const { setToastRef } = useToast()
 const authStore = useAuthStore()
+const { initTheme } = useTheme()
 
 onMounted(async () => {
   setDialogRef(confirmDialogRef.value)
   setToastRef(toastRef.value)
+
+  // 初始化主題
+  await initTheme()
 
   // 如果有 token，獲取當前用戶信息
   if (authStore.isAuthenticated) {

@@ -73,6 +73,10 @@ docker run -p 8080:8080 --env-file server/.env.prod asia-east1-docker.pkg.dev/kl
     gcloud auth login
     gcloud config set project klab-475703
     ```
+3. 配置 Docker 認證 (本地 Docker build 需要):
+    ```bash
+    gcloud auth configure-docker asia-east1-docker.pkg.dev
+    ```
 
 ### 方法 1: 使用 Cloud Build (推薦,自動化)
 

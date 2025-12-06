@@ -1,8 +1,9 @@
 import axios from "axios";
+import { API_BASE_URL } from "@/config/api";
 
 // Create axios instance
 const axiosInstance = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || "http://localhost:3000", // Fallback to localhost
+    baseURL: API_BASE_URL,
     timeout: 10000,
     headers: {
         "Content-Type": "application/json",

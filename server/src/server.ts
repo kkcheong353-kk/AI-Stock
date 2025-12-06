@@ -11,6 +11,7 @@ dotenv.config();
 import { connectDatabase, morganStream, getMorganFormat, getEnvSummary, ENV, validateEnv } from "@/config";
 import routes from "@/routes/index";
 import { errorHandler, notFoundHandler } from "@/middlewares/errorHandler";
+import { cleanupOrphanedRequests } from "@/utils/cleanupOrphanedRequests";
 
 // Initialize and start server
 (async () => {
@@ -50,6 +51,9 @@ import { errorHandler, notFoundHandler } from "@/middlewares/errorHandler";
 
         // Connect to database
         await connectDatabase();
+
+        // Clean up orphaned requests from previous server crashes
+        await cleanupOrphanedRequests();
 
         // Log startup info
         console.log("=".repeat(50));

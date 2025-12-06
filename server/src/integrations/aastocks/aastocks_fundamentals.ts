@@ -44,7 +44,20 @@ const AASTOCKS_REFERER = "https://www.aastocks.com/tc/default.aspx";
  * 獲取綜合基本面數據 (包含公司資料、概括、關鍵指標)
  */
 export async function getFundamentals(ticker: string): Promise<AAStocksFundamentals> {
-    const [companyInfo, companyOverview, keyMetrics] = await Promise.all([getCompanyInfo(ticker), getCompanyOverview(ticker), getKeyMetrics(ticker)]);
+    // 序列執行以減少記憶體使用 (每次只啟動 1 個 Playwright 實例)
+    // 如果未來成本允許,可以改回並行執行以提升速度
+
+    // 並行版本 (需要更多記憶體,但速度快 3 倍):
+    // const [companyInfo, companyOverview, keyMetrics] = await Promise.all([
+    //     getCompanyInfo(ticker),
+    //     getCompanyOverview(ticker),
+    //     getKeyMetrics(ticker)
+    // ]);
+
+    // 序列版本 (記憶體友善):
+    const companyInfo = await getCompanyInfo(ticker);
+    const companyOverview = await getCompanyOverview(ticker);
+    const keyMetrics = await getKeyMetrics(ticker);
 
     return {
         companyInfo,

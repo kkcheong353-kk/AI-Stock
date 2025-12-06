@@ -139,12 +139,23 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
             if (market.config.type === "HK") {
                 console.log(`📊 Fetching advanced data for HK stock ${ticker}...`);
                 try {
-                    const [ratios, dividends, earnings, buybacks] = await Promise.all([
-                        getFinancialRatiosTool.invoke({ ticker, market }),
-                        getDividendHistoryTool.invoke({ ticker, market }),
-                        getEarningsSummaryTool.invoke({ ticker, market }),
-                        getShareBuybackTool.invoke({ ticker, market }),
-                    ]);
+                    // 序列執行以減少記憶體使用 (每次只啟動 1 個 Playwright 實例)
+                    // 如果未來成本允許,可以改回並行執行以提升速度
+
+                    // 並行版本 (需要更多記憶體,但速度快 3-4 倍):
+                    // const [ratios, dividends, earnings, buybacks] = await Promise.all([
+                    //     getFinancialRatiosTool.invoke({ ticker, market }),
+                    //     getDividendHistoryTool.invoke({ ticker, market }),
+                    //     getEarningsSummaryTool.invoke({ ticker, market }),
+                    //     getShareBuybackTool.invoke({ ticker, market }),
+                    // ]);
+
+                    // 序列版本 (記憶體友善):
+                    const ratios = await getFinancialRatiosTool.invoke({ ticker, market });
+                    const dividends = await getDividendHistoryTool.invoke({ ticker, market });
+                    const earnings = await getEarningsSummaryTool.invoke({ ticker, market });
+                    const buybacks = await getShareBuybackTool.invoke({ ticker, market });
+
                     financialRatios = ratios;
                     dividendHistory = dividends;
                     earningsSummary = earnings;

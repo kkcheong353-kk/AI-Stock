@@ -86,7 +86,7 @@ gcloud run deploy trading-analysis `
     --region asia-east1 `
     --platform managed `
     --port 8080 `
-    --memory 512Mi `
+    --memory 1Gi `
     --cpu 1 `
     --timeout 300
 if ($LASTEXITCODE -ne 0) { 

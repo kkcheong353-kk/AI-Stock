@@ -98,6 +98,32 @@ function checkMongoRestoreAvailable(): boolean {
     }
 }
 
+/**
+ * 從 MongoDB URI 中提取資料庫名稱
+ * @param uri MongoDB 連接字串
+ * @returns 資料庫名稱,如果未指定則返回 null
+ */
+function extractDatabaseFromUri(uri: string): string | null {
+    try {
+        // MongoDB URI 格式:
+        // mongodb://host:port/database
+        // mongodb+srv://user:pass@host/database
+        // mongodb+srv://user:pass@host/database?options
+
+        // 移除查詢參數
+        const uriWithoutQuery = uri.split("?")[0];
+
+        // 提取路徑部分 (最後一個 / 之後的內容)
+        const parts = uriWithoutQuery.split("/");
+        const dbName = parts[parts.length - 1];
+
+        // 如果資料庫名稱為空或只是空白,返回 null
+        return dbName && dbName.trim() !== "" ? dbName.trim() : null;
+    } catch (error) {
+        return null;
+    }
+}
+
 async function restoreDatabase() {
     try {
         // 0. 顯示環境資訊
@@ -200,6 +226,25 @@ async function restoreDatabase() {
         }
         console.log("\n🔌 MongoDB URI:", mongoUri.replace(/\/\/.*@/, "//*****@")); // 隱藏密碼
 
+        // 5.1 驗證 URI 中是否包含資料庫名稱
+        console.log("\n🔍 驗證 MongoDB URI 配置...");
+        const dbNameInUri = extractDatabaseFromUri(mongoUri);
+        if (!dbNameInUri) {
+            console.error("\n" + "=".repeat(60));
+            console.error("❌ MongoDB URI 中未指定資料庫名稱!");
+            console.error("=".repeat(60));
+            console.error("請在 URI 中明確指定要還原的資料庫名稱。");
+            console.error("\n正確格式範例:");
+            console.error("  mongodb://localhost:27017/tradingagent");
+            console.error("  mongodb+srv://user:pass@host/tradingagent");
+            console.error("\n目前的 URI 格式:");
+            console.error(`  ${mongoUri.replace(/\/\/.*@/, "//*****@")}`);
+            console.error("\n請修改 ${envFile} 中的 MONGODB_URI 設定。");
+            console.error("=".repeat(60));
+            process.exit(1);
+        }
+        console.log(`✅ 目標資料庫: ${dbNameInUri}`);
+
         // 6. 解壓縮備份檔案
         const tempDir = path.join(__dirname, "../backups/temp", `restore_${Date.now()}`);
         await fs.mkdir(tempDir, { recursive: true });
@@ -233,6 +278,14 @@ async function restoreDatabase() {
             execSync(`mongorestore --uri="${mongoUri}" --drop --dir="${dbPath}"`, {
                 stdio: "inherit",
             });
+
+            // // 使用 --nsFrom 和 --nsTo 明確指定命名空間映射
+            // // 這確保資料能正確還原到目標資料庫,特別是在 MongoDB Atlas 環境
+            // // 注意: 使用 --nsFrom/--nsTo 時,--dir 必須指向包含資料庫目錄的父目錄
+            // const dbName = dbDir.name; // 例如: "tradingagent"
+            // execSync(`mongorestore --uri="${mongoUri}" --drop --nsFrom="${dbName}.*" --nsTo="${dbName}.*" --dir="${tempDir}"`, {
+            //     stdio: "inherit",
+            // });
         } catch (error: any) {
             console.error("\n❌ mongorestore 執行失敗");
             console.error("請確認:");

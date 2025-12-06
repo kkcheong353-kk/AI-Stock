@@ -58,6 +58,36 @@ export const useHistoryStore = defineStore("history", () => {
         }
     }
 
+    // SSE Actions
+    function setRequests(newRequests: RequestData[]) {
+        requests.value = newRequests;
+        loading.value = false;
+    }
+
+    function updateRequest(update: Partial<RequestData> & { requestId: string }) {
+        const index = requests.value.findIndex((r) => r.requestId === update.requestId);
+
+        if (index !== -1) {
+            // Update existing request
+            const existing = requests.value[index];
+            requests.value[index] = {
+                ...existing,
+                ...update,
+                // Ensure proper null handling for optionals
+                proposal: update.proposal !== undefined ? update.proposal : existing.proposal,
+                riskLevel: update.riskLevel !== undefined ? update.riskLevel : existing.riskLevel,
+            };
+        } else {
+            // New request - logic to determine where to insert (usually top)
+            // But ideally we should fetch full request info or trust the update contains enough
+            // For now, if it's a "start" event (implied if not found but has data), we could add it
+            // heuristic: if update has ticker and marketType, it might be a new request
+            if (update.ticker && update.marketType) {
+                requests.value.unshift(update as RequestData);
+            }
+        }
+    }
+
     async function reAnalyze(request: RequestData) {
         // 防止重複觸發
         if (request.status === "processing") return;
@@ -149,6 +179,8 @@ export const useHistoryStore = defineStore("history", () => {
 
         // 動作
         fetchRequests,
+        setRequests,
+        updateRequest,
         reAnalyze,
         deleteRequest,
         clearError,

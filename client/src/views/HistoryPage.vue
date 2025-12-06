@@ -3,9 +3,16 @@
     <Card>
       <template #title>
         <div class="flex items-center justify-between">
-          <h1 class="text-2xl font-bold text-primary">歷史查詢記錄</h1>
+          <div class="flex items-center gap-3">
+            <h1 class="text-2xl font-bold text-primary">歷史查詢記錄</h1>
+            <!-- Connection Status Indicator -->
+            <Tag v-if="isConnected" value="即時更新" severity="success" icon="pi pi-check-circle" />
+            <Tag v-else-if="isReconnecting" value="重新連線中..." severity="warn" icon="pi pi-spin pi-spinner" />
+            <Tag v-else-if="sseError" value="連線中斷" severity="danger" icon="pi pi-times-circle"
+              v-tooltip.top="sseError" />
+          </div>
           <Button icon="pi pi-refresh" text rounded severity="secondary" @click="refreshData" :disabled="loading"
-            v-tooltip.top="'重載數據'" />
+            v-tooltip.top="'手動重載'" />
         </div>
       </template>
 
@@ -110,7 +117,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useHistoryStore, type RequestData } from '@/stores/historyStore'
 import { storeToRefs } from 'pinia'
@@ -138,6 +145,7 @@ import {
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useToast } from '@/composables/useToast'
 import { useErrorHandler } from '@/composables/useErrorHandler'
+import { useUserRequestsStream } from '@/composables/useUserRequestsStream'
 
 // 使用歷史查詢 store
 const historyStore = useHistoryStore()
@@ -145,6 +153,9 @@ const router = useRouter()
 const { confirm } = useConfirmDialog()
 const toast = useToast()
 const { handleError } = useErrorHandler()
+
+// SSE Stream
+const { connect, disconnect, isConnected, isReconnecting, error: sseError } = useUserRequestsStream()
 
 // 從 store 獲取響應式數據
 const { requests, loading, error } = storeToRefs(historyStore)
@@ -155,11 +166,20 @@ const filters = ref({
 
 onMounted(async () => {
   console.log('HistoryPage mounted, fetching requests...')
+
+  // Initial fetch (fallback)
   try {
     await historyStore.fetchRequests()
   } catch (err) {
     handleError(err, { defaultTitle: '載入失敗' })
   }
+
+  // Connect to SSE for real-time updates
+  connect()
+})
+
+onUnmounted(() => {
+  disconnect()
 })
 
 // 監視數據變化以確保響應式更新

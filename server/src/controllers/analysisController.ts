@@ -200,6 +200,77 @@ export const getStatusStream = async (req: Request, res: Response, next: NextFun
 };
 
 /**
+ * Get SSE Stream for All User Requests
+ * Pushes real-time updates for all of user's analysis requests
+ */
+export const getUserRequestsStream = async (req: Request, res: Response, next: NextFunction) => {
+    const userId = req.user!.userId; // From auth middleware
+
+    // Set headers for SSE
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.flushHeaders();
+
+    console.log(`🔌 [User:${userId}] Client connected to user requests SSE stream`);
+
+    // Heartbeat to keep connection alive
+    const heartbeatInterval = setInterval(() => {
+        res.write(`:heartbeat\n\n`);
+    }, 30000); // 30 seconds
+
+    try {
+        // 1. Send initial state of all user's requests
+        const requests = await AnalysisRequest.find({
+            userId,
+            isDeleted: false,
+        }).sort({ createdAt: -1 });
+
+        res.write(
+            `data: ${JSON.stringify({
+                type: "initial",
+                requests: requests.map((r) => ({
+                    requestId: r.requestId,
+                    ticker: r.ticker,
+                    tradingDateStr: r.tradingDateStr,
+                    marketType: r.marketType,
+                    status: r.status,
+                    progress: r.progress,
+                    proposal: r.proposal,
+                    riskLevel: r.riskLevel,
+                    error: r.error,
+                    createdAt: r.createdAt,
+                    // Include any other necessary fields
+                })),
+            })}\n\n`
+        );
+
+        // 2. Listen for updates to user's requests
+        const listener = (data: any) => {
+            // Only send if this update is for this user
+            if (data.userId?.toString() === userId.toString()) {
+                res.write(`data: ${JSON.stringify(data)}\n\n`);
+            }
+        };
+
+        statusEmitter.on("user:request:update", listener);
+
+        // 3. Clean up on disconnect
+        req.on("close", () => {
+            console.log(`🔌 [User:${userId}] Client disconnected from user requests SSE stream`);
+            statusEmitter.off("user:request:update", listener);
+            clearInterval(heartbeatInterval);
+        });
+    } catch (error) {
+        console.error(`❌ [User:${userId}] Failed to setup user requests stream:`, error);
+        clearInterval(heartbeatInterval);
+        res.write(`data: ${JSON.stringify({ type: "error", error: "Failed to setup stream" })}\n\n`);
+        res.end();
+    }
+};
+
+/**
  * Get Analysis Requests
  */
 export const getRequests = async (req: Request, res: Response, next: NextFunction) => {

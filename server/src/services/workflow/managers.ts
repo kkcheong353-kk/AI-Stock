@@ -154,6 +154,23 @@ export async function updateAnalysisRequestStatus(
         }
 
         statusEmitter.emit(`status:${requestId}`, eventData);
+
+        // Emit user-level event for History page
+        statusEmitter.emit("user:request:update", {
+            type: "update",
+            userId: analysisRequest?.userId, // Include userId for filtering
+            requestId,
+            ticker: analysisRequest?.ticker,
+            tradingDateStr: analysisRequest?.tradingDateStr,
+            marketType: analysisRequest?.marketType,
+            status: overallStatus,
+            progress,
+            proposal: updatedRequest?.proposal,
+            riskLevel: updatedRequest?.riskLevel,
+            error: updateData.error,
+            createdAt: analysisRequest?.createdAt,
+            timestamp: new Date().toISOString(),
+        });
     } catch (error) {
         console.error(`❌ Failed to update request status in MongoDB:`, error);
     }

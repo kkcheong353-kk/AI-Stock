@@ -13,6 +13,13 @@ const router = Router();
 router.post("/start", authenticate, analysisController.startAnalysis);
 
 /**
+ * GET /events/user
+ * SSE stream for all user's requests
+ * Requires: Authentication
+ */
+router.get("/events/user", authenticate, analysisController.getUserRequestsStream);
+
+/**
  * GET /events/:requestId
  * SSE stream for analysis progress
  * Requires: Authentication + Owner or Admin

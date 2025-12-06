@@ -3,8 +3,10 @@
  * 統一管理所有 API 相關的配置
  */
 
-// API 基礎 URL，支持環境變數覆蓋
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
+// API 基礎 URL
+// Production: 使用相對路徑 (前後端在同一個 domain)
+// Development: 使用 localhost:3000
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? "" : "http://localhost:3000");
 
 // API 端點
 export const API_ENDPOINTS = {
@@ -32,7 +34,7 @@ export const API_ENDPOINTS = {
     USER_CONFIG: "/api/user-config",
 } as const;
 
-// API 超時設定（毫秒）
+// API 超時設定(毫秒)
 export const API_TIMEOUT = 30000;
 
 // 重試設定

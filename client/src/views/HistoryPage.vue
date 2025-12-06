@@ -4,7 +4,7 @@
       <template #title>
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <h1 class="text-2xl font-bold text-primary">歷史查詢記錄</h1>
+            <h1 class="text-2xl font-bold text-primary dark:text-blue-400">歷史查詢記錄</h1>
             <!-- Connection Status Indicator -->
             <Tag v-if="isConnected" value="即時更新" severity="success" icon="pi pi-check-circle" />
             <Tag v-else-if="isReconnecting" value="重新連線中..." severity="warn" icon="pi pi-spin pi-spinner" />
@@ -36,11 +36,11 @@
             <div class="text-center py-8">
               <div v-if="loading">
                 <i class="pi pi-spin pi-spinner text-4xl text-blue-500 mb-4"></i>
-                <p class="text-gray-600">載入資料中...</p>
+                <p class="text-gray-600 dark:text-gray-400">載入資料中...</p>
               </div>
               <div v-else>
                 <i class="pi pi-inbox text-4xl text-gray-400 mb-4"></i>
-                <p class="text-gray-600">尚未有查詢記錄</p>
+                <p class="text-gray-600 dark:text-gray-400">尚未有查詢記錄</p>
               </div>
             </div>
           </template>
@@ -78,7 +78,7 @@
             <template #body="slotProps">
               <Tag v-if="slotProps.data.proposal" :value="slotProps.data.proposal"
                 :severity="getProposalSeverity(slotProps.data.proposal)" />
-              <span v-else class="text-gray-400">-</span>
+              <span v-else class="text-gray-400 dark:text-gray-500">-</span>
             </template>
           </Column>
 
@@ -87,7 +87,7 @@
               <Tag v-if="slotProps.data.riskLevel !== null && slotProps.data.riskLevel !== undefined"
                 :value="formatRiskLevel(slotProps.data.riskLevel)"
                 :severity="getRiskLevelSeverity(slotProps.data.riskLevel)" />
-              <span v-else class="text-gray-400">-</span>
+              <span v-else class="text-gray-400 dark:text-gray-500">-</span>
             </template>
           </Column>
 

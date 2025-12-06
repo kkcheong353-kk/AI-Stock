@@ -3,7 +3,7 @@
     <!-- Page Header -->
     <div class="flex items-center justify-between mb-0">
       <div>
-        <h1 class="text-2xl font-bold text-primary">分析詳情</h1>
+        <h1 class="text-2xl font-bold text-primary dark:text-blue-400">分析詳情</h1>
       </div>
       <div class="flex gap-2">
         <Button label="返回" icon="pi pi-arrow-left" @click="goBack" severity="secondary" />
@@ -19,12 +19,12 @@
       <template #content>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
-            <label class="text-sm font-medium text-gray-600">市場類型</label>
+            <label class="text-sm font-medium text-gray-600 dark:text-gray-400">市場類型</label>
             <p class="text-lg">{{ analysisMetaInfo.marketType || '未指定' }}</p>
           </div>
           <div>
             <label class="text-sm font-medium text-gray-600">股票代碼</label>
-            <p class="text-lg font-semibold text-primary">{{ analysisMetaInfo.ticker || '未指定' }}</p>
+            <p class="text-lg font-semibold text-primary dark:text-blue-400">{{ analysisMetaInfo.ticker || '未指定' }}</p>
           </div>
           <div>
             <label class="text-sm font-medium text-gray-600">交易日期</label>
@@ -36,7 +36,7 @@
             <div class="mt-1">
               <Tag v-if="analysisMetaInfo.proposal" :value="analysisMetaInfo.proposal"
                 :severity="getProposalSeverity(analysisMetaInfo.proposal)" />
-              <span v-else class="text-gray-400">無提案內容</span>
+              <span v-else class="text-gray-400 dark:text-gray-500">無提案內容</span>
             </div>
           </div>
           <div>
@@ -45,7 +45,7 @@
               <Tag v-if="analysisMetaInfo.riskLevel !== null && analysisMetaInfo.riskLevel !== undefined"
                 :value="formatRiskLevel(analysisMetaInfo.riskLevel)"
                 :severity="getRiskLevelSeverity(analysisMetaInfo.riskLevel)" class="text-sm" />
-              <span v-else class="text-gray-400">-</span>
+              <span v-else class="text-gray-400 dark:text-gray-500">-</span>
             </div>
           </div>
           <div>
@@ -57,10 +57,11 @@
     </Card>
 
     <!-- Error Display -->
-    <Card v-if="analysisMetaInfo.error" class="mb-4 bg-red-50 border border-red-200">
+    <Card v-if="analysisMetaInfo.error"
+      class="mb-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
       <template #content>
         <div class="flex flex-col items-center justify-between gap-4">
-          <div class="text-red-600 flex items-center">
+          <div class="text-red-600 dark:text-red-400 flex items-center">
             <i class="pi pi-exclamation-triangle mr-2 text-xl"></i>
             <span class="font-medium">{{ analysisMetaInfo.error }}</span>
           </div>
@@ -99,7 +100,7 @@
     <!-- Loading Indicator -->
     <div v-if="loading && workflow.length === 0" class="text-center py-8">
       <i class="pi pi-spin pi-spinner text-4xl text-blue-500 mb-4"></i>
-      <p class="text-gray-600">載入分析詳情中...</p>
+      <p class="text-gray-600 dark:text-gray-400">載入分析詳情中...</p>
     </div>
   </div>
 </template>

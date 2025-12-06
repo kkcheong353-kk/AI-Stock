@@ -49,7 +49,7 @@
                         <InputText id="tel" v-model="form.tel" class="w-full" />
                     </div>
 
-                    <div v-if="error" class="text-red-500 text-sm">{{ error }}</div>
+                    <div v-if="error" class="text-red-500 dark:text-red-400 text-sm">{{ error }}</div>
 
                     <div class="flex justify-end">
                         <Button type="submit" label="Save Changes" :loading="isLoading" />

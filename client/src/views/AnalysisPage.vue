@@ -4,9 +4,9 @@
     <AnalysisForm :loading="loading" @analyze="handleAnalyze" />
 
     <!-- Error Display -->
-    <Card v-if="error" class="mt-4 bg-red-50">
+    <Card v-if="error" class="mt-4 bg-red-50 dark:bg-red-900/20">
       <template #content>
-        <div class="text-red-600">
+        <div class="text-red-600 dark:text-red-400">
           <i class="pi pi-exclamation-triangle mr-2"></i>
           {{ error }}
         </div>

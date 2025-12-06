@@ -9,6 +9,8 @@
     "build:full": "npm run build:client && npm run build",
     "deploy": "gcloud builds submit --config deployment/cloudbuild.yaml .",
     "deploy:local": "powershell -ExecutionPolicy Bypass -File ./deployment/deploy-local.ps1",
+    "deploy:build": "npm run build:full && npm run deploy",
+    "deploy:build:local": "npm run build:full && npm run deploy:local",
     "start": "node dist/server.js",
     "start:prod": "NODE_ENV=production node dist/server.js",
     "dev": "ts-node-dev -r tsconfig-paths/register --respawn --transpile-only --quiet src/server.ts",

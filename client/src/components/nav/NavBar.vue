@@ -4,15 +4,15 @@
       <div class="flex justify-between items-center h-16">
         <!-- Logo -->
         <router-link to="/analysis" class="flex items-center space-x-2">
-          <i class="pi pi-chart-line text-2xl text-primary dark:text-blue-400"></i>
-          <span class="text-xl font-bold text-primary dark:text-blue-400">TradingAgent</span>
+          <i class="pi pi-chart-line text-2xl text-blue-600 dark:text-blue-400"></i>
+          <span class="text-xl font-bold text-blue-600 dark:text-blue-400">TradingAgent</span>
         </router-link>
 
         <!-- Navigation Menu -->
         <nav class="hidden md:flex space-x-8">
           <router-link v-for="item in menuItems" :key="item.path" :to="item.path"
             class="flex items-center space-x-1 px-3 py-2 rounded-md text-sm font-medium transition-colors"
-            :class="isActive(item.path) ? 'bg-primary-50 dark:bg-gray-800 text-primary dark:text-blue-400' : 'text-gray-700 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800'">
+            :class="isActive(item.path) ? 'bg-blue-50 dark:bg-gray-800 text-blue-600 dark:text-blue-400' : 'text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800'">
             <i :class="item.icon"></i>
             <span>{{ item.label }}</span>
           </router-link>
@@ -23,7 +23,7 @@
           <template v-if="authStore.isAuthenticated">
             <div class="relative" @mouseenter="showDropdown" @mouseleave="hideDropdownDelayed">
               <button
-                class="flex items-center space-x-2 text-gray-700 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 focus:outline-none">
+                class="flex items-center space-x-2 text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 focus:outline-none">
                 <span class="font-medium">{{ authStore.user?.displayName || authStore.user?.username }}</span>
                 <i class="pi pi-chevron-down text-xs"></i>
               </button>
@@ -39,16 +39,16 @@
           </template>
           <template v-else>
             <router-link to="/login"
-              class="text-gray-700 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 font-medium">Login</router-link>
+              class="text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 font-medium">Login</router-link>
             <router-link to="/register"
-              class="bg-primary dark:bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-primary-600 dark:hover:bg-blue-700 transition-colors">Sign
+              class="bg-blue-600 dark:bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 dark:hover:bg-blue-700 transition-colors">Sign
               Up</router-link>
           </template>
         </div>
 
         <!-- Mobile Menu Button -->
         <button @click="toggleMobileMenu"
-          class="md:hidden p-2 rounded-md text-gray-700 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800">
+          class="md:hidden p-2 rounded-md text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800">
           <i class="pi pi-bars text-xl"></i>
         </button>
       </div>
@@ -67,15 +67,15 @@
           <div class="border-t my-2 pt-2">
             <template v-if="authStore.isAuthenticated">
               <router-link to="/profile" @click="closeMobileMenu"
-                class="block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800">Profile</router-link>
+                class="block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800">Profile</router-link>
               <button @click="handleLogout"
                 class="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">Logout</button>
             </template>
             <template v-else>
               <router-link to="/login" @click="closeMobileMenu"
-                class="block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-300 hover:text-primary dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800">Login</router-link>
+                class="block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800">Login</router-link>
               <router-link to="/register" @click="closeMobileMenu"
-                class="block px-3 py-2 rounded-md text-base font-medium text-primary dark:text-blue-400 hover:bg-primary-50 dark:hover:bg-gray-800">Sign
+                class="block px-3 py-2 rounded-md text-base font-medium text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-gray-800">Sign
                 Up</router-link>
             </template>
           </div>

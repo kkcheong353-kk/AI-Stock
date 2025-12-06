@@ -27,11 +27,13 @@ export function useTheme() {
      */
     const applyTheme = (dark: boolean) => {
         const root = document.documentElement;
+        console.log("🎨 Applying theme:", dark ? "DARK" : "LIGHT", "to", root);
         if (dark) {
             root.classList.add("dark", "dark-mode");
         } else {
             root.classList.remove("dark", "dark-mode");
         }
+        console.log("✅ Theme applied. Current classes:", root.className);
     };
 
     // 監聽主題變化並套用

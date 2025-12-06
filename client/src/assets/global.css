@@ -6,12 +6,22 @@
     max-width: 65ch;
 }
 
+/* Dark mode support */
+.dark .prose {
+    color: #d1d5db;
+}
+
 .prose h1 {
     font-size: 2.25em;
     margin-top: 0;
     margin-bottom: 0.8888889em;
     line-height: 1.1111111;
     font-weight: 800;
+    color: #111827;
+}
+
+.dark .prose h1 {
+    color: #f9fafb;
 }
 
 .prose h2 {
@@ -20,6 +30,11 @@
     margin-bottom: 1em;
     line-height: 1.3333333;
     font-weight: 700;
+    color: #1f2937;
+}
+
+.dark .prose h2 {
+    color: #f3f4f6;
 }
 
 .prose h3 {
@@ -28,6 +43,11 @@
     margin-bottom: 0.6em;
     line-height: 1.6;
     font-weight: 600;
+    color: #374151;
+}
+
+.dark .prose h3 {
+    color: #e5e7eb;
 }
 
 .prose p {
@@ -39,6 +59,10 @@
 .prose strong {
     font-weight: 600;
     color: #111827;
+}
+
+.dark .prose strong {
+    color: #f9fafb;
 }
 
 .prose ul,
@@ -59,6 +83,12 @@
     border-radius: 0.25rem;
     font-size: 0.875em;
     font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    color: #1f2937;
+}
+
+.dark .prose code {
+    background-color: #374151;
+    color: #e5e7eb;
 }
 
 .prose pre {
@@ -69,6 +99,11 @@
     border-radius: 0.375rem;
     margin-top: 1.7142857em;
     margin-bottom: 1.7142857em;
+}
+
+.dark .prose pre {
+    background-color: #111827;
+    color: #f9fafb;
 }
 
 .prose pre code {

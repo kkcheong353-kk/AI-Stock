@@ -1,9 +1,11 @@
 import { ref, onUnmounted } from "vue";
 import { useHistoryStore } from "@/stores/historyStore";
+import { useAuthStore } from "@/stores/authStore";
 import { API_BASE_URL } from "@/config/api";
 
 export function useUserRequestsStream() {
     const historyStore = useHistoryStore();
+    const authStore = useAuthStore();
     const isConnected = ref(false);
     const isReconnecting = ref(false);
     const error = ref<string | null>(null);
@@ -20,14 +22,20 @@ export function useUserRequestsStream() {
             return;
         }
 
+        const token = authStore.token;
+        if (!token) {
+            console.warn("No auth token available, skipping SSE connection");
+            return;
+        }
+
         // Use strict concatenation to ensure correct URL formation
         // API_BASE_URL is from config/api.ts which handles production/dev logic
-        const url = `${API_BASE_URL}/api/analysis/events/user`;
+        const url = `${API_BASE_URL}/api/analysis/events/user?token=${token}`;
         console.log("🔌 Connecting to user requests SSE:", url);
 
         try {
             eventSource = new EventSource(url, {
-                withCredentials: true, // Include auth cookies
+                withCredentials: true, // Include auth cookies if any, though key is query param
             });
 
             eventSource.onopen = () => {

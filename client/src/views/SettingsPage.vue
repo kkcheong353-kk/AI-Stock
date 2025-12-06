@@ -255,13 +255,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import { useAuthStore } from '@/stores/authStore';
 import { useAppConfig } from '@/composables/useAppConfig';
 import { useUserConfig } from '@/composables/useUserConfig';
 import { useErrorHandler } from '@/composables/useErrorHandler';
+import { useTheme } from '@/composables/useTheme';
 import type { IAppConfig, IUserConfig, IApiKey } from '@/types/config';
 
 // Components
@@ -286,6 +287,7 @@ const authStore = useAuthStore();
 const toast = useToast();
 const confirm = useConfirm();
 const { handleError } = useErrorHandler();
+const { userTheme } = useTheme();
 
 // Composables
 const {
@@ -322,6 +324,11 @@ const userConfig = reactive<IUserConfig>({
   defaultMarket: 'US',
   notifications: { email: true, browser: true },
   autoExportPdf: false
+});
+
+// Watch for theme changes and apply immediately
+watch(() => userConfig.theme, (newTheme) => {
+  userTheme.value = newTheme;
 });
 
 // App Config (Admin)
@@ -396,7 +403,7 @@ const saveUserConfig = async () => {
   try {
     await updateUserConfigApi(userConfig);
     toast.add({ severity: 'success', summary: '儲存成功', detail: '個人設定已更新', life: 3000 });
-    // Apply theme/language changes immediately if needed
+    // Theme is already applied via watch, no need to do anything here
   } catch (error) {
     handleError(error, { defaultTitle: '儲存失敗' });
   } finally {

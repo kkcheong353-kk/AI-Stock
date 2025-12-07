@@ -1,6 +1,11 @@
 <template>
-    <Dialog v-model:visible="isVisible" :modal="true" :closable="false" :draggable="false" class="confirmation-dialog"
-        :style="{ width: '450px' }">
+    <Dialog v-model:visible="isVisible" :modal="true" :closable="false" :draggable="false" :style="{ width: '450px' }"
+        :pt="{
+            root: { class: 'confirmation-dialog' },
+            header: { class: 'p-6 pb-4 border-b border-gray-200 dark:border-gray-700 dark:bg-gray-800' },
+            content: { class: 'px-6 py-0 dark:bg-gray-800' },
+            footer: { class: 'p-6 pt-4 border-t border-gray-200 dark:border-gray-700 dark:bg-gray-800' }
+        }">
         <template #header>
             <div class="flex items-center gap-3">
                 <div class="flex items-center justify-center w-12 h-12 rounded-full" :class="iconBgClass">
@@ -116,22 +121,3 @@ function show(opts: ConfirmDialogOptions) {
 
 defineExpose({ show })
 </script>
-
-<style scoped>
-.confirmation-dialog :deep(.p-dialog-header) {
-    padding: 1.5rem 1.5rem 1rem 1.5rem;
-    border-bottom: 1px solid #e5e7eb;
-    @apply dark:border-gray-700 dark:bg-gray-800;
-}
-
-.confirmation-dialog :deep(.p-dialog-content) {
-    padding: 0 1.5rem;
-    @apply dark:bg-gray-800;
-}
-
-.confirmation-dialog :deep(.p-dialog-footer) {
-    padding: 1rem 1.5rem 1.5rem 1.5rem;
-    border-top: 1px solid #e5e7eb;
-    @apply dark:border-gray-700 dark:bg-gray-800;
-}
-</style>

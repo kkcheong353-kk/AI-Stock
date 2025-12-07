@@ -29,18 +29,15 @@ export class UserConfigService {
     static async createDefaultUserConfig(userId: string): Promise<IUserConfig> {
         const defaultConfig = new UserConfig({
             userId: new mongoose.Types.ObjectId(userId),
-            preferences: {
-                theme: "light",
-                language: "zh-TW",
-            },
             analysisPreferences: {
                 defaultMarket: "US",
                 autoExport: false,
             },
             notifications: {
+                email: true,
+                browser: true,
                 analysisComplete: true,
                 errors: true,
-                updates: false,
             },
             dataSettings: {
                 retentionDays: 30,

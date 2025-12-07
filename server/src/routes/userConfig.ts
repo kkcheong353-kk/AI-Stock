@@ -23,26 +23,6 @@ router.get("/", async (req: Request, res: Response) => {
 });
 
 /**
- * PUT /api/user-config/preferences
- * Update UI Preferences
- */
-router.put("/preferences", async (req: Request, res: Response) => {
-    try {
-        if (!req.user) return res.status(401).json({ success: false, error: "Unauthorized" });
-
-        const updates = req.body;
-        const config = await UserConfigService.getUserConfig(req.user.userId);
-
-        config.preferences = { ...config.preferences, ...updates };
-        await config.save();
-
-        res.json({ success: true, message: "Preferences updated", data: config });
-    } catch (error: any) {
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
-
-/**
  * PUT /api/user-config/notifications
  * Update Notification Settings
  */

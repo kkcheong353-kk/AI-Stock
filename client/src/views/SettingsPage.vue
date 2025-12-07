@@ -21,13 +21,15 @@
                   <h3 class="text-lg font-semibold text-surface-700 dark:text-surface-200 border-b pb-2">介面外觀</h3>
                   <div class="field">
                     <label class="block mb-2 font-medium">主題模式</label>
-                    <Select v-model="userConfig.theme" :options="themeOptions" optionLabel="label" optionValue="value"
-                      class="w-full" />
+                    <Select v-model="localSettings.theme" :options="themeOptions" optionLabel="label"
+                      optionValue="value" class="w-full" />
+                    <small class="text-surface-500">變更會立即生效並儲存至瀏覽器</small>
                   </div>
                   <div class="field">
                     <label class="block mb-2 font-medium">語言</label>
-                    <Select v-model="userConfig.language" :options="languageOptions" optionLabel="label"
+                    <Select v-model="localSettings.language" :options="languageOptions" optionLabel="label"
                       optionValue="value" class="w-full" />
+                    <small class="text-surface-500">變更會立即生效並儲存至瀏覽器</small>
                   </div>
                 </div>
 
@@ -261,8 +263,9 @@ import { useConfirm } from 'primevue/useconfirm';
 import { useAuthStore } from '@/stores/authStore';
 import { useAppConfig } from '@/composables/useAppConfig';
 import { useUserConfig } from '@/composables/useUserConfig';
+import { useLocalSettings } from '@/composables/useLocalSettings';
+import { useLanguage } from '@/composables/useLanguage';
 import { useErrorHandler } from '@/composables/useErrorHandler';
-import { useTheme } from '@/composables/useTheme';
 import type { IAppConfig, IUserConfig, IApiKey } from '@/types/config';
 
 // Components
@@ -287,7 +290,10 @@ const authStore = useAuthStore();
 const toast = useToast();
 const confirm = useConfirm();
 const { handleError } = useErrorHandler();
-const { userTheme } = useTheme();
+
+// Local Settings (localStorage)
+const { settings: localSettings, setTheme, setLanguage } = useLocalSettings();
+const { changeLanguage } = useLanguage();
 
 // Composables
 const {
@@ -316,19 +322,38 @@ const savingApp = reactive({
   cache: false
 });
 
-// User Config
+// User Config (Backend)
 const userConfig = reactive<IUserConfig>({
   userId: '',
-  theme: 'system',
-  language: 'zh-TW',
   defaultMarket: 'US',
-  notifications: { email: true, browser: true },
+  notifications: {
+    email: true,
+    browser: true,
+    analysisComplete: true,
+    errors: true
+  },
   autoExportPdf: false
 });
 
-// Watch for theme changes and apply immediately
-watch(() => userConfig.theme, (newTheme) => {
-  userTheme.value = newTheme;
+// Watch for theme changes and show toast
+watch(() => localSettings.value.theme, (newTheme) => {
+  toast.add({
+    severity: 'success',
+    summary: '主題已更新',
+    detail: `已切換至${newTheme === 'light' ? '淺色' : newTheme === 'dark' ? '深色' : '系統預設'}模式`,
+    life: 2000
+  });
+});
+
+// Watch for language changes and show toast
+watch(() => localSettings.value.language, (newLanguage) => {
+  changeLanguage(newLanguage);
+  toast.add({
+    severity: 'success',
+    summary: '語言已更新',
+    detail: `已切換至${newLanguage === 'zh-TW' ? '繁體中文' : 'English'}`,
+    life: 2000
+  });
 });
 
 // App Config (Admin)
@@ -379,7 +404,7 @@ const formatModeName = (mode: string) => mode.replace(/_/g, ' ');
 const loadData = async () => {
   loading.value = true;
   try {
-    // Load User Config
+    // Load User Config (Backend)
     const userRes = await getUserConfig();
     Object.assign(userConfig, userRes);
 
@@ -403,7 +428,6 @@ const saveUserConfig = async () => {
   try {
     await updateUserConfigApi(userConfig);
     toast.add({ severity: 'success', summary: '儲存成功', detail: '個人設定已更新', life: 3000 });
-    // Theme is already applied via watch, no need to do anything here
   } catch (error) {
     handleError(error, { defaultTitle: '儲存失敗' });
   } finally {
@@ -479,7 +503,7 @@ const toggleApiKey = async (keyData: IApiKey) => {
 
 const deleteApiKey = (keyData: IApiKey) => {
   confirm.require({
-    message: '確定要刪除此 API Key 嗎？',
+    message: '確定要刪除此 API Key 嗎?',
     header: '刪除確認',
     icon: 'pi pi-exclamation-triangle',
     acceptClass: 'p-button-danger',
@@ -497,7 +521,7 @@ const deleteApiKey = (keyData: IApiKey) => {
 
 const confirmReset = () => {
   confirm.require({
-    message: '確定要重置所有系統設定嗎？這將清除所有自定義配置並恢復為預設值。',
+    message: '確定要重置所有系統設定嗎?這將清除所有自定義配置並恢復為預設值。',
     header: '危險操作',
     icon: 'pi pi-exclamation-triangle',
     acceptClass: 'p-button-danger',

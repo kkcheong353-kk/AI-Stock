@@ -23,7 +23,8 @@
               <label for="password"
                 class="block text-sm font-medium text-surface-700 dark:text-surface-200">Password</label>
               <router-link to="/forgot-password"
-                class="text-sm text-primary-600 hover:text-primary-700 hover:underline">Forgot password?</router-link>
+                class="text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 hover:underline">Forgot
+                password?</router-link>
             </div>
             <Password id="password" v-model="credentials.password" class="w-full" :feedback="false" toggleMask
               placeholder="Enter your password" required />
@@ -42,7 +43,8 @@
           <div class="text-center text-sm text-surface-500 dark:text-surface-400">
             Don't have an account?
             <router-link to="/register"
-              class="text-primary-600 hover:text-primary-700 font-medium hover:underline">Create account</router-link>
+              class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium hover:underline">Create
+              account</router-link>
           </div>
         </form>
       </div>

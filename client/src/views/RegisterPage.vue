@@ -92,7 +92,7 @@
                     <div class="text-center text-sm text-surface-500 dark:text-surface-400">
                         Already have an account?
                         <router-link to="/login"
-                            class="text-primary-600 hover:text-primary-700 font-medium hover:underline">Sign
+                            class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium hover:underline">Sign
                             in</router-link>
                     </div>
                 </form>

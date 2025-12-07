@@ -30,7 +30,8 @@
 
                     <div class="text-center text-sm">
                         <router-link to="/login"
-                            class="text-primary-600 hover:text-primary-700 font-medium hover:underline">Back to
+                            class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium hover:underline">Back
+                            to
                             Login</router-link>
                     </div>
                 </form>

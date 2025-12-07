@@ -433,18 +433,29 @@ npm start
 
 #### 2. 用戶配置 (UserConfig)
 
-**用途**: 用戶個人化設定
+**用途**: 用戶個人化設定 (需要跨設備同步的設定)
 
 **管理權限**: 用戶自己
 
 **配置項目**:
 
--   **偏好設定**: 語言、主題、通知偏好
--   **默認參數**: 默認市場類型、分析參數等
+-   **分析偏好** (`analysisPreferences`):
+    -   `defaultMarket`: 預設市場 (US / HK / TW)
+    -   `autoExport`: 自動匯出 PDF
+-   **通知設定** (`notifications`):
+    -   `email`: Email 通知
+    -   `browser`: 瀏覽器通知
+    -   `analysisComplete`: 分析完成通知
+    -   `errors`: 錯誤通知
+-   **數據設定** (`dataSettings`):
+    -   `retentionDays`: 數據保留天數
+    -   `enableCache`: 啟用快取
 
 **存儲**: MongoDB `UserConfig` Collection (每用戶一條記錄)
 
 **服務**: `UserConfigService.ts` - 提供用戶配置 CRUD
+
+**注意**: UI 偏好設定 (theme, language) 已移至前端 localStorage,不再儲存在後端
 
 ### API Key 管理
 
@@ -473,7 +484,13 @@ const apiKey = await ApiKeyManager.getApiKey("ALPHA_VANTAGE");
 **用戶配置** (`/api/user-config`):
 
 -   `GET /` - 獲取當前用戶配置
--   `PUT /` - 更新當前用戶配置
+-   `PUT /notifications` - 更新通知設定
+-   `PUT /data-settings` - 更新數據設定
+-   `POST /reset` - 重置為預設值
+
+**已移除端點**:
+
+-   ~~`PUT /preferences`~~ - UI 偏好 (theme/language) 已移至前端 localStorage
 
 ---
 

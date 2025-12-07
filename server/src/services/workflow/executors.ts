@@ -4,6 +4,7 @@ import { createQuickThinkingLLM, createDeepThinkingLLM } from "@/config";
 
 import { generateWorkflow } from "./generators";
 import { updateAnalysisRequestStatus } from "./managers";
+import { ApiKeyManager } from "@/services/config/ApiKeyManager";
 
 // Background analysis processing function
 export async function processAnalysis(requestId: string, ticker: string, analysisTime: Date, marketContext: MarketContext, workflow: WorkflowStep[]): Promise<void> {
@@ -21,9 +22,12 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
             startTime: new Date(),
         });
 
-        // Create LLM instances
-        const quickThinkingLLM = await createQuickThinkingLLM();
-        const deepThinkingLLM = await createDeepThinkingLLM();
+        // Create LLM instances (Initially)
+        let quickThinkingData = await createQuickThinkingLLM();
+        let deepThinkingData = await createDeepThinkingLLM();
+
+        console.log(`🔧 [${requestId}] Quick LLM initialized with Key ID: ${quickThinkingData.keyId}`);
+        console.log(`🔧 [${requestId}] Deep LLM initialized with Key ID: ${deepThinkingData.keyId}`);
 
         // Initialize Context
         const context: AnalysisContext = {
@@ -34,8 +38,8 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
             tokenTracker,
             workflow,
             llm: {
-                quick: quickThinkingLLM,
-                deep: deepThinkingLLM,
+                quick: quickThinkingData.llm,
+                deep: deepThinkingData.llm,
             },
         };
 
@@ -51,39 +55,100 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
                 tokenUsage: tokenTracker.get(),
             });
 
-            try {
-                // Execute the step's handler
-                const report = await step.handler(context, step);
+            // Determine MAX_RETRIES based on active keys
+            const googleKeyCount = await ApiKeyManager.getKeyCount("google");
+            const DEFAULT_MAX_RETRIES = 10;
+            // Retry at most the number of available keys (or default limit), whichever is smaller.
+            // If we have 3 keys, we might try up to 3 times (total 4 attempts), or just set it to keyCount.
+            // Setting it to keyCount ensures we don't retry endlessly if all keys are bad.
+            const MAX_RETRIES = Math.min(Math.max(googleKeyCount, 1), DEFAULT_MAX_RETRIES);
 
-                // Update step status to completed with report
-                await updateAnalysisRequestStatus(requestId, {
-                    stepId: step.id,
-                    stepStatus: "completed",
-                    report: report,
-                    duration: Date.now() - startTime,
-                    tokenUsage: tokenTracker.get(),
-                });
+            let retryCount = 0;
 
-                // Update in-memory workflow step so subsequent handlers can access the report
-                step.report = report;
-                step.status = "completed";
-            } catch (stepError) {
-                console.error(`❌ Step ${step.id} (${step.label}) failed:`, stepError);
+            while (true) {
+                try {
+                    // Execute the step's handler
+                    const report = await step.handler(context, step);
 
-                // Update step status to failed
-                await updateAnalysisRequestStatus(requestId, {
-                    stepId: step.id,
-                    stepStatus: "failed",
-                    error: (stepError as Error).message,
-                    duration: Date.now() - startTime,
-                    tokenUsage: tokenTracker.get(),
-                });
+                    // Update step status to completed with report
+                    await updateAnalysisRequestStatus(requestId, {
+                        stepId: step.id,
+                        stepStatus: "completed",
+                        report: report, // Report might be large, handled by updateAnalysisRequestStatus
+                        duration: Date.now() - startTime,
+                        tokenUsage: tokenTracker.get(),
+                    });
 
-                // Update in-memory workflow step
-                step.status = "failed";
+                    // Update in-memory workflow step so subsequent handlers can access the report
+                    step.report = report;
 
-                // Re-throw to stop the entire analysis
-                throw stepError;
+                    // Success, break retry loop
+                    break;
+                } catch (stepError: any) {
+                    // Check for Google API Key errors
+                    const errorMessage = stepError?.message || "";
+                    const isKeyError =
+                        errorMessage.includes("API key not valid") ||
+                        errorMessage.includes("API_KEY_INVALID") ||
+                        errorMessage.includes("400 Bad Request") ||
+                        errorMessage.includes("429 Too Many Requests") ||
+                        errorMessage.includes("Quota exceeded");
+
+                    if (isKeyError && retryCount < MAX_RETRIES) {
+                        retryCount++;
+                        console.warn(`⚠️ [${requestId}] API Key failed in step ${step.id}. Failover attempt ${retryCount}/${MAX_RETRIES}`);
+                        // console.warn(`⚠️ Error: ${errorMessage}`);
+
+                        try {
+                            // Report both keys as potentially invalid (since we don't know which one failed exactly)
+                            // or better, just switch them all.
+                            // In a dual-model setup, it's safer to flag both if we can't distinguish,
+                            // but usually the error comes from the one being used.
+
+                            // Strategy: Report both current keys as invalid to force rotation.
+                            // This might be aggressive but guarantees we move to fresh keys.
+                            await ApiKeyManager.reportInvalidKey("google", quickThinkingData.keyId);
+                            if (deepThinkingData.keyId !== quickThinkingData.keyId) {
+                                await ApiKeyManager.reportInvalidKey("google", deepThinkingData.keyId);
+                            }
+
+                            console.log(`🔄 [${requestId}] Switching to next available API keys...`);
+
+                            // Re-create LLM instances
+                            quickThinkingData = await createQuickThinkingLLM();
+                            deepThinkingData = await createDeepThinkingLLM();
+
+                            console.log(`✅ [${requestId}] Switched to new API keys. Quick: ${quickThinkingData.keyId}, Deep: ${deepThinkingData.keyId}`);
+
+                            // Update Context with new LLMs
+                            context.llm.quick = quickThinkingData.llm;
+                            context.llm.deep = deepThinkingData.llm;
+
+                            // Continue to next loop iteration to retry
+                            continue;
+                        } catch (failoverError: any) {
+                            console.error(`❌ [${requestId}] Failover failed:`, failoverError);
+                            // If failover fails (e.g. no more keys), we define final failure below
+                        }
+                    }
+
+                    console.error(`❌ Step ${step.id} (${step.label}) failed:`, stepError);
+
+                    // Update step status to failed
+                    await updateAnalysisRequestStatus(requestId, {
+                        stepId: step.id,
+                        stepStatus: "failed",
+                        error: (stepError as Error).message,
+                        duration: Date.now() - startTime,
+                        tokenUsage: tokenTracker.get(),
+                    });
+
+                    // Update in-memory workflow step
+                    step.status = "failed";
+
+                    // Re-throw to stop the entire analysis
+                    throw stepError;
+                }
             }
         }
 

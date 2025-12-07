@@ -6,7 +6,8 @@ import { ApiKeyManager } from "@/services/config/ApiKeyManager";
 
 export async function getApiKey(): Promise<string> {
     try {
-        return await ApiKeyManager.getNextApiKey("alphaVantage");
+        const { key } = await ApiKeyManager.getNextApiKey("alphaVantage");
+        return key;
     } catch (error) {
         // Fallback to ENV if configured (for migration/safety)
         if (ENV.ALPHA_VANTAGE_API_KEY) {

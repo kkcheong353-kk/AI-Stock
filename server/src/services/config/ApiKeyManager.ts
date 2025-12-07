@@ -4,7 +4,7 @@ export class ApiKeyManager {
     /**
      * Get the next available API Key (Round-robin + Health Check)
      */
-    static async getNextApiKey(provider: "google" | "alphaVantage"): Promise<string> {
+    static async getNextApiKey(provider: "google" | "alphaVantage"): Promise<{ key: string; keyId: string }> {
         const config = await AppConfig.findOne();
 
         if (!config) {
@@ -33,18 +33,18 @@ export class ApiKeyManager {
         const selectedKey = availableKeys.sort((a, b) => a.usageCount - b.usageCount)[0];
 
         // Update usage count
-        await this.incrementUsage(provider, selectedKey.key);
+        await this.incrementUsage(provider, (selectedKey as any)._id.toString());
 
-        return selectedKey.key;
+        return { key: selectedKey.key, keyId: (selectedKey as any)._id?.toString() || "unknown" };
     }
 
     /**
      * Record API Key usage
      */
-    static async incrementUsage(provider: string, key: string): Promise<void> {
+    static async incrementUsage(provider: string, keyId: string): Promise<void> {
         await AppConfig.updateOne(
             {
-                [`apiKeys.${provider}.key`]: key,
+                [`apiKeys.${provider}._id`]: keyId,
             },
             {
                 $inc: { [`apiKeys.${provider}.$.usageCount`]: 1 },
@@ -54,12 +54,12 @@ export class ApiKeyManager {
     }
 
     /**
-     * Record API Key error
+     * Record API Key error (Legacy/Internal use)
      */
-    static async recordError(provider: "google" | "alphaVantage", key: string): Promise<void> {
+    static async recordError(provider: "google" | "alphaVantage", keyId: string): Promise<void> {
         await AppConfig.updateOne(
             {
-                [`apiKeys.${provider}.key`]: key,
+                [`apiKeys.${provider}._id`]: keyId,
             },
             {
                 $inc: { [`apiKeys.${provider}.$.errorCount`]: 1 },
@@ -68,21 +68,47 @@ export class ApiKeyManager {
 
         // Auto-deactivate if too many errors
         const config = await AppConfig.findOne();
-        const keyConfig = config?.apiKeys[provider].find((k) => k.key === key);
+        // We need to find by ID now
+        // Assuming config is loaded, we can use the ID string to find the key config
+        // But AppConfig Mongoose document structure might make finding by subdoc ID tricky without full scan or aggregation
+        // Simpler to just filter in memory since apiKeys array is small
+        const keys = config?.apiKeys[provider] || [];
+        const keyConfig = keys.find((k: any) => k._id.toString() === keyId);
 
         if (keyConfig && keyConfig.errorCount >= 5) {
-            await this.deactivateKey(provider, key);
-            console.warn(`⚠️ API Key auto-deactivated due to errors: ${provider} - ${key.substring(0, 4)}...`);
+            await this.deactivateKey(provider, keyId);
+            console.warn(`⚠️ API Key auto-deactivated due to errors: ${provider} - ${keyId}`);
         }
+    }
+
+    /**
+     * Report an API Key as invalid (e.g. 403/400 errors)
+     * This will immediately deactivate the key to prevent further failures.
+     */
+    static async reportInvalidKey(provider: "google" | "alphaVantage", keyId: string): Promise<void> {
+        console.warn(`⚠️ Reporting API Key as invalid: ${provider} - ${keyId}`);
+
+        // Deactivate immediately
+        await this.deactivateKey(provider, keyId);
+
+        // Also record as an error
+        await AppConfig.updateOne(
+            {
+                [`apiKeys.${provider}._id`]: keyId,
+            },
+            {
+                $inc: { [`apiKeys.${provider}.$.errorCount`]: 1 },
+            }
+        );
     }
 
     /**
      * Deactivate API Key
      */
-    static async deactivateKey(provider: string, key: string): Promise<void> {
+    static async deactivateKey(provider: string, keyId: string): Promise<void> {
         await AppConfig.updateOne(
             {
-                [`apiKeys.${provider}.key`]: key,
+                [`apiKeys.${provider}._id`]: keyId,
             },
             {
                 $set: { [`apiKeys.${provider}.$.isActive`]: false },
@@ -105,5 +131,15 @@ export class ApiKeyManager {
                 },
             }
         );
+    }
+    /**
+     * Get the count of active API keys for a provider
+     */
+    static async getKeyCount(provider: "google" | "alphaVantage"): Promise<number> {
+        const config = await AppConfig.findOne();
+        if (!config?.apiKeys?.[provider]) return 0;
+
+        // Count only active keys
+        return config.apiKeys[provider].filter((k) => k.isActive).length;
     }
 }

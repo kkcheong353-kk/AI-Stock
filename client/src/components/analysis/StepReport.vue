@@ -87,14 +87,27 @@ function getDataTitle(dataKey: string): string {
         'fundamentals': '基本面數據',
         'balanceSheet': '資產負債表',
         'cashflow': '現金流量表',
-        'incomeStatement': '損益表'
+        'incomeStatement': '損益表',
+        'financialRatios': '財務比率',
+        'dividendHistory': '派息紀錄',
+        'earningsSummary': '盈利摘要',
+        'shareBuyback': '回購紀錄'
     }
     return titleMap[dataKey] || dataKey
 }
 
 function shouldUseJsonTable(dataKey: string, dataValue: any): boolean {
     // 只檢查 dataKey 是否為指定的類型
-    const jsonDataKeys = ['fundamentals', 'balanceSheet', 'cashflow', 'incomeStatement']
+    const jsonDataKeys = [
+        'fundamentals',
+        'balanceSheet',
+        'cashflow',
+        'incomeStatement',
+        'financialRatios',
+        'dividendHistory',
+        'earningsSummary',
+        'shareBuyback'
+    ]
     return jsonDataKeys.includes(dataKey)
 }
 

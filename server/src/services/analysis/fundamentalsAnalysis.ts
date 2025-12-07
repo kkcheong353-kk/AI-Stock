@@ -113,25 +113,28 @@ export const analyzeFundamentals = async (ctx: AnalysisContext, step: WorkflowSt
             console.log(`📊 Fetching fundamentals for ${ticker}`);
             fundamentals = await getFundamentalsTool.invoke({
                 ticker: ticker,
-                marketConfig: market.config,
+                market: market,
             });
             console.log(`📊 Fundamentals result (first 50 chars): ${String(fundamentals).slice(0, 50)}...`);
 
             console.log(`📊 Fetching balance sheet for ${ticker}`);
             balanceSheet = await getBalanceSheetTool.invoke({
                 ticker: ticker,
+                market: market,
             });
             console.log(`📊 Balance sheet result (first 50 chars): ${String(balanceSheet).slice(0, 50)}...`);
 
             console.log(`📊 Fetching cash flow for ${ticker}`);
             cashflow = await getCashflowTool.invoke({
                 ticker: ticker,
+                market: market,
             });
             console.log(`📊 Cash flow result (first 50 chars): ${String(cashflow).slice(0, 50)}...`);
 
             console.log(`📊 Fetching income statement for ${ticker}`);
             incomeStatement = await getIncomeStatementTool.invoke({
                 ticker: ticker,
+                market: market,
             });
             console.log(`📊 Income statement result (first 50 chars): ${String(incomeStatement).slice(0, 50)}...`);
 

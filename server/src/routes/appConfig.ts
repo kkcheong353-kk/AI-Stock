@@ -35,8 +35,16 @@ router.get("/api-keys", async (req: Request, res: Response, next: NextFunction) 
             return `${key.substring(0, 4)}****${key.substring(key.length - 4)}`;
         };
 
-        const googleKeys = config.apiKeys.google.map((k: any) => ({ ...(k.toObject ? k.toObject() : k), key: maskKey(k.key) }));
-        const alphaKeys = config.apiKeys.alphaVantage.map((k: any) => ({ ...(k.toObject ? k.toObject() : k), key: maskKey(k.key) }));
+        const googleKeys = config.apiKeys.google.map((k: any) => ({
+            _id: k._id,
+            ...(k.toObject ? k.toObject() : k),
+            key: maskKey(k.key),
+        }));
+        const alphaKeys = config.apiKeys.alphaVantage.map((k: any) => ({
+            _id: k._id,
+            ...(k.toObject ? k.toObject() : k),
+            key: maskKey(k.key),
+        }));
 
         res.json({
             success: true,
@@ -101,19 +109,23 @@ router.post("/api-keys", async (req: Request, res: Response, next: NextFunction)
  */
 router.put("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const { provider, key, isActive, dailyLimit, notes } = req.body;
+        const { keyId, isActive, dailyLimit, notes } = req.body;
 
-        if (!["google", "alphaVantage"].includes(provider)) {
-            throw new BadRequestError("Invalid provider");
-        }
-
-        if (!key) {
-            throw new BadRequestError("Key is required");
+        if (!keyId) {
+            throw new BadRequestError("Key ID is required");
         }
 
         const config = await AppConfigService.getConfig();
-        const keys = config.apiKeys[provider as "google" | "alphaVantage"];
-        const targetKey = keys.find((k) => k.key === key);
+        let targetKey: any = null;
+
+        // Search in all providers
+        for (const provider of ["google", "alphaVantage"] as const) {
+            const key = config.apiKeys[provider].find((k: any) => k._id.toString() === keyId);
+            if (key) {
+                targetKey = key;
+                break;
+            }
+        }
 
         if (!targetKey) {
             throw new NotFoundError("API Key not found");
@@ -143,25 +155,19 @@ router.put("/api-keys", async (req: Request, res: Response, next: NextFunction) 
  */
 router.delete("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const { provider, key } = req.body;
+        const { keyId } = req.body;
 
-        if (!["google", "alphaVantage"].includes(provider)) {
-            throw new BadRequestError("Invalid provider");
-        }
-
-        if (!key) {
-            throw new BadRequestError("Key is required");
+        if (!keyId) {
+            throw new BadRequestError("Key ID is required");
         }
 
         const config = await AppConfigService.getConfig();
-        const keys = config.apiKeys[provider as "google" | "alphaVantage"];
-        const idx = keys.findIndex((k) => k.key === key);
 
-        if (idx === -1) {
-            throw new NotFoundError("API Key not found");
-        }
+        // Attempt to remove from all providers based on ID
+        // Note: Using pull on a list of subdocuments works with _id
+        config.apiKeys.google.pull({ _id: keyId });
+        config.apiKeys.alphaVantage.pull({ _id: keyId });
 
-        keys.splice(idx, 1);
         await config.save();
 
         res.json({ success: true, message: "API Key removed successfully" });

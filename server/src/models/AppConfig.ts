@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document } from "mongoose";
 
 export interface IApiKeyConfig {
+    _id?: mongoose.Types.ObjectId; // MongoDB ID
     key: string;
     provider: string; // 'google', 'alpha_vantage'
     isActive: boolean;
@@ -15,8 +16,8 @@ export interface IApiKeyConfig {
 export interface IAppConfig extends Document {
     // API Keys
     apiKeys: {
-        google: IApiKeyConfig[];
-        alphaVantage: IApiKeyConfig[];
+        google: mongoose.Types.DocumentArray<IApiKeyConfig>;
+        alphaVantage: mongoose.Types.DocumentArray<IApiKeyConfig>;
     };
 
     // Virtual Modes
@@ -69,20 +70,17 @@ export interface IAppConfig extends Document {
     updatedAt: Date;
 }
 
-const ApiKeyConfigSchema = new Schema(
-    {
-        key: { type: String, required: true },
-        provider: { type: String, required: true },
-        isActive: { type: Boolean, default: true },
-        usageCount: { type: Number, default: 0 },
-        dailyLimit: { type: Number },
-        lastUsedAt: { type: Date },
-        lastResetAt: { type: Date },
-        errorCount: { type: Number, default: 0 },
-        notes: { type: String },
-    },
-    { _id: false }
-);
+const ApiKeyConfigSchema = new Schema({
+    key: { type: String, required: true },
+    provider: { type: String, required: true },
+    isActive: { type: Boolean, default: true },
+    usageCount: { type: Number, default: 0 },
+    dailyLimit: { type: Number },
+    lastUsedAt: { type: Date },
+    lastResetAt: { type: Date },
+    errorCount: { type: Number, default: 0 },
+    notes: { type: String },
+});
 
 const AppConfigSchema = new Schema(
     {

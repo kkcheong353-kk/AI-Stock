@@ -64,11 +64,11 @@ export function useAppConfig() {
         }
     }
 
-    async function updateApiKey(provider: string, key: string, isActive: boolean, notes?: string): Promise<IApiKey> {
+    async function updateApiKey(keyId: string, isActive?: boolean, dailyLimit?: number, notes?: string): Promise<IApiKey> {
         isLoading.value = true;
         error.value = null;
         try {
-            const response = await axiosInstance.put(API_ENDPOINTS.APP_CONFIG_API_KEYS, { provider, key, isActive, notes });
+            const response = await axiosInstance.put(API_ENDPOINTS.APP_CONFIG_API_KEYS, { keyId, isActive, dailyLimit, notes });
             return response.data;
         } catch (err: any) {
             error.value = err.message;
@@ -78,12 +78,12 @@ export function useAppConfig() {
         }
     }
 
-    async function deleteApiKey(provider: string, key: string): Promise<void> {
+    async function deleteApiKey(keyId: string): Promise<void> {
         isLoading.value = true;
         error.value = null;
         try {
             await axiosInstance.delete(API_ENDPOINTS.APP_CONFIG_API_KEYS, {
-                data: { provider, key },
+                data: { keyId },
             });
         } catch (err: any) {
             error.value = err.message;

@@ -61,10 +61,12 @@ export interface IAppConfig {
 }
 
 export interface IApiKey {
+    _id: string; // MongoDB ID
     provider: string;
     key: string;
     isActive: boolean;
     usageCount: number;
+    dailyLimit?: number;
     lastUsed?: Date;
     addedAt: Date;
     notes?: string;

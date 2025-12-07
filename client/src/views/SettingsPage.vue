@@ -374,6 +374,7 @@ const newApiKey = reactive({ provider: '', key: '', notes: '' });
 const apiKeyDialogVisible = ref(false);
 const apiKeyDialogMode = ref<'add' | 'edit'>('add');
 const editingApiKey = ref<IApiKey | null>(null);
+const editingKeyId = ref<string | null>(null);
 
 // Options
 const themeOptions = [
@@ -458,8 +459,9 @@ const openAddDialog = () => {
 const openEditDialog = (keyData: IApiKey) => {
   apiKeyDialogMode.value = 'edit';
   editingApiKey.value = keyData;
+  editingKeyId.value = keyData._id;
   newApiKey.provider = keyData.provider;
-  newApiKey.key = keyData.key;
+  newApiKey.key = keyData.key; // Masked key, for display only
   newApiKey.notes = keyData.notes || '';
   apiKeyDialogVisible.value = true;
 };
@@ -467,6 +469,7 @@ const openEditDialog = (keyData: IApiKey) => {
 const closeDialog = () => {
   apiKeyDialogVisible.value = false;
   editingApiKey.value = null;
+  editingKeyId.value = null;
   newApiKey.provider = '';
   newApiKey.key = '';
   newApiKey.notes = '';
@@ -479,8 +482,8 @@ const saveApiKey = async () => {
       toast.add({ severity: 'success', summary: '新增成功', detail: 'API Key 已新增', life: 3000 });
     } else {
       // Edit mode
-      if (editingApiKey.value) {
-        await updateApiKeyApi(newApiKey.provider, newApiKey.key, editingApiKey.value.isActive, newApiKey.notes);
+      if (editingKeyId.value && editingApiKey.value) {
+        await updateApiKeyApi(editingKeyId.value, editingApiKey.value.isActive, editingApiKey.value.dailyLimit, newApiKey.notes);
         toast.add({ severity: 'success', summary: '更新成功', detail: 'API Key 已更新', life: 3000 });
       }
     }
@@ -493,7 +496,7 @@ const saveApiKey = async () => {
 
 const toggleApiKey = async (keyData: IApiKey) => {
   try {
-    await updateApiKeyApi(keyData.provider, keyData.key, !keyData.isActive);
+    await updateApiKeyApi(keyData._id, !keyData.isActive);
     toast.add({ severity: 'success', summary: '更新成功', detail: 'API Key 狀態已更新', life: 3000 });
     apiKeys.value = await getApiKeys(); // Refresh
   } catch (error) {
@@ -509,7 +512,7 @@ const deleteApiKey = (keyData: IApiKey) => {
     acceptClass: 'p-button-danger',
     accept: async () => {
       try {
-        await deleteApiKeyApi(keyData.provider, keyData.key);
+        await deleteApiKeyApi(keyData._id);
         toast.add({ severity: 'success', summary: '刪除成功', detail: 'API Key 已刪除', life: 3000 });
         apiKeys.value = await getApiKeys(); // Refresh
       } catch (error) {

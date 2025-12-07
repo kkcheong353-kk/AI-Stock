@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* Markdown prose styles - replaces @tailwindcss/typography (not compatible with Tailwind v4) */
 .prose {

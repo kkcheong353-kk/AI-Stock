@@ -27,7 +27,7 @@ app.use(PrimeVue, {
         preset: Aura,
         options: {
             prefix: "p",
-            darkModeSelector: ".dark-mode", // 啟用 dark mode selector
+            darkModeSelector: ".dark", // 啟用 dark mode selector
             cssLayer: false,
         },
     },

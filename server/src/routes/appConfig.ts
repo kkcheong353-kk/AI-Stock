@@ -35,12 +35,13 @@ router.get("/api-keys", async (req: Request, res: Response, next: NextFunction) 
             return `${key.substring(0, 4)}****${key.substring(key.length - 4)}`;
         };
 
-        const googleKeys = config.apiKeys.google.map((k: any) => ({
+        const llmKeys = config.apiKeys.llm.map((k: any) => ({
             _id: k._id,
             ...(k.toObject ? k.toObject() : k),
             key: maskKey(k.key),
         }));
-        const alphaKeys = config.apiKeys.alphaVantage.map((k: any) => ({
+
+        const dataKeys = config.apiKeys.data.map((k: any) => ({
             _id: k._id,
             ...(k.toObject ? k.toObject() : k),
             key: maskKey(k.key),
@@ -49,8 +50,8 @@ router.get("/api-keys", async (req: Request, res: Response, next: NextFunction) 
         res.json({
             success: true,
             data: {
-                google: googleKeys,
-                alphaVantage: alphaKeys,
+                llm: llmKeys,
+                data: dataKeys,
             },
         });
     } catch (error) {
@@ -64,10 +65,11 @@ router.get("/api-keys", async (req: Request, res: Response, next: NextFunction) 
  */
 router.post("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const { provider, key, dailyLimit, notes } = req.body;
+        // keyType: "llm" | "data"
+        const { keyType, provider, key, dailyLimit, notes, model, roles, llmConfig } = req.body;
 
-        if (!["google", "alphaVantage"].includes(provider)) {
-            throw new BadRequestError("Invalid provider");
+        if (!["llm", "data"].includes(keyType)) {
+            throw new BadRequestError("Invalid key type. Must be 'llm' or 'data'");
         }
 
         if (!key) {
@@ -77,12 +79,12 @@ router.post("/api-keys", async (req: Request, res: Response, next: NextFunction)
         const config = await AppConfigService.getConfig();
 
         // Check duplicate
-        const exists = config.apiKeys[provider as "google" | "alphaVantage"].some((k) => k.key === key);
+        const exists = config.apiKeys[keyType as "llm" | "data"].some((k: any) => k.key === key);
         if (exists) {
             throw new BadRequestError("API Key already exists");
         }
 
-        const newKey = {
+        const newKey: any = {
             key,
             provider,
             isActive: true,
@@ -93,8 +95,17 @@ router.post("/api-keys", async (req: Request, res: Response, next: NextFunction)
             lastResetAt: new Date(),
         };
 
+        if (keyType === "llm") {
+            if (!model) throw new BadRequestError("Model is required for LLM keys");
+            if (!roles || roles.length === 0) throw new BadRequestError("At least one role is required for LLM keys");
+
+            newKey.model = model;
+            newKey.roles = roles;
+            newKey.llmConfig = llmConfig || {};
+        }
+
         await AppConfigService.updateConfig({
-            [`apiKeys.${provider}`]: [...config.apiKeys[provider as "google" | "alphaVantage"], newKey],
+            [`apiKeys.${keyType}`]: [...config.apiKeys[keyType as "llm" | "data"], newKey],
         } as any);
 
         res.json({ success: true, message: "API Key added successfully" });
@@ -109,21 +120,29 @@ router.post("/api-keys", async (req: Request, res: Response, next: NextFunction)
  */
 router.put("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const { keyId, isActive, dailyLimit, notes } = req.body;
+        const { keyId, keyType, isActive, dailyLimit, notes, model, roles, llmConfig } = req.body;
 
         if (!keyId) {
             throw new BadRequestError("Key ID is required");
         }
 
+        // Try to infer keyType if not provided (for backward compatibility if mostly UI sends it)
+        // But better to require it or search both
         const config = await AppConfigService.getConfig();
         let targetKey: any = null;
+        let foundType = keyType;
 
-        // Search in all providers
-        for (const provider of ["google", "alphaVantage"] as const) {
-            const key = config.apiKeys[provider].find((k: any) => k._id.toString() === keyId);
-            if (key) {
-                targetKey = key;
-                break;
+        if (foundType) {
+            targetKey = config.apiKeys[foundType as "llm" | "data"].find((k: any) => k._id.toString() === keyId);
+        } else {
+            // Search in both
+            for (const type of ["llm", "data"] as const) {
+                const key = config.apiKeys[type].find((k: any) => k._id.toString() === keyId);
+                if (key) {
+                    targetKey = key;
+                    foundType = type;
+                    break;
+                }
             }
         }
 
@@ -135,6 +154,13 @@ router.put("/api-keys", async (req: Request, res: Response, next: NextFunction) 
         if (isActive !== undefined) targetKey.isActive = isActive;
         if (dailyLimit !== undefined) targetKey.dailyLimit = dailyLimit;
         if (notes !== undefined) targetKey.notes = notes;
+
+        // LLM specific updates
+        if (foundType === "llm") {
+            if (model !== undefined) targetKey.model = model;
+            if (roles !== undefined) targetKey.roles = roles;
+            if (llmConfig !== undefined) targetKey.llmConfig = { ...targetKey.llmConfig, ...llmConfig };
+        }
 
         // Reset error count if re-activating
         if (isActive === true) {
@@ -155,7 +181,7 @@ router.put("/api-keys", async (req: Request, res: Response, next: NextFunction) 
  */
 router.delete("/api-keys", async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const { keyId } = req.body;
+        const { keyId, keyType } = req.body;
 
         if (!keyId) {
             throw new BadRequestError("Key ID is required");
@@ -163,10 +189,13 @@ router.delete("/api-keys", async (req: Request, res: Response, next: NextFunctio
 
         const config = await AppConfigService.getConfig();
 
-        // Attempt to remove from all providers based on ID
-        // Note: Using pull on a list of subdocuments works with _id
-        config.apiKeys.google.pull({ _id: keyId });
-        config.apiKeys.alphaVantage.pull({ _id: keyId });
+        if (keyType) {
+            config.apiKeys[keyType as "llm" | "data"].pull({ _id: keyId });
+        } else {
+            // Attempt to remove from all
+            config.apiKeys.llm.pull({ _id: keyId });
+            config.apiKeys.data.pull({ _id: keyId });
+        }
 
         await config.save();
 

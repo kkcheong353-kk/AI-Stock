@@ -1,7 +1,33 @@
 import { ref } from "vue";
 import axiosInstance from "@/utils/axiosInstance";
 import { API_ENDPOINTS } from "@/config/api";
-import type { IAppConfig, IApiKey } from "@/types/config";
+import type { IAppConfig, ILLMApiKeyConfig, IDataApiKeyConfig } from "@/types/config";
+
+// Interface for Add API Key
+export interface IAddApiKeyParams {
+    keyType: "llm" | "data";
+    provider: string;
+    key: string;
+    notes?: string;
+    // LLM specific
+    model?: string;
+    roles?: string[];
+    llmConfig?: any;
+    dailyLimit?: number;
+}
+
+// Interface for Update API Key
+export interface IUpdateApiKeyParams {
+    keyId: string;
+    keyType?: "llm" | "data";
+    isActive?: boolean;
+    dailyLimit?: number;
+    notes?: string;
+    // LLM specific
+    model?: string;
+    roles?: string[];
+    llmConfig?: any;
+}
 
 export function useAppConfig() {
     const isLoading = ref(false);
@@ -35,13 +61,12 @@ export function useAppConfig() {
         }
     }
 
-    async function getApiKeys(): Promise<IApiKey[]> {
+    async function getApiKeys(): Promise<{ llm: ILLMApiKeyConfig[]; data: IDataApiKeyConfig[] }> {
         isLoading.value = true;
         error.value = null;
         try {
             const response = await axiosInstance.get(API_ENDPOINTS.APP_CONFIG_API_KEYS);
-            const data = response.data.data;
-            return [...data.google, ...data.alphaVantage];
+            return response.data.data; // { llm: [], data: [] }
         } catch (err: any) {
             error.value = err.message;
             throw err;
@@ -50,12 +75,11 @@ export function useAppConfig() {
         }
     }
 
-    async function addApiKey(provider: string, key: string, notes?: string): Promise<IApiKey> {
+    async function addApiKey(params: IAddApiKeyParams): Promise<void> {
         isLoading.value = true;
         error.value = null;
         try {
-            const response = await axiosInstance.post(API_ENDPOINTS.APP_CONFIG_API_KEYS, { provider, key, notes });
-            return response.data;
+            await axiosInstance.post(API_ENDPOINTS.APP_CONFIG_API_KEYS, params);
         } catch (err: any) {
             error.value = err.message;
             throw err;
@@ -64,12 +88,11 @@ export function useAppConfig() {
         }
     }
 
-    async function updateApiKey(keyId: string, isActive?: boolean, dailyLimit?: number, notes?: string): Promise<IApiKey> {
+    async function updateApiKey(params: IUpdateApiKeyParams): Promise<void> {
         isLoading.value = true;
         error.value = null;
         try {
-            const response = await axiosInstance.put(API_ENDPOINTS.APP_CONFIG_API_KEYS, { keyId, isActive, dailyLimit, notes });
-            return response.data;
+            await axiosInstance.put(API_ENDPOINTS.APP_CONFIG_API_KEYS, params);
         } catch (err: any) {
             error.value = err.message;
             throw err;
@@ -78,12 +101,12 @@ export function useAppConfig() {
         }
     }
 
-    async function deleteApiKey(keyId: string): Promise<void> {
+    async function deleteApiKey(keyId: string, keyType?: "llm" | "data"): Promise<void> {
         isLoading.value = true;
         error.value = null;
         try {
             await axiosInstance.delete(API_ENDPOINTS.APP_CONFIG_API_KEYS, {
-                data: { keyId },
+                data: { keyId, keyType },
             });
         } catch (err: any) {
             error.value = err.message;

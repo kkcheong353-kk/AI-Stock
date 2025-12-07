@@ -1,9 +1,38 @@
 import mongoose, { Schema, Document } from "mongoose";
 
-export interface IApiKeyConfig {
-    _id?: mongoose.Types.ObjectId; // MongoDB ID
+export interface ILLMApiKeyConfig {
+    _id?: mongoose.Types.ObjectId;
     key: string;
-    provider: string; // 'google', 'alpha_vantage'
+
+    // LLM Provider 配置
+    provider: "google" | "deepseek" | "openai" | "anthropic";
+    model: string;
+
+    // LLM 參數
+    llmConfig?: {
+        temperature?: number;
+        maxOutputTokens?: number;
+    };
+
+    // 適用角色
+    roles: ("quick" | "deep")[];
+
+    // 通用欄位
+    isActive: boolean;
+    usageCount: number;
+    dailyLimit?: number;
+    lastUsedAt?: Date;
+    lastResetAt?: Date;
+    errorCount: number;
+    notes?: string;
+}
+
+export interface IDataApiKeyConfig {
+    _id?: mongoose.Types.ObjectId;
+    key: string;
+    provider: "alphaVantage" | "yahooFinance";
+
+    // 通用欄位
     isActive: boolean;
     usageCount: number;
     dailyLimit?: number;
@@ -16,8 +45,20 @@ export interface IApiKeyConfig {
 export interface IAppConfig extends Document {
     // API Keys
     apiKeys: {
-        google: mongoose.Types.DocumentArray<IApiKeyConfig>;
-        alphaVantage: mongoose.Types.DocumentArray<IApiKeyConfig>;
+        llm: mongoose.Types.DocumentArray<ILLMApiKeyConfig>;
+        data: mongoose.Types.DocumentArray<IDataApiKeyConfig>;
+    };
+
+    // LLM Role Defaults
+    llmRoleDefaults: {
+        quick: {
+            temperature: number;
+            maxOutputTokens: number;
+        };
+        deep: {
+            temperature: number;
+            maxOutputTokens: number;
+        };
     };
 
     // Virtual Modes
@@ -70,9 +111,41 @@ export interface IAppConfig extends Document {
     updatedAt: Date;
 }
 
-const ApiKeyConfigSchema = new Schema({
+const LLMApiKeyConfigSchema = new Schema({
     key: { type: String, required: true },
-    provider: { type: String, required: true },
+    provider: {
+        type: String,
+        required: true,
+        enum: ["google", "deepseek", "openai", "anthropic"],
+    },
+    model: { type: String, required: true },
+    llmConfig: {
+        temperature: { type: Number },
+        maxOutputTokens: { type: Number },
+    },
+    roles: [
+        {
+            type: String,
+            enum: ["quick", "deep"],
+            required: true,
+        },
+    ],
+    isActive: { type: Boolean, default: true },
+    usageCount: { type: Number, default: 0 },
+    dailyLimit: { type: Number },
+    lastUsedAt: { type: Date },
+    lastResetAt: { type: Date },
+    errorCount: { type: Number, default: 0 },
+    notes: { type: String },
+});
+
+const DataApiKeyConfigSchema = new Schema({
+    key: { type: String, required: true },
+    provider: {
+        type: String,
+        required: true,
+        enum: ["alphaVantage", "yahooFinance"],
+    },
     isActive: { type: Boolean, default: true },
     usageCount: { type: Number, default: 0 },
     dailyLimit: { type: Number },
@@ -85,8 +158,18 @@ const ApiKeyConfigSchema = new Schema({
 const AppConfigSchema = new Schema(
     {
         apiKeys: {
-            google: [ApiKeyConfigSchema],
-            alphaVantage: [ApiKeyConfigSchema],
+            llm: [LLMApiKeyConfigSchema],
+            data: [DataApiKeyConfigSchema],
+        },
+        llmRoleDefaults: {
+            quick: {
+                temperature: { type: Number, default: 0.3 },
+                maxOutputTokens: { type: Number, default: 8192 },
+            },
+            deep: {
+                temperature: { type: Number, default: 0.7 },
+                maxOutputTokens: { type: Number, default: 8192 },
+            },
         },
         virtualModes: {
             market: { type: Boolean, default: true },

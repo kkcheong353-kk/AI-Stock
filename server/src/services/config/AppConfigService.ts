@@ -51,8 +51,18 @@ export class AppConfigService {
         const defaultConfig = new AppConfig({
             version: 1,
             apiKeys: {
-                google: [],
-                alphaVantage: [],
+                llm: [],
+                data: [],
+            },
+            llmRoleDefaults: {
+                quick: {
+                    temperature: 0.3,
+                    maxOutputTokens: 8192,
+                },
+                deep: {
+                    temperature: 0.7,
+                    maxOutputTokens: 8192,
+                },
             },
             virtualModes: {
                 market: true,
@@ -92,9 +102,12 @@ export class AppConfigService {
 
         // Try to populate from ENV if available (migration helper)
         if (ENV.GOOGLE_GENAI_API_KEY) {
-            defaultConfig.apiKeys.google.push({
+            defaultConfig.apiKeys.llm.push({
                 key: ENV.GOOGLE_GENAI_API_KEY,
                 provider: "google",
+                model: "gemini-2.0-flash-exp", // Default model
+                roles: ["quick", "deep"],
+                llmConfig: {}, // Use defaults
                 isActive: true,
                 usageCount: 0,
                 errorCount: 0,
@@ -103,7 +116,7 @@ export class AppConfigService {
         }
 
         if (ENV.ALPHA_VANTAGE_API_KEY) {
-            defaultConfig.apiKeys.alphaVantage.push({
+            defaultConfig.apiKeys.data.push({
                 key: ENV.ALPHA_VANTAGE_API_KEY,
                 provider: "alphaVantage",
                 isActive: true,

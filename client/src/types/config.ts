@@ -23,51 +23,96 @@ export interface IUserConfig {
         browser: boolean;
         analysisComplete: boolean;
         errors: boolean;
+        marketingUpdates: boolean;
     };
     autoExportPdf: boolean;
 }
 
 // ==================== App Config (Backend API - Admin Only) ====================
 
+export interface ILLMApiKeyConfig {
+    _id?: string;
+    key: string;
+    provider: "google" | "deepseek" | "openai" | "anthropic";
+    model: string;
+    llmConfig?: {
+        temperature?: number;
+        maxOutputTokens?: number;
+    };
+    roles: ("quick" | "deep")[];
+    isActive: boolean;
+    usageCount: number;
+    dailyLimit?: number;
+    lastUsedAt?: string; // ISO Date string
+    lastResetAt?: string; // ISO Date string
+    errorCount: number;
+    notes?: string;
+}
+
+export interface IDataApiKeyConfig {
+    _id?: string;
+    key: string;
+    provider: "alphaVantage" | "yahooFinance";
+    isActive: boolean;
+    usageCount: number;
+    dailyLimit?: number;
+    lastUsedAt?: string; // ISO Date string
+    lastResetAt?: string; // ISO Date string
+    errorCount: number;
+    notes?: string;
+}
+
 export interface IAppConfig {
+    _id?: string;
+    apiKeys: {
+        llm: ILLMApiKeyConfig[];
+        data: IDataApiKeyConfig[];
+    };
+    llmRoleDefaults: {
+        quick: {
+            temperature: number;
+            maxOutputTokens: number;
+        };
+        deep: {
+            temperature: number;
+            maxOutputTokens: number;
+        };
+    };
     virtualModes: {
         market: boolean;
         news: boolean;
         fundamentals: boolean;
         bull: boolean;
         bear: boolean;
-        neutral: boolean;
+        researchManager: boolean;
+        trader: boolean;
         risky: boolean;
         safe: boolean;
-        research_manager: boolean;
-        risk_judge: boolean;
-        trader: boolean;
+        neutral: boolean;
+        riskJudge: boolean;
     };
     analysisParams: {
         maxDebateRounds: number;
+        maxRiskDebateRounds: number;
+        marketDataLookbackMonths: number;
+        companyNewsLookbackDays: number;
+        globalNewsLookbackDays: number;
+        googleNewsMaxPages: number;
     };
     dataFormats: {
-        stock: string;
-        indicator: string;
+        stock: "json" | "csv";
+        indicator: "json" | "csv";
+        news: "json" | "csv";
+        fundamentals: "json" | "csv";
     };
-    dataLookback: {
-        marketDataMonths: number;
-        companyNewsDays: number;
-        globalNewsDays: number;
+    cacheSettings: {
+        usePhaseSeparation: boolean;
+        apiCacheExpiryMs: number;
     };
-    cache: {
-        apiExpiryMs: number;
+    serverSettings: {
+        alphaApiBaseUrl: string;
     };
-}
-
-export interface IApiKey {
-    _id: string; // MongoDB ID
-    provider: string;
-    key: string;
-    isActive: boolean;
-    usageCount: number;
-    dailyLimit?: number;
-    lastUsed?: Date;
-    addedAt: Date;
-    notes?: string;
+    version: number;
+    createdAt?: string;
+    updatedAt?: string;
 }

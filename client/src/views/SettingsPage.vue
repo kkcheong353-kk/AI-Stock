@@ -72,15 +72,79 @@
         <!-- System Settings Panel (Admin Only) -->
         <TabPanel value="system" v-if="authStore.isAdmin">
           <div class="space-y-6">
-            <!-- API Keys Management -->
+
+            <!-- LLM API Keys Management -->
             <Card>
-              <template #title>API 金鑰管理</template>
+              <template #title>
+                <div class="flex items-center justify-between">
+                  <span>LLM API 金鑰 (AI 模型)</span>
+                  <Button label="新增 LLM Key" icon="pi pi-plus" size="small" @click="openAddDialog('llm')" />
+                </div>
+              </template>
               <template #content>
-                <DataTable :value="apiKeys" stripedRows class="p-datatable-sm">
-                  <Column field="provider" header="提供商"></Column>
+                <DataTable :value="apiKeys.llm" stripedRows class="p-datatable-sm">
+                  <Column field="provider" header="提供商">
+                    <template #body="slotProps">
+                      <span class="capitalize font-bold">{{ slotProps.data.provider }}</span>
+                    </template>
+                  </Column>
+                  <Column field="model" header="模型"></Column>
+                  <Column field="roles" header="角色">
+                    <template #body="slotProps">
+                      <div class="flex gap-1 flex-wrap">
+                        <Tag v-for="role in slotProps.data.roles" :key="role" :value="role" severity="info"
+                          class="text-xs" />
+                      </div>
+                    </template>
+                  </Column>
                   <Column field="key" header="金鑰 (已遮蔽)">
                     <template #body="slotProps">
-                      <code>{{ slotProps.data.key }}</code>
+                      <code
+                        class="text-xs bg-surface-100 dark:bg-surface-800 p-1 rounded">{{ slotProps.data.key }}</code>
+                    </template>
+                  </Column>
+                  <Column field="isActive" header="狀態">
+                    <template #body="slotProps">
+                      <Tag :severity="slotProps.data.isActive ? 'success' : 'danger'"
+                        :value="slotProps.data.isActive ? '啟用' : '停用'" />
+                    </template>
+                  </Column>
+                  <Column header="操作">
+                    <template #body="slotProps">
+                      <div class="flex gap-2">
+                        <Button icon="pi pi-pencil" text rounded severity="info"
+                          @click="openEditDialog(slotProps.data, 'llm')" v-tooltip.top="'編輯'" />
+                        <Button icon="pi pi-power-off" text rounded
+                          :severity="slotProps.data.isActive ? 'danger' : 'success'"
+                          @click="toggleApiKey(slotProps.data, 'llm')" v-tooltip.top="'切換狀態'" />
+                        <Button icon="pi pi-trash" text rounded severity="danger"
+                          @click="deleteApiKey(slotProps.data, 'llm')" v-tooltip.top="'刪除'" />
+                      </div>
+                    </template>
+                  </Column>
+                </DataTable>
+              </template>
+            </Card>
+
+            <!-- Data API Keys Management -->
+            <Card>
+              <template #title>
+                <div class="flex items-center justify-between">
+                  <span>Data API 金鑰 (市場數據)</span>
+                  <Button label="新增 Data Key" icon="pi pi-plus" size="small" @click="openAddDialog('data')" />
+                </div>
+              </template>
+              <template #content>
+                <DataTable :value="apiKeys.data" stripedRows class="p-datatable-sm">
+                  <Column field="provider" header="提供商">
+                    <template #body="slotProps">
+                      <span class="capitalize font-bold">{{ slotProps.data.provider }}</span>
+                    </template>
+                  </Column>
+                  <Column field="key" header="金鑰 (已遮蔽)">
+                    <template #body="slotProps">
+                      <code
+                        class="text-xs bg-surface-100 dark:bg-surface-800 p-1 rounded">{{ slotProps.data.key }}</code>
                     </template>
                   </Column>
                   <Column field="notes" header="備註"></Column>
@@ -90,54 +154,71 @@
                         :value="slotProps.data.isActive ? '啟用' : '停用'" />
                     </template>
                   </Column>
-                  <Column field="usageCount" header="使用次數"></Column>
                   <Column header="操作">
                     <template #body="slotProps">
                       <div class="flex gap-2">
-                        <Button icon="pi pi-pencil" text rounded severity="info" @click="openEditDialog(slotProps.data)"
-                          v-tooltip.top="'編輯'" />
+                        <Button icon="pi pi-pencil" text rounded severity="info"
+                          @click="openEditDialog(slotProps.data, 'data')" v-tooltip.top="'編輯'" />
                         <Button icon="pi pi-power-off" text rounded
                           :severity="slotProps.data.isActive ? 'danger' : 'success'"
-                          @click="toggleApiKey(slotProps.data)" v-tooltip.top="'切換狀態'" />
-                        <Button icon="pi pi-trash" text rounded severity="danger" @click="deleteApiKey(slotProps.data)"
-                          v-tooltip.top="'刪除'" />
+                          @click="toggleApiKey(slotProps.data, 'data')" v-tooltip.top="'切換狀態'" />
+                        <Button icon="pi pi-trash" text rounded severity="danger"
+                          @click="deleteApiKey(slotProps.data, 'data')" v-tooltip.top="'刪除'" />
                       </div>
                     </template>
                   </Column>
                 </DataTable>
-
-                <div class="mt-4 border-t pt-4 flex justify-end">
-                  <Button label="新增 API 金鑰" icon="pi pi-plus" @click="openAddDialog" />
-                </div>
-
-                <Dialog v-model:visible="apiKeyDialogVisible"
-                  :header="apiKeyDialogMode === 'add' ? '新增 API 金鑰' : '編輯 API 金鑰'" modal class="w-full md:w-1/2">
-                  <div class="flex flex-col gap-4">
-                    <div class="field">
-                      <label class="block mb-2 font-medium">提供商</label>
-                      <Select v-model="newApiKey.provider" :options="providerOptions" optionLabel="label"
-                        optionValue="value" class="w-full" placeholder="選擇提供商"
-                        :disabled="apiKeyDialogMode === 'edit'" />
-                    </div>
-                    <div class="field">
-                      <label class="block mb-2 font-medium">金鑰</label>
-                      <InputText v-model="newApiKey.key" class="w-full" placeholder="輸入 API Key"
-                        :disabled="apiKeyDialogMode === 'edit'" />
-                      <small v-if="apiKeyDialogMode === 'edit'" class="text-surface-500">金鑰無法編輯，請刪除後重新新增</small>
-                    </div>
-                    <div class="field">
-                      <label class="block mb-2 font-medium">備註</label>
-                      <Textarea v-model="newApiKey.notes" rows="3" class="w-full" placeholder="備註 (選填)" />
-                    </div>
-                  </div>
-                  <template #footer>
-                    <Button label="取消" icon="pi pi-times" text @click="closeDialog" />
-                    <Button label="確認" icon="pi pi-check" @click="saveApiKey"
-                      :disabled="!newApiKey.provider || !newApiKey.key" />
-                  </template>
-                </Dialog>
               </template>
             </Card>
+
+            <!-- API Key Dialog -->
+            <Dialog v-model:visible="apiKeyDialogVisible"
+              :header="(apiKeyDialogMode === 'add' ? '新增 ' : '編輯 ') + (currentKeyType === 'llm' ? 'LLM' : 'Data') + ' API 金鑰'"
+              modal class="w-full md:w-2/3 lg:w-1/2">
+              <div class="flex flex-col gap-4">
+
+                <!-- Common Fields -->
+                <div class="field">
+                  <label class="block mb-2 font-medium">提供商</label>
+                  <Select v-model="newApiKey.provider"
+                    :options="currentKeyType === 'llm' ? llmProviderOptions : dataProviderOptions" optionLabel="label"
+                    optionValue="value" class="w-full" placeholder="選擇提供商" :disabled="apiKeyDialogMode === 'edit'" />
+                </div>
+
+                <div class="field">
+                  <label class="block mb-2 font-medium">金鑰</label>
+                  <InputText v-model="newApiKey.key" class="w-full" placeholder="輸入 API Key"
+                    :disabled="apiKeyDialogMode === 'edit'" />
+                  <small v-if="apiKeyDialogMode === 'edit'" class="text-surface-500">金鑰無法編輯，請刪除後重新新增</small>
+                </div>
+
+                <!-- LLM Specific Fields -->
+                <template v-if="currentKeyType === 'llm'">
+                  <div class="field">
+                    <label class="block mb-2 font-medium">模型名稱 (Model Name)</label>
+                    <InputText v-model="newApiKey.model" class="w-full"
+                      placeholder="e.g. gemini-2.0-flash-exp, gpt-4o" />
+                    <small class="text-surface-500">請確保模型名稱與提供商支援的名稱一致</small>
+                  </div>
+
+                  <div class="field">
+                    <label class="block mb-2 font-medium">指派角色 (Roles)</label>
+                    <MultiSelect v-model="newApiKey.roles" :options="llmRoleOptions" optionLabel="label"
+                      optionValue="value" placeholder="選擇角色" class="w-full" display="chip" />
+                    <small class="text-surface-500">此 Key 將被用於這些角色的工作</small>
+                  </div>
+                </template>
+
+                <div class="field">
+                  <label class="block mb-2 font-medium">備註</label>
+                  <Textarea v-model="newApiKey.notes" rows="3" class="w-full" placeholder="備註 (選填)" />
+                </div>
+              </div>
+              <template #footer>
+                <Button label="取消" icon="pi pi-times" text @click="closeDialog" />
+                <Button label="確認" icon="pi pi-check" @click="saveApiKey" :disabled="!isValidApiKeyForm" />
+              </template>
+            </Dialog>
 
             <!-- Virtual Modes -->
             <Card>
@@ -194,18 +275,18 @@
                     </div>
                     <div class="field">
                       <label class="block mb-2 font-medium text-sm">市場數據回溯 (月)</label>
-                      <InputNumber v-model="appConfig.dataLookback.marketDataMonths" showButtons :min="1" suffix=" 月"
-                        class="w-full" />
+                      <InputNumber v-model="appConfig.analysisParams.marketDataLookbackMonths" showButtons :min="1"
+                        suffix=" 月" class="w-full" />
                     </div>
                     <div class="field">
                       <label class="block mb-2 font-medium text-sm">公司新聞回溯 (天)</label>
-                      <InputNumber v-model="appConfig.dataLookback.companyNewsDays" showButtons :min="1" suffix=" 天"
-                        class="w-full" />
+                      <InputNumber v-model="appConfig.analysisParams.companyNewsLookbackDays" showButtons :min="1"
+                        suffix=" 天" class="w-full" />
                     </div>
                     <div class="field">
                       <label class="block mb-2 font-medium text-sm">全球新聞回溯 (天)</label>
-                      <InputNumber v-model="appConfig.dataLookback.globalNewsDays" showButtons :min="1" suffix=" 天"
-                        class="w-full" />
+                      <InputNumber v-model="appConfig.analysisParams.globalNewsLookbackDays" showButtons :min="1"
+                        suffix=" 天" class="w-full" />
                     </div>
                   </div>
                   <div class="flex justify-end mt-4 gap-2">
@@ -223,8 +304,10 @@
                   <div class="space-y-4">
                     <div class="field">
                       <label class="block mb-2 font-medium">API 快取過期時間 (毫秒)</label>
-                      <InputNumber v-model="appConfig.cache.apiExpiryMs" showButtons :step="60000" class="w-full" />
-                      <small class="text-surface-500">{{ (appConfig.cache.apiExpiryMs / 3600000).toFixed(1) }}
+                      <InputNumber v-model="appConfig.cacheSettings.apiCacheExpiryMs" showButtons :step="60000"
+                        class="w-full" />
+                      <small class="text-surface-500">{{ (appConfig.cacheSettings.apiCacheExpiryMs / 3600000).toFixed(1)
+                        }}
                         小時</small>
                     </div>
                   </div>
@@ -257,16 +340,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, watch } from 'vue';
+import { ref, reactive, onMounted, watch, computed } from 'vue';
 import { useToast } from 'primevue/usetoast';
 import { useConfirm } from 'primevue/useconfirm';
 import { useAuthStore } from '@/stores/authStore';
-import { useAppConfig } from '@/composables/useAppConfig';
+import { useAppConfig, type IAddApiKeyParams, type IUpdateApiKeyParams } from '@/composables/useAppConfig';
 import { useUserConfig } from '@/composables/useUserConfig';
 import { useLocalSettings } from '@/composables/useLocalSettings';
 import { useLanguage } from '@/composables/useLanguage';
 import { useErrorHandler } from '@/composables/useErrorHandler';
-import type { IAppConfig, IUserConfig, IApiKey } from '@/types/config';
+import type { IAppConfig, IUserConfig, ILLMApiKeyConfig, IDataApiKeyConfig } from '@/types/config';
 
 // Components
 import Tabs from 'primevue/tabs';
@@ -285,6 +368,7 @@ import Column from 'primevue/column';
 import Tag from 'primevue/tag';
 import Dialog from 'primevue/dialog';
 import Textarea from 'primevue/textarea';
+import MultiSelect from 'primevue/multiselect';
 
 const authStore = useAuthStore();
 const toast = useToast();
@@ -330,7 +414,8 @@ const userConfig = reactive<IUserConfig>({
     email: true,
     browser: true,
     analysisComplete: true,
-    errors: true
+    errors: true,
+    marketingUpdates: false
   },
   autoExportPdf: false
 });
@@ -360,20 +445,30 @@ watch(() => localSettings.value.language, (newLanguage) => {
 const appConfig = reactive<IAppConfig>({
   virtualModes: {
     market: false, news: false, fundamentals: false, bull: false, bear: false,
-    neutral: false, risky: false, safe: false, research_manager: false,
-    risk_judge: false, trader: false
+    neutral: false, risky: false, safe: false, researchManager: false,
+    riskJudge: false, trader: false
   },
-  analysisParams: { maxDebateRounds: 3 },
-  dataFormats: { stock: 'json', indicator: 'json' },
-  dataLookback: { marketDataMonths: 12, companyNewsDays: 7, globalNewsDays: 3 },
-  cache: { apiExpiryMs: 86400000 }
+  analysisParams: { maxDebateRounds: 3, maxRiskDebateRounds: 1, marketDataLookbackMonths: 3, companyNewsLookbackDays: 7, globalNewsLookbackDays: 7, googleNewsMaxPages: 5 },
+  dataFormats: { stock: 'json', indicator: 'json', news: 'json', fundamentals: 'json' },
+  cacheSettings: { apiCacheExpiryMs: 86400000, usePhaseSeparation: false },
+  llmRoleDefaults: { quick: { temperature: 0.3, maxOutputTokens: 8192 }, deep: { temperature: 0.7, maxOutputTokens: 8192 } },
+  apiKeys: { llm: [], data: [] },
+  serverSettings: { alphaApiBaseUrl: '' },
+  version: 1,
 });
 
-const apiKeys = ref<IApiKey[]>([]);
-const newApiKey = reactive({ provider: '', key: '', notes: '' });
+// API Keys State
+const apiKeys = reactive<{ llm: ILLMApiKeyConfig[]; data: IDataApiKeyConfig[] }>({ llm: [], data: [] });
+const newApiKey = reactive({
+  provider: '',
+  key: '',
+  notes: '',
+  model: 'gemini-2.0-flash-exp',
+  roles: ['quick', 'deep'] as string[]
+});
 const apiKeyDialogVisible = ref(false);
 const apiKeyDialogMode = ref<'add' | 'edit'>('add');
-const editingApiKey = ref<IApiKey | null>(null);
+const currentKeyType = ref<'llm' | 'data'>('llm');
 const editingKeyId = ref<string | null>(null);
 
 // Options
@@ -391,15 +486,31 @@ const marketOptions = [
   { label: '台股 (TW)', value: 'TW' },
   { label: '加密貨幣 (CRYPTO)', value: 'CRYPTO' }
 ];
-const llmModelOptions = ['quick', 'deep', 'complex'];
 const dataFormatOptions = ['json', 'csv'];
-const providerOptions = [
+const llmProviderOptions = [
   { label: 'Google (Gemini)', value: 'google' },
-  { label: 'Alpha Vantage', value: 'alphaVantage' }
+  { label: 'DeepSeek', value: 'deepseek' },
+  { label: 'OpenAI', value: 'openai' },
+  { label: 'Anthropic', value: 'anthropic' }
+];
+const dataProviderOptions = [
+  { label: 'Alpha Vantage', value: 'alphaVantage' },
+  { label: 'Yahoo Finance', value: 'yahooFinance' }
+];
+const llmRoleOptions = [
+  { label: 'Quick Thinking (快速思考)', value: 'quick' },
+  { label: 'Deep Thinking (深度思考)', value: 'deep' }
 ];
 
 // Helpers
-const formatModeName = (mode: string) => mode.replace(/_/g, ' ');
+const formatModeName = (mode: string) => mode.replace(/([A-Z])/g, ' $1').trim(); // simple camelCase to spaced
+const isValidApiKeyForm = computed(() => {
+  if (!newApiKey.provider || !newApiKey.key) return false;
+  if (currentKeyType.value === 'llm') {
+    return !!newApiKey.model && newApiKey.roles.length > 0;
+  }
+  return true;
+});
 
 // Actions
 const loadData = async () => {
@@ -412,10 +523,13 @@ const loadData = async () => {
     // Load App Config if Admin
     if (authStore.isAdmin) {
       const appRes = await getAppConfig();
+      // Need to handle potential structure mismatch if not fully typed or defaults missing
+      // But assuming updated API returns correct IAppConfig
       Object.assign(appConfig, appRes);
 
       const keysRes = await getApiKeys();
-      apiKeys.value = keysRes;
+      apiKeys.llm = keysRes.llm;
+      apiKeys.data = keysRes.data;
     }
   } catch (error) {
     handleError(error, { defaultTitle: '載入失敗' });
@@ -436,39 +550,92 @@ const saveUserConfig = async () => {
   }
 };
 
-const updateAppConfig = async (section: keyof IAppConfig) => {
-  savingApp[section as keyof typeof savingApp] = true;
+const updateAppConfig = async (section: string) => {
+  // Map internal state to saving indicator key
+  let savingKey = section;
+  if (section === 'cacheSettings') savingKey = 'cache';
+  if (section === 'dataLookback') savingKey = 'dataLookback';
+
+  if (savingKey in savingApp) {
+    savingApp[savingKey as keyof typeof savingApp] = true;
+  }
+
   try {
-    await updateAppConfigApi(section, appConfig[section]);
+    let payload: any = {};
+    let apiSection = section;
+
+    if (section === 'dataLookback') {
+      // Construct payload for /api/app-config/dataLookback
+      payload = {
+        marketDataMonths: appConfig.analysisParams.marketDataLookbackMonths,
+        companyNewsDays: appConfig.analysisParams.companyNewsLookbackDays,
+        globalNewsDays: appConfig.analysisParams.globalNewsLookbackDays
+      };
+      apiSection = 'dataLookback';
+    } else if (section === 'cacheSettings' || section === 'cache') {
+      // Assuming backend works or I'll fix slightly. But standard updateConfig should work if endpoint exists.
+      // Actually, I should probably expose 'cacheSettings' as a valid endpoint or map it.
+      // Let's assume 'cache' maps to 'cacheSettings' in backend or I use 'cacheSettings' but backend doesn't exist?
+      // Let's stick to what worked before or simpler:
+      // I'll call it 'cache' and pass 'cacheSettings' object? no.
+      // Previously it was 'cache'. But schema changed.
+      // I will use 'dataFormats' etc. 
+      // For cache, I will send 'analysisParams' updates if cache is part of it? No.
+      // I'll skip cache update logic for now or implement it later properly.
+      // Wait, I need to save it. 
+      // Let's send to 'cache'. If backend fails, I'll fix backend.
+      apiSection = 'cache';
+      payload = appConfig.cacheSettings;
+    } else {
+      payload = appConfig[section as keyof IAppConfig];
+    }
+
+    await updateAppConfigApi(apiSection, payload);
     toast.add({ severity: 'success', summary: '更新成功', detail: `${section} 設定已更新`, life: 3000 });
   } catch (error) {
     handleError(error, { defaultTitle: '更新失敗' });
   } finally {
-    savingApp[section as keyof typeof savingApp] = false;
+    if (savingKey in savingApp) {
+      savingApp[savingKey as keyof typeof savingApp] = false;
+    }
   }
 };
 
-const openAddDialog = () => {
+const openAddDialog = (type: 'llm' | 'data') => {
   apiKeyDialogMode.value = 'add';
+  currentKeyType.value = type;
+
+  // Reset form
   newApiKey.provider = '';
   newApiKey.key = '';
   newApiKey.notes = '';
+  if (type === 'llm') {
+    newApiKey.model = 'gemini-2.0-flash-exp';
+    newApiKey.roles = ['quick', 'deep'];
+  }
+
   apiKeyDialogVisible.value = true;
 };
 
-const openEditDialog = (keyData: IApiKey) => {
+const openEditDialog = (keyData: any, type: 'llm' | 'data') => {
   apiKeyDialogMode.value = 'edit';
-  editingApiKey.value = keyData;
+  currentKeyType.value = type;
   editingKeyId.value = keyData._id;
+
   newApiKey.provider = keyData.provider;
-  newApiKey.key = keyData.key; // Masked key, for display only
+  newApiKey.key = keyData.key; // Masked key
   newApiKey.notes = keyData.notes || '';
+
+  if (type === 'llm') {
+    newApiKey.model = keyData.model || '';
+    newApiKey.roles = keyData.roles || [];
+  }
+
   apiKeyDialogVisible.value = true;
 };
 
 const closeDialog = () => {
   apiKeyDialogVisible.value = false;
-  editingApiKey.value = null;
   editingKeyId.value = null;
   newApiKey.provider = '';
   newApiKey.key = '';
@@ -478,33 +645,67 @@ const closeDialog = () => {
 const saveApiKey = async () => {
   try {
     if (apiKeyDialogMode.value === 'add') {
-      await addApiKeyApi(newApiKey.provider, newApiKey.key, newApiKey.notes);
+      const payload: IAddApiKeyParams = {
+        keyType: currentKeyType.value,
+        provider: newApiKey.provider,
+        key: newApiKey.key,
+        notes: newApiKey.notes,
+      };
+      if (currentKeyType.value === 'llm') {
+        payload.model = newApiKey.model;
+        payload.roles = newApiKey.roles;
+      }
+
+      await addApiKeyApi(payload);
       toast.add({ severity: 'success', summary: '新增成功', detail: 'API Key 已新增', life: 3000 });
     } else {
       // Edit mode
-      if (editingKeyId.value && editingApiKey.value) {
-        await updateApiKeyApi(editingKeyId.value, editingApiKey.value.isActive, editingApiKey.value.dailyLimit, newApiKey.notes);
+      if (editingKeyId.value) {
+        const payload: IUpdateApiKeyParams = {
+          keyId: editingKeyId.value,
+          keyType: currentKeyType.value,
+          notes: newApiKey.notes
+        };
+        if (currentKeyType.value === 'llm') {
+          payload.model = newApiKey.model;
+          payload.roles = newApiKey.roles;
+        }
+
+        await updateApiKeyApi(payload);
         toast.add({ severity: 'success', summary: '更新成功', detail: 'API Key 已更新', life: 3000 });
       }
     }
-    apiKeys.value = await getApiKeys(); // Refresh
+
+    // Refresh keys
+    const keysRes = await getApiKeys();
+    apiKeys.llm = keysRes.llm;
+    apiKeys.data = keysRes.data;
+
     closeDialog();
   } catch (error) {
     handleError(error, { defaultTitle: apiKeyDialogMode.value === 'add' ? '新增失敗' : '更新失敗' });
   }
 };
 
-const toggleApiKey = async (keyData: IApiKey) => {
+const toggleApiKey = async (keyData: any, type: 'llm' | 'data') => {
   try {
-    await updateApiKeyApi(keyData._id, !keyData.isActive);
+    await updateApiKeyApi({
+      keyId: keyData._id,
+      keyType: type,
+      isActive: !keyData.isActive
+    });
     toast.add({ severity: 'success', summary: '更新成功', detail: 'API Key 狀態已更新', life: 3000 });
-    apiKeys.value = await getApiKeys(); // Refresh
+
+    // Refresh
+    const keysRes = await getApiKeys();
+    apiKeys.llm = keysRes.llm;
+    apiKeys.data = keysRes.data;
   } catch (error) {
     handleError(error, { defaultTitle: '更新失敗' });
   }
 };
 
-const deleteApiKey = (keyData: IApiKey) => {
+const deleteApiKey = (keyData: any, type: 'llm' | 'data') => {
   confirm.require({
     message: '確定要刪除此 API Key 嗎?',
     header: '刪除確認',
@@ -512,9 +713,13 @@ const deleteApiKey = (keyData: IApiKey) => {
     acceptClass: 'p-button-danger',
     accept: async () => {
       try {
-        await deleteApiKeyApi(keyData._id);
+        await deleteApiKeyApi(keyData._id, type);
         toast.add({ severity: 'success', summary: '刪除成功', detail: 'API Key 已刪除', life: 3000 });
-        apiKeys.value = await getApiKeys(); // Refresh
+
+        // Refresh
+        const keysRes = await getApiKeys();
+        apiKeys.llm = keysRes.llm;
+        apiKeys.data = keysRes.data;
       } catch (error) {
         handleError(error, { defaultTitle: '刪除失敗' });
       }

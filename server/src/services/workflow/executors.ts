@@ -26,8 +26,8 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
         let quickThinkingData = await createQuickThinkingLLM();
         let deepThinkingData = await createDeepThinkingLLM();
 
-        console.log(`🔧 [${requestId}] Quick LLM initialized with Key ID: ${quickThinkingData.keyId}`);
-        console.log(`🔧 [${requestId}] Deep LLM initialized with Key ID: ${deepThinkingData.keyId}`);
+        console.log(`🔧 [${requestId}] Quick LLM: ${quickThinkingData.provider}/${quickThinkingData.model} (Key ID: ${quickThinkingData.keyId})`);
+        console.log(`🔧 [${requestId}] Deep LLM: ${deepThinkingData.provider}/${deepThinkingData.model} (Key ID: ${deepThinkingData.keyId})`);
 
         // Initialize Context
         const context: AnalysisContext = {
@@ -56,12 +56,12 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
             });
 
             // Determine MAX_RETRIES based on active keys
-            const googleKeyCount = await ApiKeyManager.getKeyCount("google");
+            const availableKeyCount = await ApiKeyManager.getKeyCount("llm", "quick");
             const DEFAULT_MAX_RETRIES = 10;
             // Retry at most the number of available keys (or default limit), whichever is smaller.
             // If we have 3 keys, we might try up to 3 times (total 4 attempts), or just set it to keyCount.
             // Setting it to keyCount ensures we don't retry endlessly if all keys are bad.
-            const MAX_RETRIES = Math.min(Math.max(googleKeyCount, 1), DEFAULT_MAX_RETRIES);
+            const MAX_RETRIES = Math.min(Math.max(availableKeyCount, 1), DEFAULT_MAX_RETRIES);
 
             let retryCount = 0;
 
@@ -85,7 +85,7 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
                     // Success, break retry loop
                     break;
                 } catch (stepError: any) {
-                    // Check for Google API Key errors
+                    // Check for LLM API Key errors
                     const errorMessage = stepError?.message || "";
                     const isKeyError =
                         errorMessage.includes("API key not valid") ||
@@ -107,9 +107,9 @@ export async function processAnalysis(requestId: string, ticker: string, analysi
 
                             // Strategy: Report both current keys as invalid to force rotation.
                             // This might be aggressive but guarantees we move to fresh keys.
-                            await ApiKeyManager.reportInvalidKey("google", quickThinkingData.keyId);
+                            await ApiKeyManager.reportInvalidKey("llm", quickThinkingData.keyId);
                             if (deepThinkingData.keyId !== quickThinkingData.keyId) {
-                                await ApiKeyManager.reportInvalidKey("google", deepThinkingData.keyId);
+                                await ApiKeyManager.reportInvalidKey("llm", deepThinkingData.keyId);
                             }
 
                             console.log(`🔄 [${requestId}] Switching to next available API keys...`);

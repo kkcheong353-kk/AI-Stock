@@ -2,13 +2,14 @@
   <div class="news-cards-container">
     <!-- 分頁控制 -->
     <div class="flex justify-between items-center mb-4">
-      <div class="text-sm text-gray-600">
+      <div class="text-sm text-gray-600 dark:text-gray-400">
         顯示 {{ (currentPage - 1) * itemsPerPage + 1 }} - {{ Math.min(currentPage * itemsPerPage, totalItems) }} 條,共 {{
-        totalItems }} 條
+          totalItems }} 條
       </div>
       <div class="flex items-center gap-2">
-        <label class="text-sm text-gray-600">每頁顯示:</label>
-        <select v-model="itemsPerPage" @change="currentPage = 1" class="px-2 py-1 border rounded text-sm">
+        <label class="text-sm text-gray-600 dark:text-gray-400">每頁顯示:</label>
+        <select v-model="itemsPerPage" @change="currentPage = 1"
+          class="px-2 py-1 border rounded text-sm bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500">
           <option :value="3">3</option>
           <option :value="6">6</option>
           <option :value="9">9</option>
@@ -20,12 +21,13 @@
     <!-- 新聞卡片網格 -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
       <div v-for="(news, index) in paginatedNews" :key="index"
-        class="news-card bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow duration-200 border border-gray-200 overflow-hidden h-96 flex flex-col">
+        class="news-card bg-white dark:bg-gray-800 rounded-lg shadow-md hover:shadow-lg transition-shadow duration-200 border border-gray-200 dark:border-gray-700 overflow-hidden h-96 flex flex-col">
         <!-- 縮圖區域 -->
-        <div class="relative h-32 overflow-hidden bg-gray-200 flex items-center justify-center">
+        <div class="relative h-32 overflow-hidden bg-gray-200 dark:bg-gray-700 flex items-center justify-center">
           <img v-if="news.banner_image" :src="news.banner_image" :alt="news.title"
             class="w-full h-full object-cover object-center block" />
-          <div v-else class="text-gray-500 text-sm flex items-center justify-center gap-2 w-full h-full">
+          <div v-else
+            class="text-gray-500 dark:text-gray-400 text-sm flex items-center justify-center gap-2 w-full h-full">
             <i class="pi pi-image"></i> 無圖片
           </div>
           <div class="absolute top-2 right-2">
@@ -39,21 +41,23 @@
         <!-- 內容區域 -->
         <div class="p-4">
           <!-- 標題 -->
-          <h3 class="font-semibold text-gray-900 mb-2 line-clamp-2"
+          <h3 class="font-semibold text-gray-900 dark:text-gray-100 mb-2 line-clamp-2"
             v-tooltip.top="{ value: news.title, showDelay: 500, hideDelay: 300 }">
-            <a :href="news.url" target="_blank" class="hover:text-blue-600 transition-colors">
+            <a v-if="isUrl(news.url)" :href="news.url" target="_blank"
+              class="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
               {{ news.title }}
             </a>
+            <span v-else>{{ news.title }}</span>
           </h3>
 
           <!-- 摘要 -->
-          <p class="text-sm text-gray-600 mb-3 line-clamp-3"
+          <p class="text-sm text-gray-600 dark:text-gray-400 mb-3 line-clamp-3"
             v-tooltip.top="{ value: news.summary, showDelay: 500, hideDelay: 300 }">
             {{ news.summary }}
           </p>
 
           <!-- 元信息 -->
-          <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 mb-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mb-3">
             <span v-if="news.source" class="flex items-center gap-1">
               <i class="pi pi-building"></i>
               {{ news.source }}
@@ -62,13 +66,13 @@
               <i class="pi pi-calendar"></i>
               {{ formatDate(news.time_published) }}
             </span>
-            <span v-if="news.authors && news.authors.length > 0" class="flex items-center gap-1 text-xs text-gray-500">
+            <span v-if="news.authors && news.authors.length > 0" class="flex items-center gap-1 text-xs">
               <i class="pi pi-user text-gray-400"></i>
               <span class="text-sm">
                 <template v-for="(author, index) in news.authors.slice(0, 2)" :key="index">
                   <span v-if="index > 0">, </span>
                   <span v-if="isUrl(author)">
-                    <a :href="author" target="_blank" class="text-blue-500 hover:text-blue-700 underline">
+                    <a :href="author" target="_blank" class="text-blue-500 hover:text-blue-400 underline">
                       <i class="pi pi-external-link text-xs"></i>
                     </a>
                   </span>
@@ -82,10 +86,10 @@
           <!-- 主題標籤 -->
           <div v-if="news.topics && news.topics.length > 0" class="flex flex-wrap gap-1">
             <span v-for="topic in news.topics.slice(0, 3)" :key="topic.topic"
-              class="inline-block px-2 py-1 text-xs bg-blue-100 text-blue-800 rounded-full">
+              class="inline-block px-2 py-1 text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 rounded-full">
               #{{ topic.topic }}
             </span>
-            <span v-if="news.topics.length > 3" class="text-xs text-gray-500 self-center">
+            <span v-if="news.topics.length > 3" class="text-xs text-gray-500 dark:text-gray-400 self-center">
               +{{ news.topics.length - 3 }}
             </span>
           </div>
@@ -96,16 +100,16 @@
     <!-- 分頁按鈕 -->
     <div class="flex justify-center items-center gap-2">
       <button @click="currentPage = Math.max(1, currentPage - 1)" :disabled="currentPage === 1"
-        class="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+        class="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-800 dark:text-gray-200 bg-white dark:bg-gray-800 transition-colors">
         <i class="pi pi-chevron-left"></i> 上一頁
       </button>
 
-      <span class="text-sm text-gray-600">
+      <span class="text-sm text-gray-600 dark:text-gray-400">
         第 {{ currentPage }} 頁,共 {{ totalPages }} 頁
       </span>
 
       <button @click="currentPage = Math.min(totalPages, currentPage + 1)" :disabled="currentPage === totalPages"
-        class="px-3 py-1 text-sm border rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50">
+        class="px-3 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50 dark:hover:bg-gray-800 dark:text-gray-200 bg-white dark:bg-gray-800 transition-colors">
         下一頁 <i class="pi pi-chevron-right"></i>
       </button>
     </div>
@@ -205,17 +209,17 @@ const formatDate = (dateString: string) => {
 const getSentimentBadgeClass = (sentiment: string) => {
   switch (sentiment?.toLowerCase()) {
     case 'bullish':
-      return 'bg-green-100 text-green-800 border border-green-200'
+      return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-800'
     case 'somewhat-bullish':
-      return 'bg-green-50 text-green-700 border border-green-200'
+      return 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800'
     case 'neutral':
-      return 'bg-gray-100 text-gray-800 border border-gray-200'
+      return 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-600'
     case 'somewhat-bearish':
-      return 'bg-orange-50 text-orange-700 border border-orange-200'
+      return 'bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 border border-orange-200 dark:border-orange-800'
     case 'bearish':
-      return 'bg-red-100 text-red-800 border border-red-200'
+      return 'bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 border border-red-200 dark:border-red-800'
     default:
-      return 'bg-gray-100 text-gray-800 border border-gray-200'
+      return 'bg-gray-100 dark:bg-gray-800 text-gray-800 dark:text-gray-300 border border-gray-200 dark:border-gray-600'
   }
 }
 

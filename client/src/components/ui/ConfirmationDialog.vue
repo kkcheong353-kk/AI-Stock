@@ -6,14 +6,15 @@
                 <div class="flex items-center justify-center w-12 h-12 rounded-full" :class="iconBgClass">
                     <i :class="[iconClass, 'text-2xl']"></i>
                 </div>
-                <h3 class="text-xl font-bold text-gray-800">{{ title }}</h3>
+                <h3 class="text-xl font-bold text-gray-800 dark:text-gray-100">{{ title }}</h3>
             </div>
         </template>
 
         <div class="py-4">
-            <p class="text-gray-600 text-base leading-relaxed">{{ message }}</p>
-            <div v-if="details" class="mt-3 p-3 bg-gray-50 rounded-lg border border-gray-200">
-                <p class="text-sm text-gray-700">{{ details }}</p>
+            <p class="text-gray-600 dark:text-gray-300 text-base leading-relaxed">{{ message }}</p>
+            <div v-if="details"
+                class="mt-3 p-3 bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-gray-700">
+                <p class="text-sm text-gray-700 dark:text-gray-300">{{ details }}</p>
             </div>
         </div>
 
@@ -72,13 +73,13 @@ const iconClass = computed(() => {
 const iconBgClass = computed(() => {
     switch (options.value.severity) {
         case 'danger':
-            return 'bg-red-100 text-red-600'
+            return 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'
         case 'warning':
-            return 'bg-orange-100 text-orange-600'
+            return 'bg-orange-100 dark:bg-orange-900/30 text-orange-600 dark:text-orange-400'
         case 'success':
-            return 'bg-green-100 text-green-600'
+            return 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'
         default:
-            return 'bg-blue-100 text-blue-600'
+            return 'bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
     }
 })
 
@@ -120,14 +121,17 @@ defineExpose({ show })
 .confirmation-dialog :deep(.p-dialog-header) {
     padding: 1.5rem 1.5rem 1rem 1.5rem;
     border-bottom: 1px solid #e5e7eb;
+    @apply dark:border-gray-700 dark:bg-gray-800;
 }
 
 .confirmation-dialog :deep(.p-dialog-content) {
     padding: 0 1.5rem;
+    @apply dark:bg-gray-800;
 }
 
 .confirmation-dialog :deep(.p-dialog-footer) {
     padding: 1rem 1.5rem 1.5rem 1.5rem;
     border-top: 1px solid #e5e7eb;
+    @apply dark:border-gray-700 dark:bg-gray-800;
 }
 </style>

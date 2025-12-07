@@ -160,11 +160,13 @@ defineExpose({ addToast, removeToast, clear })
     pointer-events: auto;
     cursor: pointer;
     transition: all 0.3s ease;
+    @apply dark:shadow-md dark:shadow-black/50;
 }
 
 .toast-item:hover {
     transform: translateY(-2px);
     box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    @apply dark:shadow-lg dark:shadow-black/60;
 }
 
 .toast-content {

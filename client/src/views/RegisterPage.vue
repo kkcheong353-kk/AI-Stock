@@ -1,19 +1,20 @@
 <template>
-    <div class="min-h-screen flex items-center justify-center bg-surface-50 dark:bg-surface-900 px-4">
+    <div class="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
         <div class="w-full max-w-md">
             <div
-                class="bg-white dark:bg-surface-800 rounded-2xl shadow-xl p-8 border border-surface-100 dark:border-surface-700">
+                class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700">
                 <div class="text-center mb-8">
-                    <h1 class="text-3xl font-bold text-surface-900 dark:text-surface-0 mb-2">Create Account</h1>
-                    <p class="text-surface-500 dark:text-surface-400">Join Trading Agent today</p>
+                    <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">Create Account</h1>
+                    <p class="text-gray-500 dark:text-gray-400">Join Trading Agent today</p>
                 </div>
 
                 <form @submit.prevent="handleRegister" class="space-y-6">
                     <!-- Username -->
                     <div class="space-y-2">
                         <label for="username"
-                            class="block text-sm font-medium text-surface-700 dark:text-surface-200">Username</label>
-                        <InputText id="username" v-model="form.username" class="w-full"
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-200">Username</label>
+                        <InputText id="username" v-model="form.username"
+                            class="w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white"
                             :class="{ 'p-invalid': errors.username }" placeholder="Enter your username" />
                         <small class="text-red-500" v-if="errors.username">{{ errors.username }}</small>
                     </div>
@@ -21,17 +22,19 @@
                     <!-- Email -->
                     <div class="space-y-2">
                         <label for="email"
-                            class="block text-sm font-medium text-surface-700 dark:text-surface-200">Email</label>
-                        <InputText id="email" v-model="form.email" class="w-full" :class="{ 'p-invalid': errors.email }"
-                            placeholder="Enter your email" type="email" />
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-200">Email</label>
+                        <InputText id="email" v-model="form.email"
+                            class="w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white"
+                            :class="{ 'p-invalid': errors.email }" placeholder="Enter your email" type="email" />
                         <small class="text-red-500" v-if="errors.email">{{ errors.email }}</small>
                     </div>
 
                     <!-- Password -->
                     <div class="space-y-2">
                         <label for="password"
-                            class="block text-sm font-medium text-surface-700 dark:text-surface-200">Password</label>
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-200">Password</label>
                         <Password id="password" v-model="form.password" class="w-full"
+                            :inputClass="'w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white'"
                             :class="{ 'p-invalid': errors.password }" toggleMask :feedback="true"
                             placeholder="Create a password">
                             <template #header>
@@ -54,9 +57,10 @@
                     <!-- Confirm Password -->
                     <div class="space-y-2">
                         <label for="confirmPassword"
-                            class="block text-sm font-medium text-surface-700 dark:text-surface-200">Confirm
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-200">Confirm
                             Password</label>
                         <Password id="confirmPassword" v-model="form.confirmPassword" class="w-full"
+                            :inputClass="'w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white'"
                             :class="{ 'p-invalid': errors.confirmPassword }" toggleMask :feedback="false"
                             placeholder="Confirm your password" />
                         <small class="text-red-500" v-if="errors.confirmPassword">{{ errors.confirmPassword }}</small>
@@ -65,18 +69,21 @@
                     <!-- Display Name (Optional) -->
                     <div class="space-y-2">
                         <label for="displayName"
-                            class="block text-sm font-medium text-surface-700 dark:text-surface-200">Display Name
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-200">Display Name
                             (Optional)</label>
-                        <InputText id="displayName" v-model="form.displayName" class="w-full"
+                        <InputText id="displayName" v-model="form.displayName"
+                            class="w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white"
                             placeholder="How should we call you?" />
                     </div>
 
                     <!-- Tel (Optional) -->
                     <div class="space-y-2">
-                        <label for="tel" class="block text-sm font-medium text-surface-700 dark:text-surface-200">Phone
+                        <label for="tel" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Phone
                             Number
                             (Optional)</label>
-                        <InputText id="tel" v-model="form.tel" class="w-full" placeholder="Your contact number" />
+                        <InputText id="tel" v-model="form.tel"
+                            class="w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white"
+                            placeholder="Your contact number" />
                     </div>
 
                     <!-- Error Message -->
@@ -89,7 +96,7 @@
                     <Button type="submit" label="Create Account" class="w-full" :loading="authStore.isLoading" />
 
                     <!-- Login Link -->
-                    <div class="text-center text-sm text-surface-500 dark:text-surface-400">
+                    <div class="text-center text-sm text-gray-500 dark:text-gray-400">
                         Already have an account?
                         <router-link to="/login"
                             class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium hover:underline">Sign

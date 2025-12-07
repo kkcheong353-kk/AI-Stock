@@ -55,7 +55,29 @@ Tailwind CSS v4 (特別是在 Vite 環境下) 對於樣式隔離有更嚴格的�
 
 ---
 
-## 4. 第三方組件樣式 (PrimeVue)
+## 4. 顏色使用規範 (Color Palette)
+
+請使用 Tailwind CSS 預設的標準色票 (如 `gray`, `red`, `blue` 等)，除非已明確配置自定義擴充。
+
+-   **問題**: 使用如 `surface-*` 等未定義的顏色名稱會導致樣式在深色模式下無效或回退到預設值。
+-   **規則**: **優先使用 `gray-*` 系列作為中性色**。
+
+### ✅ 正確 (Correct)
+
+```html
+<div class="bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"></div>
+```
+
+### ❌ 錯誤 (Incorrect)
+
+```html
+<!-- ❌ 如果 'surface' 未在 tailwind 配置中定義，這些將不起作用 -->
+<div class="bg-surface-50 dark:bg-surface-900"></div>
+```
+
+---
+
+## 5. 第三方組件樣式 (PrimeVue)
 
 當使用 PrimeVue 組件時，**嚴禁**使用 `:deep()` CSS 覆蓋。
 請改用 **PassThrough (`pt`)** 屬性，將 Tailwind 類別直接注入到組件的內部元素中。
@@ -84,7 +106,7 @@ Tailwind CSS v4 (特別是在 Vite 環境下) 對於樣式隔離有更嚴格的�
 
 ---
 
-## 5. CSS 使用例外：動畫 (Animations)
+## 6. CSS 使用例外：動畫 (Animations)
 
 唯一可以使用 `<style>`區塊的情況是：
 

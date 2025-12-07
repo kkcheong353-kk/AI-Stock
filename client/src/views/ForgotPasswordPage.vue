@@ -1,19 +1,20 @@
 <template>
-    <div class="min-h-screen flex items-center justify-center bg-surface-50 dark:bg-surface-900 px-4">
+    <div class="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
         <div class="w-full max-w-md">
             <div
-                class="bg-white dark:bg-surface-800 rounded-2xl shadow-xl p-8 border border-surface-100 dark:border-surface-700">
+                class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700">
                 <div class="text-center mb-8">
-                    <h1 class="text-2xl font-bold text-surface-900 dark:text-surface-0 mb-2">Forgot Password</h1>
-                    <p class="text-surface-500 dark:text-surface-400">Enter your email to reset your password</p>
+                    <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">Forgot Password</h1>
+                    <p class="text-gray-500 dark:text-gray-400">Enter your email to reset your password</p>
                 </div>
 
                 <form @submit.prevent="handleSubmit" class="space-y-6">
                     <div class="space-y-2">
                         <label for="email"
-                            class="block text-sm font-medium text-surface-700 dark:text-surface-200">Email</label>
-                        <InputText id="email" v-model="email" class="w-full" placeholder="Enter your email" type="email"
-                            required />
+                            class="block text-sm font-medium text-gray-700 dark:text-gray-200">Email</label>
+                        <InputText id="email" v-model="email"
+                            class="w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white"
+                            placeholder="Enter your email" type="email" required />
                     </div>
 
                     <div v-if="error"

@@ -1,7 +1,7 @@
 <template>
-    <div class="min-h-screen flex items-center justify-center bg-surface-50 dark:bg-surface-900 px-4">
+    <div class="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
         <div
-            class="w-full max-w-md bg-white dark:bg-surface-800 rounded-2xl shadow-xl p-8 border border-surface-100 dark:border-surface-700 text-center">
+            class="w-full max-w-md bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700 text-center">
             <div v-if="isLoading">
                 <i class="pi pi-spin pi-spinner text-4xl text-primary-500 mb-4"></i>
                 <h2 class="text-xl font-semibold">Verifying your email...</h2>
@@ -10,14 +10,14 @@
             <div v-else-if="success">
                 <i class="pi pi-check-circle text-4xl text-green-500 mb-4"></i>
                 <h2 class="text-xl font-semibold mb-2">Email Verified!</h2>
-                <p class="text-surface-500 dark:text-surface-400 mb-6">Your email has been successfully verified.</p>
+                <p class="text-gray-500 dark:text-gray-400 mb-6">Your email has been successfully verified.</p>
                 <Button label="Go to Login" @click="router.push('/login')" />
             </div>
 
             <div v-else>
                 <i class="pi pi-times-circle text-4xl text-red-500 mb-4"></i>
                 <h2 class="text-xl font-semibold mb-2">Verification Failed</h2>
-                <p class="text-surface-500 dark:text-surface-400 mb-6">{{ error || 'Invalid link.' }}</p>
+                <p class="text-gray-500 dark:text-gray-400 mb-6">{{ error || 'Invalid link.' }}</p>
                 <Button label="Back to Login" severity="secondary" @click="router.push('/login')" />
             </div>
         </div>

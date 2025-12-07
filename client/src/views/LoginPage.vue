@@ -1,33 +1,32 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-surface-50 dark:bg-surface-900 px-4">
+  <div class="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
     <div class="w-full max-w-md">
-      <div
-        class="bg-white dark:bg-surface-800 rounded-2xl shadow-xl p-8 border border-surface-100 dark:border-surface-700">
+      <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 border border-gray-200 dark:border-gray-700">
         <div class="text-center mb-8">
-          <h1 class="text-3xl font-bold text-surface-900 dark:text-surface-0 mb-2">Welcome Back</h1>
-          <p class="text-surface-500 dark:text-surface-400">Sign in to continue to Trading Agent</p>
+          <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">Welcome Back</h1>
+          <p class="text-gray-500 dark:text-gray-400">Sign in to continue to Trading Agent</p>
         </div>
 
         <form @submit.prevent="handleLogin" class="space-y-6">
           <!-- Username -->
           <div class="space-y-2">
-            <label for="username"
-              class="block text-sm font-medium text-surface-700 dark:text-surface-200">Username</label>
-            <InputText id="username" v-model="credentials.username" class="w-full" placeholder="Enter your username"
-              required />
+            <label for="username" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Username</label>
+            <InputText id="username" v-model="credentials.username"
+              class="w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white"
+              placeholder="Enter your username" required />
           </div>
 
           <!-- Password -->
           <div class="space-y-2">
             <div class="flex justify-between items-center">
-              <label for="password"
-                class="block text-sm font-medium text-surface-700 dark:text-surface-200">Password</label>
+              <label for="password" class="block text-sm font-medium text-gray-700 dark:text-gray-200">Password</label>
               <router-link to="/forgot-password"
                 class="text-sm text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 hover:underline">Forgot
                 password?</router-link>
             </div>
-            <Password id="password" v-model="credentials.password" class="w-full" :feedback="false" toggleMask
-              placeholder="Enter your password" required />
+            <Password id="password" v-model="credentials.password" class="w-full"
+              :inputClass="'w-full bg-white dark:bg-gray-900 border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white'"
+              :feedback="false" toggleMask placeholder="Enter your password" required />
           </div>
 
           <!-- Error Message -->
@@ -40,7 +39,7 @@
           <Button type="submit" label="Sign In" class="w-full" :loading="authStore.isLoading" />
 
           <!-- Register Link -->
-          <div class="text-center text-sm text-surface-500 dark:text-surface-400">
+          <div class="text-center text-sm text-gray-500 dark:text-gray-400">
             Don't have an account?
             <router-link to="/register"
               class="text-primary-600 hover:text-primary-700 dark:text-primary-400 dark:hover:text-primary-300 font-medium hover:underline">Create

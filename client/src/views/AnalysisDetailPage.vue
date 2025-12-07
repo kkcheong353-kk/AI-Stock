@@ -208,10 +208,10 @@ async function handleExport() {
     await exportToPDF(
       analysisMetaInfo,
       workflow.value,
-      stockChartRef.value?.chartElement,
-      rsiChartRef.value?.chartElement,
-      atrChartRef.value?.chartElement,
-      macdChartRef.value?.chartElement
+      stockChartRef.value,
+      rsiChartRef.value,
+      atrChartRef.value,
+      macdChartRef.value
     )
     toast.success('匯出成功', 'PDF 報告已下載')
   } catch (error) {

@@ -50,10 +50,10 @@ async function loadFont(url: string): Promise<string> {
 export async function exportToPDF(
     analysisMetaInfo: AnalysisMetaInfo,
     workflow: WorkflowStep[],
-    chartElement: HTMLElement | null,
-    rsiChartElement?: HTMLElement | null,
-    atrChartElement?: HTMLElement | null,
-    macdChartElement?: HTMLElement | null
+    stockChartRef: any | null,
+    rsiChartRef?: any | null,
+    atrChartRef?: any | null,
+    macdChartRef?: any | null
 ) {
     // Filter completed steps with reports
     const completedSteps = workflow.filter((step) => step.status === "completed" && step.report);
@@ -111,11 +111,13 @@ export async function exportToPDF(
             cursorY += 6;
         };
 
-        // Helper: Add Chart
-        const addChart = async (chartElement: HTMLElement, title: string, color: string): Promise<void> => {
+        // Helper: Add Chart using ApexCharts dataURI (避免切換整個頁面主題)
+        const addChart = async (chartRef: any, title: string, color: string): Promise<void> => {
             try {
-                const canvasElement = chartElement.querySelector(".apexcharts-canvas");
-                if (!canvasElement) {
+                // 獲取 ApexCharts 實例
+                const chartInstance = chartRef?.chart;
+                if (!chartInstance) {
+                    console.warn(`⚠️ [PDF] Chart instance not found for ${title}`);
                     return;
                 }
 
@@ -128,30 +130,78 @@ export async function exportToPDF(
 
                 addTitle(title, color);
 
-                // 隱藏工具列以獲得更乾淨的 PDF 輸出
-                const toolbarElement = chartElement.querySelector(".apexcharts-toolbar") as HTMLElement;
-                const originalDisplay = toolbarElement?.style.display;
-                if (toolbarElement) {
-                    toolbarElement.style.display = "none";
-                }
+                // 保存當前主題設定
+                const originalThemeMode = chartInstance.opts?.theme?.mode;
+                const isDarkMode = originalThemeMode === "dark";
+
+                // 保存原始 series 資料 (用於恢復布林帶顏色)
+                const originalSeries = chartInstance.opts?.series || [];
+                const originalFillColors = chartInstance.opts?.fill?.colors;
 
                 try {
-                    // Capture and add chart image
-                    const chartCanvas = await html2canvas(canvasElement as HTMLElement, {
-                        scale: 2,
-                        useCORS: true,
-                        allowTaint: false,
-                    });
-                    const imgData = chartCanvas.toDataURL("image/png");
-                    const imgProps = doc.getImageProperties(imgData);
-                    const pdfImgHeight = (imgProps.height * contentWidth) / imgProps.width;
+                    // 如果是深色模式,臨時切換為淺色
+                    if (isDarkMode) {
+                        // 找到布林帶的索引
+                        const bbandIndex = originalSeries.findIndex((s: any) => s.name === "布林帶通道");
 
-                    doc.addImage(imgData, "PNG", margin, cursorY, contentWidth, pdfImgHeight);
-                    cursorY += pdfImgHeight + 10;
+                        // 準備新的 fill colors 陣列
+                        const newFillColors = originalSeries.map((s: any, index: number) => {
+                            if (index === bbandIndex) {
+                                return "#e3f2fd"; // 淺色布林帶
+                            }
+                            return s.color || s.fillColor || "#008FFB";
+                        });
+
+                        // 更新主題和 fill colors
+                        // updateOptions(options, redrawPaths, animate)
+                        // - redrawPaths: 是否重新繪製路徑 (false = 提高性能)
+                        // - animate: 是否使用動畫效果 (false = 立即更新)
+                        await chartInstance.updateOptions(
+                            {
+                                theme: {
+                                    mode: "light",
+                                },
+                                fill: {
+                                    colors: newFillColors,
+                                },
+                            },
+                            false,
+                            false
+                        );
+
+                        // 等待圖表完全重新渲染
+                        await new Promise((resolve) => setTimeout(resolve, 100));
+                    }
+
+                    // 使用 ApexCharts 的 dataURI 方法匯出圖表
+                    const result = await chartInstance.dataURI({
+                        scale: 2, // 高解析度
+                        width: 800, // 固定寬度以確保品質
+                    });
+
+                    if (result && result.imgURI) {
+                        const imgData = result.imgURI;
+                        const imgProps = doc.getImageProperties(imgData);
+                        const pdfImgHeight = (imgProps.height * contentWidth) / imgProps.width;
+
+                        doc.addImage(imgData, "PNG", margin, cursorY, contentWidth, pdfImgHeight);
+                        cursorY += pdfImgHeight + 10;
+                    }
                 } finally {
-                    // 恢復工具列的可見性
-                    if (toolbarElement) {
-                        toolbarElement.style.display = originalDisplay || "";
+                    // 恢復原始主題和 fill colors
+                    if (isDarkMode) {
+                        await chartInstance.updateOptions(
+                            {
+                                theme: {
+                                    mode: "dark",
+                                },
+                                fill: {
+                                    colors: originalFillColors,
+                                },
+                            },
+                            false,
+                            false
+                        );
                     }
                 }
             } catch (error) {
@@ -320,20 +370,20 @@ export async function exportToPDF(
         cursorY = margin;
         doc.outline.add(null, "圖表", { pageNumber: doc.getNumberOfPages() });
 
-        if (chartElement) {
-            await addChart(chartElement, "股票價格圖表", "#2563eb");
+        if (stockChartRef) {
+            await addChart(stockChartRef, "股票價格圖表", "#2563eb");
         }
 
-        if (rsiChartElement) {
-            await addChart(rsiChartElement, "RSI 指標圖表", "#6366f1");
+        if (rsiChartRef) {
+            await addChart(rsiChartRef, "RSI 指標圖表", "#6366f1");
         }
 
-        if (atrChartElement) {
-            await addChart(atrChartElement, "ATR 指標圖表", "#f59e0b");
+        if (atrChartRef) {
+            await addChart(atrChartRef, "ATR 指標圖表", "#f59e0b");
         }
 
-        if (macdChartElement) {
-            await addChart(macdChartElement, "MACD 指標圖表", "#3b82f6");
+        if (macdChartRef) {
+            await addChart(macdChartRef, "MACD 指標圖表", "#3b82f6");
         }
 
         // --- Workflow Steps ---

@@ -26,6 +26,7 @@ const props = defineProps<{
 const chartRef = ref<any>(null)
 
 defineExpose({
-    chartElement: computed(() => chartRef.value?.$el)
+    chartElement: computed(() => chartRef.value?.$el),
+    chart: computed(() => chartRef.value?.chart) // ApexCharts 實例
 })
 </script>

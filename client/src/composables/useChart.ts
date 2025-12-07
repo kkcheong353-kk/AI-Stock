@@ -202,9 +202,9 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                 data: bollBandData,
                 name: "布林帶通道",
                 type: "rangeArea",
-                fillColor: "#e3f2fd",
+                fillColor: isDark.value ? "#1e3a8a33" : "#e3f2fd", // 深色模式: 深藍色半透明, 淺色模式: 淺藍色
                 strokeWidth: 0,
-                opacity: 0.9, // 添加 opacity 屬性
+                opacity: 0.9,
             });
         }
 

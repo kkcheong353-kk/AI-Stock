@@ -29,16 +29,17 @@
 
         <!-- Raw Data -->
         <div v-if="step.report?.rawData && Object.keys(step.report.rawData).length > 0" class="mt-4">
-            <h3 class="text-lg font-semibold mb-2">原始數據</h3>
+            <h3 class="text-lg font-semibold mb-2 dark:text-gray-100">原始數據</h3>
             <template v-for="(dataValue, dataKey) in step.report.rawData" :key="dataKey">
-                <Fieldset :legend="getDataTitle(String(dataKey))" :toggleable="true" :collapsed="true" class="mb-4 min-w-0">
+                <Fieldset :legend="getDataTitle(String(dataKey))" :toggleable="true" :collapsed="true"
+                    class="mb-4 min-w-0">
                     <NewsDataTable
                         v-if="(dataKey === 'companyNews' || dataKey === 'globalNews') && typeof dataValue === 'string'"
                         :newsJson="dataValue" />
                     <DynamicJsonTable v-else-if="shouldUseJsonTable(dataKey, dataValue)"
                         :jsonData="getJsonData(dataValue)" />
                     <DynamicJsonTable v-else-if="typeof dataValue === 'object'" :jsonData="dataValue" />
-                    <div v-else class="text-sm text-gray-500">{{ dataValue }}</div>
+                    <div v-else class="text-sm text-gray-500 dark:text-gray-400">{{ dataValue }}</div>
                 </Fieldset>
             </template>
         </div>

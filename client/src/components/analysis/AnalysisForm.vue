@@ -1,7 +1,7 @@
 <template>
     <Card>
         <template #title>
-            <h1 class="text-2xl font-bold text-primary">股票分析工具</h1>
+            <h1 class="text-2xl font-bold text-primary dark:text-primary-400">股票分析工具</h1>
         </template>
 
         <template #content>
@@ -13,12 +13,14 @@
 
                 <div class="flex flex-col">
                     <label for="date" class="mb-2 font-medium">日期</label>
-                    <DatePicker id="date" v-model="localDate" dateFormat="yy-mm-dd" :disabled="loading" fluid showIcon />
+                    <DatePicker id="date" v-model="localDate" dateFormat="yy-mm-dd" :disabled="loading" fluid
+                        showIcon />
                 </div>
 
                 <div class="flex flex-col">
                     <label for="market" class="mb-2 font-medium">市場類型</label>
-                    <Select id="market" v-model="localMarket" :options="marketOptions" optionLabel="label" optionValue="value" :disabled="loading" />
+                    <Select id="market" v-model="localMarket" :options="marketOptions" optionLabel="label"
+                        optionValue="value" :disabled="loading" />
                 </div>
             </div>
 

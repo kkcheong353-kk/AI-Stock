@@ -9,8 +9,8 @@
                 <div v-for="step in workflow" :key="step.id" class="flex items-center gap-2 p-2 rounded"
                     :class="getStepClass(step.status)">
                     <i :class="getStatusIcon(step.status)" />
-                    <span class="flex-1">{{ step.label }}</span>
-                    <span class="text-sm text-gray-500">{{ getStatusText(step.status) }}</span>
+                    <span class="flex-1 dark:text-gray-200">{{ step.label }}</span>
+                    <span class="text-sm text-gray-500 dark:text-gray-400">{{ getStatusText(step.status) }}</span>
                 </div>
             </div>
         </template>
@@ -50,9 +50,9 @@ function getStatusText(status: string): string {
 
 function getStepClass(status: string): string {
     const classes: Record<string, string> = {
-        'processing': 'bg-blue-50',
-        'completed': 'bg-green-50',
-        'failed': 'bg-red-50'
+        'processing': 'bg-blue-50 dark:bg-blue-900/20',
+        'completed': 'bg-green-50 dark:bg-green-900/20',
+        'failed': 'bg-red-50 dark:bg-red-900/20'
     }
     return classes[status] || ''
 }

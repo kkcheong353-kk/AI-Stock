@@ -1,9 +1,9 @@
 import { computed, type Ref } from "vue";
-import { useDark } from "@vueuse/core";
+import { useTheme } from "./useTheme";
 import type { WorkflowStep, ChartDataPoint, ChartSeries } from "@/types";
 
 export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
-    const isDark = useDark();
+    const { isDark } = useTheme();
 
     // Find market analysis step
     const marketStep = computed(() => {

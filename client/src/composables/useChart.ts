@@ -1,7 +1,10 @@
 import { computed, type Ref } from "vue";
+import { useDark } from "@vueuse/core";
 import type { WorkflowStep, ChartDataPoint, ChartSeries } from "@/types";
 
 export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
+    const isDark = useDark();
+
     // Find market analysis step
     const marketStep = computed(() => {
         return workflow.value.find((s) => s.analysisType === "market");
@@ -307,6 +310,8 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                 height: 400,
                 id: "main-chart",
                 group: "sync-group", // 同步圖表群組
+                fontFamily: "Inter, sans-serif",
+                background: "transparent",
                 toolbar: {
                     show: true,
                     tools: {
@@ -319,6 +324,12 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                         reset: true,
                     },
                 },
+            },
+            theme: {
+                mode: isDark.value ? "dark" : "light",
+            },
+            grid: {
+                borderColor: isDark.value ? "#374151" : "#e5e7eb",
             },
             colors: chartSeries.value.map((s) => s.color || s.fillColor || "#008FFB"), // 從系列屬性動態映射顏色
             stroke: {
@@ -349,6 +360,15 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                 type: "datetime",
                 labels: {
                     format: "yyyy-MM-dd",
+                    style: {
+                        colors: isDark.value ? "#9ca3af" : "#6b7280",
+                    },
+                },
+                axisBorder: {
+                    color: isDark.value ? "#374151" : "#e5e7eb",
+                },
+                axisTicks: {
+                    color: isDark.value ? "#374151" : "#e5e7eb",
                 },
             },
             yaxis: {
@@ -356,6 +376,9 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                     enabled: true,
                 },
                 labels: {
+                    style: {
+                        colors: isDark.value ? "#9ca3af" : "#6b7280",
+                    },
                     formatter: (value: number) => {
                         if (typeof value === "number" && !isNaN(value)) {
                             return value.toFixed(2);
@@ -369,7 +392,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                 shared: true,
                 intersect: false, // 不僅僅顯示交點處的數據
                 followCursor: true, // 跟隨滑鼠游標
-                theme: "light",
+                theme: isDark.value ? "dark" : "light",
                 x: {
                     format: "yyyy-MM-dd HH:mm",
                 },
@@ -395,8 +418,12 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
                         if (!targetDate) return "";
 
                         const date = new Date(targetDate).toLocaleDateString("zh-TW");
-                        let tooltipContent = `<div style="padding: 10px; background: white; border: 1px solid #ddd; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-                            <div style="font-weight: bold; margin-bottom: 8px; color: #333;">${date}</div>`;
+                        const bgColor = isDark.value ? "#1f2937" : "white";
+                        const textColor = isDark.value ? "#f3f4f6" : "#333";
+                        const borderColor = isDark.value ? "#374151" : "#ddd";
+
+                        let tooltipContent = `<div style="padding: 10px; background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                            <div style="font-weight: bold; margin-bottom: 8px; color: ${textColor};">${date}</div>`;
 
                         // 顯示所有系列的數據,找到最接近日期的數據點
                         w.config.series.forEach((s: any, index: number) => {
@@ -472,6 +499,13 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             toolbar: {
                 show: false,
             },
+            background: "transparent",
+        },
+        theme: {
+            mode: isDark.value ? "dark" : "light",
+        },
+        grid: {
+            borderColor: isDark.value ? "#374151" : "#e5e7eb",
         },
         colors: ["#6366f1"],
         stroke: {
@@ -501,6 +535,9 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             max: 100,
             tickAmount: 4,
             labels: {
+                style: {
+                    colors: isDark.value ? "#9ca3af" : "#6b7280",
+                },
                 formatter: (value: number) => {
                     if (typeof value === "number" && !isNaN(value)) {
                         return value.toFixed(0);
@@ -545,7 +582,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         },
         tooltip: {
             enabled: true,
-            theme: "light",
+            theme: isDark.value ? "dark" : "light",
             x: {
                 format: "yyyy-MM-dd",
             },
@@ -565,6 +602,13 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             toolbar: {
                 show: false,
             },
+            background: "transparent",
+        },
+        theme: {
+            mode: isDark.value ? "dark" : "light",
+        },
+        grid: {
+            borderColor: isDark.value ? "#374151" : "#e5e7eb",
         },
         colors: ["#f59e0b"],
         stroke: {
@@ -591,6 +635,9 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         },
         yaxis: {
             labels: {
+                style: {
+                    colors: isDark.value ? "#9ca3af" : "#6b7280",
+                },
                 formatter: (value: number) => {
                     if (typeof value === "number" && !isNaN(value)) {
                         return value.toFixed(2);
@@ -607,7 +654,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         },
         tooltip: {
             enabled: true,
-            theme: "light",
+            theme: isDark.value ? "dark" : "light",
             x: {
                 format: "yyyy-MM-dd",
             },
@@ -627,6 +674,13 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
             toolbar: {
                 show: false,
             },
+            background: "transparent",
+        },
+        theme: {
+            mode: isDark.value ? "dark" : "light",
+        },
+        grid: {
+            borderColor: isDark.value ? "#374151" : "#e5e7eb",
         },
         colors: ["#94a3b8", "#3b82f6", "#ef4444"], // 柱狀圖、MACD線、信號線
         stroke: {
@@ -665,6 +719,9 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         },
         yaxis: {
             labels: {
+                style: {
+                    colors: isDark.value ? "#9ca3af" : "#6b7280",
+                },
                 formatter: (value: number) => {
                     if (typeof value === "number" && !isNaN(value)) {
                         return value.toFixed(2);
@@ -699,7 +756,7 @@ export function useChart(workflow: Ref<WorkflowStep[]>, ticker?: Ref<string>) {
         tooltip: {
             enabled: true,
             shared: true,
-            theme: "light",
+            theme: isDark.value ? "dark" : "light",
             x: {
                 format: "yyyy-MM-dd",
             },

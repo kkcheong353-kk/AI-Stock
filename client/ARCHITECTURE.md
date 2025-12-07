@@ -26,15 +26,20 @@ client/src/
 │   ├── nav/                   # 導航組件 (1個)
 │   ├── tables/                # 表格組件 (2個)
 │   └── ui/                    # UI 組件 (5個)
-├── composables/               # 組合式函數
+├── composables/               # 組合式函數 (14個)
 │   ├── useAnalysis.ts         # 分析 API 調用
 │   ├── useAppConfig.ts        # 應用配置管理
 │   ├── useAuth.ts             # 認證邏輯
 │   ├── useChart.ts            # 圖表邏輯
 │   ├── useConfirmDialog.ts    # 確認對話框
 │   ├── useErrorHandler.ts     # 錯誤處理
+│   ├── useLanguage.ts         # 語言管理 (localStorage + i18n)
+│   ├── useLocalSettings.ts    # 本地設定管理 (theme + language)
+│   ├── useStockValidation.ts  # 股票代碼驗證
+│   ├── useTheme.ts            # 主題管理 (localStorage)
 │   ├── useToast.ts            # Toast 通知
-│   ├── useUserConfig.ts       # 用戶配置管理
+│   ├── useUserConfig.ts       # 用戶配置管理 (後端 API)
+│   ├── useUserRequestsStream.ts # 使用者請求串流 (SSE)
 │   └── useWorkflow.ts         # 工作流程狀態 + SSE 邏輯
 ├── config/
 │   └── api.ts                 # API 端點配置
@@ -185,13 +190,107 @@ switch (data.type) {
 }
 ```
 
+#### useLocalSettings.ts
+
+**職責**: 本地設定管理 (localStorage)
+
+**功能**:
+
+-   管理 `theme` 和 `language` 設定
+-   使用**單例模式**確保全應用共享同一實例
+-   自動儲存到 localStorage
+-   提供 reactive 狀態
+
+**關鍵特性**:
+
+```typescript
+// 單例模式: 全域共享的 settings ref
+const settings = ref<ILocalSettings>(loadSettings());
+
+// 自動儲存到 localStorage
+watch(
+    settings,
+    (newSettings) => {
+        saveSettings(newSettings);
+    },
+    { deep: true }
+);
+```
+
+#### useTheme.ts
+
+**職責**: 主題管理
+
+**功能**:
+
+-   從 `useLocalSettings` 讀取主題設定
+-   監聽主題變化並套用到 DOM
+-   支援 `light` / `dark` / `system` 模式
+-   系統模式自動跟隨作業系統設定
+
+**關鍵實作**:
+
+```typescript
+const { settings } = useLocalSettings();
+const prefersDark = useMediaQuery("(prefers-color-scheme: dark)");
+
+const isDark = computed(() => {
+    if (settings.value.theme === "dark") return true;
+    if (settings.value.theme === "light") return false;
+    return prefersDark.value; // system mode
+});
+
+watch(
+    isDark,
+    (dark) => {
+        applyTheme(dark); // 套用到 DOM
+    },
+    { immediate: true }
+);
+```
+
+#### useLanguage.ts
+
+**職責**: 語言管理
+
+**功能**:
+
+-   從 `useLocalSettings` 讀取語言設定
+-   同步語言設定到 vue-i18n
+-   監聽語言變化並自動更新 UI
+
+**關鍵實作**:
+
+```typescript
+const { settings, setLanguage } = useLocalSettings();
+const i18n = useI18n();
+
+watch(
+    () => settings.value.language,
+    (newLanguage) => {
+        i18n.locale.value = newLanguage;
+    },
+    { immediate: true }
+);
+```
+
 #### useAppConfig.ts
 
-**職責**: 應用配置管理
+**職責**: 應用配置管理 (後端 API - Admin Only)
+
+**功能**:
+
+-   管理虛擬模式、分析參數、數據格式等
+-   只有管理員可以修改
 
 #### useUserConfig.ts
 
-**職責**: 用戶配置管理
+**職責**: 用戶配置管理 (後端 API)
+
+**功能**:
+
+-   管理需要跨設備同步的設定
+-   `defaultMarket`, `autoExportPdf`, `notifications`
 
 #### useErrorHandler.ts
 
@@ -267,14 +366,36 @@ export interface User {
 #### config.ts
 
 ```typescript
-export interface AppConfig {
-    llmModel: string;
-    apiKeys: Record<string, string>;
+// Local Settings (localStorage)
+export interface ILocalSettings {
+    theme: "light" | "dark" | "system";
+    language: "zh-TW" | "en-US";
 }
 
-export interface UserConfig {
-    language: "zh-TW" | "en";
-    theme: "light" | "dark";
+// User Config (Backend API)
+export interface IUserConfig {
+    userId: string;
+    defaultMarket: string;
+    notifications: {
+        email: boolean;
+        browser: boolean;
+        analysisComplete: boolean;
+        errors: boolean;
+    };
+    autoExportPdf: boolean;
+}
+
+// App Config (Backend API - Admin Only)
+export interface IAppConfig {
+    virtualModes: {
+        /* ... */
+    };
+    analysisParams: { maxDebateRounds: number };
+    dataFormats: { stock: string; indicator: string };
+    dataLookback: {
+        /* ... */
+    };
+    cache: { apiExpiryMs: number };
 }
 ```
 
@@ -451,6 +572,116 @@ Router Guard checks authStore.isAuthenticated
 -   ✅ 完整 TypeScript 覆蓋
 -   ✅ 編譯時類型檢查
 -   ✅ IDE 智能提示
+
+## 設定系統架構
+
+### 兩層設定架構
+
+應用採用**分離式設定架構**,將設定分為兩個獨立層級:
+
+#### 1. 本地設定 (localStorage)
+
+**儲存位置**: 瀏覽器 localStorage  
+**管理**: `useLocalSettings` (單例模式)  
+**內容**: 純用戶端 UI 偏好
+
+-   `theme`: 主題模式 (light / dark / system)
+-   `language`: 語言設定 (zh-TW / en-US)
+
+**特性**:
+
+-   ✅ 立即生效,無需 API 請求
+-   ✅ 自動儲存到 localStorage
+-   ✅ 單例模式確保全應用共享同一狀態
+-   ✅ 不跨設備同步 (這是預期行為)
+
+#### 2. 後端設定 (Backend API)
+
+**儲存位置**: MongoDB 資料庫  
+**管理**: `useUserConfig` / `useAppConfig`  
+**內容**: 需要跨設備同步的設定
+
+**用戶設定** (`useUserConfig`):
+
+-   `defaultMarket`: 預設市場
+-   `autoExportPdf`: 自動匯出 PDF
+-   `notifications`: 通知設定 (email, browser, analysisComplete, errors)
+
+**應用設定** (`useAppConfig` - Admin Only):
+
+-   `virtualModes`: 虛擬模式開關
+-   `analysisParams`: 分析參數
+-   `dataFormats`: 數據格式
+-   `dataLookback`: 數據回溯設定
+-   `cache`: 快取設定
+
+**特性**:
+
+-   ✅ 跨設備同步
+-   ✅ 需要點擊儲存按鈕
+-   ✅ 支援錯誤處理和重試
+
+### 設定流程
+
+#### 主題切換流程
+
+```
+User selects theme in SettingsPage
+    ↓
+v-model binds to localSettings.theme
+    ↓
+useLocalSettings watch triggers
+    ↓
+Save to localStorage
+    ↓
+useTheme watch triggers
+    ↓
+Apply to DOM (add/remove 'dark' class)
+    ↓
+Toast notification
+```
+
+#### 語言切換流程
+
+```
+User selects language in SettingsPage
+    ↓
+v-model binds to localSettings.language
+    ↓
+useLocalSettings watch triggers
+    ↓
+Save to localStorage
+    ↓
+useLanguage watch triggers
+    ↓
+Update i18n.locale
+    ↓
+UI text updates immediately
+    ↓
+Toast notification
+```
+
+#### 後端設定流程
+
+```
+User modifies settings in SettingsPage
+    ↓
+Click "儲存個人設定" button
+    ↓
+useUserConfig.updateConfig() → PUT /api/user-config
+    ↓
+Backend saves to MongoDB
+    ↓
+Success toast notification
+```
+
+### 為什麼分離設定?
+
+1. **效能**: theme/language 立即可用,無需等待 API
+2. **減少伺服器負擔**: UI 偏好不需要每次都從後端獲取
+3. **更好的 UX**: 主題和語言切換立即生效
+4. **符合最佳實踐**: UI 偏好通常儲存在用戶端
+5. **職責分離**: 本地 UI vs 業務邏輯設定
 
 ## 開發設置
 

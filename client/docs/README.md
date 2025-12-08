@@ -10,6 +10,7 @@
 -   [資料流](./architecture/data-flow.md) - 資料流動方式
 -   [狀態管理](./architecture/state-management.md) - Pinia 狀態管理
 -   [路由系統](./architecture/routing.md) - Vue Router 配置
+-   [SSE 連線管理](./architecture/sse-connection-management.md) - 實時更新連線管理 ⭐ 新功能
 
 ### [功能文檔](./features/)
 
@@ -18,6 +19,7 @@
 -   [認證系統](./features/authentication.md) - 登入、註冊、權限
 -   [分析功能](./features/analysis.md) - 股票分析流程
 -   [股票搜尋](./features/stock-search.md) - 股票搜尋與自動完成
+-   [實時更新](./features/realtime-updates.md) - SSE 實時更新功能 ⭐ 新功能
 -   [API Key 管理](./features/api-key-management.md) - API Key 管理介面 ⭐ 新功能
 -   [設定系統](./features/settings.md) - 應用設定管理
 

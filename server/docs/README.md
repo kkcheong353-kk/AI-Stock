@@ -9,6 +9,7 @@
 -   [架構概覽](./architecture/overview.md) - 後端整體架構
 -   [資料模型](./architecture/data-models.md) - MongoDB 資料模型
 -   [工作流程系統](./architecture/workflow-system.md) - 分析工作流程
+-   [SSE 實作](./architecture/sse-implementation.md) - 實時更新實作架構 ⭐ 新功能
 -   [API Key 系統](./architecture/api-key-system.md) - API Key 管理架構 ⭐ 新功能
 -   [外部整合](./architecture/integrations.md) - 資料供應商整合
 
@@ -19,6 +20,7 @@
 -   [認證系統](./features/authentication.md) - JWT 認證與授權
 -   [分析引擎](./features/analysis-engine.md) - 股票分析引擎
 -   [股票管理](./features/stock-management.md) - 股票資料管理 ⭐ 新功能
+-   [實時更新](./features/realtime-updates.md) - SSE 實時更新功能 ⭐ 新功能
 -   [API Key 管理](./features/api-key-management.md) - 多 Provider API Key 管理 ⭐ 新功能
 -   [配置系統](./features/config-system.md) - 應用配置管理
 -   [快取系統](./features/cache-system.md) - 資料快取機制

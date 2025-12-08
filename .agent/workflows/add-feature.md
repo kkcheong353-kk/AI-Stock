@@ -1,0 +1,158 @@
+---
+description: 新增功能的標準流程
+---
+
+# 新增功能工作流程
+
+## 概述
+
+此 workflow 用於新增新功能到 Trading Agent 專案,確保功能完整且文檔同步更新。
+
+---
+
+## 步驟
+
+### 1. 記錄需求
+
+在 `task.md` 中記錄功能需求:
+
+```markdown
+## 進行中
+
+-   [/] 新增 [功能名稱]
+    -   [ ] 設計資料模型
+    -   [ ] 實作後端 API
+    -   [ ] 實作前端組件
+    -   [ ] 測試功能
+    -   [ ] 更新文檔
+```
+
+### 2. 設計資料模型 (如果需要)
+
+如果功能需要新的資料模型:
+
+-   在 `server/src/models/` 建立新的 Model
+-   定義 Schema 和索引
+-   更新 `server/docs/architecture/data-models.md`
+
+### 3. 實作後端 API (如果需要)
+
+如果功能需要後端 API:
+
+-   在 `server/src/controllers/` 建立 Controller
+-   在 `server/src/routes/` 建立 Route
+-   實作業務邏輯
+-   新增錯誤處理
+
+### 4. 實作前端組件 (如果需要)
+
+如果功能需要前端 UI:
+
+-   在 `client/src/components/` 建立組件
+-   在 `client/src/stores/` 建立或更新 Store (如果需要)
+-   實作 UI 邏輯
+-   整合 API 呼叫
+
+### 5. 測試功能
+
+-   手動測試功能是否正常運作
+-   測試錯誤處理
+-   測試邊界情況
+
+### 6. 更新文檔
+
+根據功能類型更新對應文檔 (見下方檢查清單)
+
+### 7. 提交變更
+
+使用規範的 commit message:
+
+```bash
+feat: [功能描述]
+
+- [變更項目 1]
+- [變更項目 2]
+```
+
+---
+
+## 文檔更新檢查清單
+
+### 如果新增後端 API
+
+-   [ ] 更新 `server/docs/api/[相關檔案].md`
+-   [ ] 如果是新的 API 類別,建立新的 API 文檔檔案
+-   [ ] 更新 `server/docs/api/endpoints.md` (端點總覽)
+
+### 如果新增資料模型
+
+-   [ ] 更新 `server/docs/architecture/data-models.md`
+-   [ ] 說明新模型的用途、Schema 和索引
+
+### 如果新增前端組件
+
+-   [ ] 更新 `client/docs/components/[相關檔案].md`
+-   [ ] 說明組件的用途、Props 和 Emits
+
+### 如果新增重要功能
+
+-   [ ] 在 `server/docs/features/` 或 `client/docs/features/` 建立新的功能文檔
+-   [ ] 更新 `server/docs/README.md` 或 `client/docs/README.md` 的導航
+
+### 如果新增 Store
+
+-   [ ] 更新 `client/docs/architecture/state-management.md`
+
+---
+
+## 範例
+
+### 新增股票收藏功能
+
+**需求**: 使用者可以收藏股票,方便快速查看
+
+**實作步驟**:
+
+1. ✅ 記錄需求到 task.md
+2. ✅ 設計資料模型
+    - 在 User Model 新增 `favorites: string[]` 欄位
+3. ✅ 實作後端 API
+    - `GET /api/favorites` - 取得收藏列表
+    - `POST /api/favorites` - 新增收藏
+    - `DELETE /api/favorites/:ticker` - 刪除收藏
+4. ✅ 實作前端組件
+    - `FavoriteButton.vue` - 收藏按鈕組件
+    - 更新 `authStore` 管理收藏狀態
+5. ✅ 測試功能
+6. ✅ 更新文檔
+    - 更新 `server/docs/architecture/data-models.md` (User Model)
+    - 建立 `server/docs/api/favorites.md`
+    - 更新 `server/docs/api/endpoints.md`
+    - 建立 `client/docs/components/favorite-button.md`
+7. ✅ 提交變更
+
+    ```bash
+    feat: 新增股票收藏功能
+
+    - User Model 新增 favorites 欄位
+    - 實作收藏 API (GET/POST/DELETE)
+    - 新增 FavoriteButton 組件
+    - 更新相關文檔
+    ```
+
+---
+
+## 注意事項
+
+-   確保程式碼符合編碼規範 (TypeScript、Vue 3 Composition API)
+-   註釋使用繁體中文
+-   測試功能完整性
+-   文檔與程式碼保持同步
+
+---
+
+## 相關文檔
+
+-   [一人開發規範](../.agent/standards/solo-dev.md)
+-   [文檔規範](../.agent/standards/documentation.md)
+-   [修復錯誤 Workflow](./fix-bug.md)

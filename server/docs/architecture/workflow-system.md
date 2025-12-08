@@ -443,3 +443,9 @@ MAX_RISK_DEBATE_ROUNDS=1      # 風險辯論回合數
 -   [實時更新](../features/realtime-updates.md) - SSE 實時更新機制
 -   [資料模型](./data-models.md) - AnalysisRequest 和 AnalysisReport 模型
 -   [後端架構概覽](./overview.md) - 整體架構說明
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

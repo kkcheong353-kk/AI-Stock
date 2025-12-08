@@ -19,6 +19,7 @@
 -   [認證系統](./features/authentication.md) - 登入、註冊、權限
 -   [分析功能](./features/analysis.md) - 股票分析流程
 -   [股票搜尋](./features/stock-search.md) - 股票搜尋與自動完成
+-   [股票管理](./features/stock-management.md) - 股票管理介面 ⭐ 新功能
 -   [實時更新](./features/realtime-updates.md) - SSE 實時更新功能 ⭐ 新功能
 -   [API Key 管理](./features/api-key-management.md) - API Key 管理介面 ⭐ 新功能
 -   [設定系統](./features/settings.md) - 應用設定管理
@@ -30,6 +31,7 @@ UI 組件使用說明
 -   [UI 組件](./components/ui-components.md) - 通用 UI 組件
 -   [分析組件](./components/analysis-components.md) - 分析相關組件
 -   [圖表組件](./components/chart-components.md) - 圖表組件
+-   [StockEditDialog](./components/stock-edit-dialog.md) - 股票編輯對話框 ⭐ 新功能
 
 ### [開發指南](./guides/)
 
@@ -59,3 +61,9 @@ UI 組件使用說明
 ## 📝 文檔規範
 
 請參考 [文檔規範](../../.agent/standards/documentation.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

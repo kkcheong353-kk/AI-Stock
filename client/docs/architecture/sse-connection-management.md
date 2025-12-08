@@ -352,3 +352,9 @@ setInterval(() => {
 -   [實時更新功能](../features/realtime-updates.md)
 -   [後端 SSE 實作](../../../server/docs/architecture/sse-implementation.md)
 -   [SSE 實作指南](../../../.agent/instructions/sse-implementation.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

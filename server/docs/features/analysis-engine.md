@@ -534,3 +534,9 @@ DEEP_LLM_MODEL=gpt-4o
 -   [分析 API](../api/analysis.md) - API 端點詳細說明
 -   [資料模型](../architecture/data-models.md) - AnalysisRequest 和 AnalysisReport 模型
 -   [API Key 管理](./api-key-management.md) - API Key 失敗重試機制
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

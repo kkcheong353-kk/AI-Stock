@@ -419,3 +419,9 @@ console.error(`❌ Error:`, error);
 -   [認證系統](../features/authentication.md) - 認證功能說明
 -   [分析引擎](../features/analysis-engine.md) - 分析引擎說明
 -   [快速開始](../guides/getting-started.md) - 環境設置與啟動
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

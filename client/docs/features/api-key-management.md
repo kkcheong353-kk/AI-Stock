@@ -356,3 +356,9 @@ const maskedKey = key.length > 10 ? `${key.substring(0, 4)}...${key.substring(ke
 -   [useAppConfig Composable](file:///e:/Project_Repos/KLab/Projects/TradingAgent/client/src/composables/useAppConfig.ts)
 -   [SettingsPage Component](file:///e:/Project_Repos/KLab/Projects/TradingAgent/client/src/views/SettingsPage.vue)
 -   [Config Types](file:///e:/Project_Repos/KLab/Projects/TradingAgent/client/src/types/config.ts)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

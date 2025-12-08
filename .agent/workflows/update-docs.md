@@ -252,3 +252,9 @@ docs: 更新分析相關文檔
 -   [文檔規範](../.agent/standards/documentation.md)
 -   [一人開發規範](../.agent/standards/solo-dev.md)
 -   [新增功能 Workflow](./add-feature.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

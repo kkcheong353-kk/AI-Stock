@@ -223,3 +223,9 @@ CACHE_USE_PHASE_SEPARATION=true
 -   [API Key 管理](./api-key-management.md) - API Key 管理功能
 -   [AppConfig Model](../architecture/data-models.md#appconfig-model) - 資料模型說明
 -   [UserConfig Model](../architecture/data-models.md#userconfig-model) - 資料模型說明
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

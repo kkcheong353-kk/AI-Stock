@@ -35,3 +35,9 @@
 使用 `useWorkflow` 和 `useUserRequestsStream` composables 接收即時更新。
 
 相關文檔: [實時更新](./realtime-updates.md), [分析 API](../../server/docs/api/analysis.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

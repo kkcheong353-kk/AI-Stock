@@ -489,3 +489,9 @@ function connectSSE(newRequestId: string) {
 ## 記住
 
 **Token 驗證 → EventSourcePolyfill → 智能重連 → 資源清理**
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

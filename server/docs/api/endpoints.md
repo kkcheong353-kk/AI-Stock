@@ -154,3 +154,9 @@ GET /api/analysis/status-stream?requestId=xxx&token=eyJhbGciOiJIUzI1NiIsInR5cCI6
 -   [分析 API](./analysis.md) - 分析端點詳細說明
 -   [股票搜尋 API](./stock-search.md) - 股票搜尋端點詳細說明
 -   [配置 API](./config.md) - 配置端點詳細說明
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

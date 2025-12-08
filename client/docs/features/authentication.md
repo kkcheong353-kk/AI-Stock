@@ -99,3 +99,9 @@ axiosInstance.interceptors.request.use((config) => {
 ```
 
 相關文檔: [認證 API](../api/backend-api.md#認證-api)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

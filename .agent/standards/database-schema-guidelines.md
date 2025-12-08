@@ -512,3 +512,9 @@ export const AnalysisReport = mongoose.model("AnalysisReport", AnalysisReportSch
 -   [Mongoose Documentation](https://mongoosejs.com/docs/guide.html)
 -   [MongoDB Indexing Best Practices](https://www.mongodb.com/docs/manual/indexes/)
 -   專案現有 Models: [`User.ts`](../server/src/models/User.ts), [`AnalysisRequest.ts`](../server/src/models/AnalysisRequest.ts), [`AnalysisReport.ts`](../server/src/models/AnalysisReport.ts)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

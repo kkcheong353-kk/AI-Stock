@@ -356,3 +356,9 @@ AppConfigSchema.index({ "apiKeys.data._id": 1 });
 -   [AppConfig Model](file:///e:/Project_Repos/KLab/Projects/TradingAgent/server/src/models/AppConfig.ts)
 -   [ApiKeyManager Service](file:///e:/Project_Repos/KLab/Projects/TradingAgent/server/src/services/config/ApiKeyManager.ts)
 -   [LLM Configs](file:///e:/Project_Repos/KLab/Projects/TradingAgent/server/src/config/llmConfigs.ts)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

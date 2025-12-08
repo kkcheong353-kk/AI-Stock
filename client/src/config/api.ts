@@ -36,6 +36,8 @@ export const API_ENDPOINTS = {
 
     // Stock Endpoints
     STOCKS_SEARCH: "/api/stocks",
+    STOCK_MANAGEMENT: "/api/stock-management",
+    STOCK_MANAGEMENT_DETAIL: (id: string) => `/api/stock-management/${id}`,
 } as const;
 
 // API 超時設定(毫秒)

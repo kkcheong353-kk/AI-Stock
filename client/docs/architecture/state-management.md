@@ -27,3 +27,9 @@ localStorage.setItem("authToken", token);
 ```
 
 相關文檔: [認證系統](../features/authentication.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

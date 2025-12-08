@@ -116,3 +116,9 @@ curl -X POST http://localhost:3000/api/analysis/analyze \
 
 -   [分析引擎](../features/analysis-engine.md)
 -   [工作流程系統](../architecture/workflow-system.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

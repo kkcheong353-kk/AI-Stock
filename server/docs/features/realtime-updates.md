@@ -490,3 +490,9 @@ res.setHeader("Access-Control-Allow-Origin", process.env.CLIENT_URL);
 -   [SSE 實作架構](../architecture/sse-implementation.md)
 -   [前端實時更新功能](../../../client/docs/features/realtime-updates.md)
 -   [SSE 實作指南](../../../.agent/instructions/sse-implementation.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

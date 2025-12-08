@@ -110,3 +110,9 @@ const applyTheme = (dark: boolean) => {
 2. **避免直接操作 DOM**: 不要在其他地方直接添加/移除 `dark` class
 3. **主題設定儲存**: 使用 `useLocalSettings` 管理主題設定,儲存在 localStorage
 4. **響應式更新**: 依賴 `useTheme` 的 `isDark` computed 來響應主題變化
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

@@ -52,3 +52,9 @@ const handleClick = (value: string) => {
 ```
 
 相關文檔: [編碼規範](./coding-standards.md), [UI 組件](../components/ui-components.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

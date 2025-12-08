@@ -502,3 +502,9 @@ export async function startAnalysis(params: { userId: string; ticker: string; da
 ## 記住
 
 **Controller 捕獲 → Service 拋出 → 中介軟體統一處理**
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

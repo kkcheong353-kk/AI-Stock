@@ -33,6 +33,7 @@ API 端點說明
 -   [認證 API](./api/authentication.md) - 認證相關 API
 -   [分析 API](./api/analysis.md) - 分析相關 API
 -   [股票搜尋 API](./api/stock-search.md) - 股票搜尋 API ⭐ 新功能
+-   [股票管理 API](./api/stock-management.md) - 股票管理 API ⭐ 新功能
 -   [配置 API](./api/config.md) - 配置管理 API
 
 ### [開發指南](./guides/)
@@ -66,3 +67,9 @@ API 端點說明
 ## 📝 文檔規範
 
 請參考 [文檔規範](../../.agent/standards/documentation.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

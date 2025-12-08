@@ -48,3 +48,9 @@ Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
 **資料來源**: Alpha Vantage SYMBOL_SEARCH API
 
 相關文檔: [股票管理](../features/stock-management.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

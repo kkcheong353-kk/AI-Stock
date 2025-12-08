@@ -1,18 +1,42 @@
-# 股票管理
+# 股票管理系統 (Stock Management System)
 
-## 概述
+## 功能概述
 
-Trading Agent 的股票管理系統提供股票搜尋和自動完成功能,支援多個市場 (美股、台股、港股) 的股票查詢。系統整合 Alpha Vantage API,提供即時的股票資訊和搜尋建議。
+股票管理系統提供完整的股票資料管理功能,包括本地資料庫快取、外部 API 整合、以及混合搜尋策略,為分析功能提供高效的股票資料查詢服務。
 
 ## 核心功能
 
-### 股票搜尋
+### 1. 股票資料管理
 
-使用者可以透過股票代碼或公司名稱搜尋股票:
+-   **CRUD 操作**: 支援股票的新增、查詢、更新、刪除
+-   **批量導入**: 透過 seed script 批量導入常用股票
+-   **狀態管理**: 追蹤股票啟用狀態、下市狀態
 
-**API 端點**: `GET /api/stock/search?query=AAPL`
+### 2. 混合搜尋策略
 
-**回應範例**:
+系統採用三層搜尋策略:
+
+1. **本地資料庫優先**: 先從 MongoDB 搜尋已快取的股票
+2. **Alpha Vantage API**: 若本地無結果,查詢 Alpha Vantage
+3. **Yahoo Finance API**: 作為備用資料來源
+
+搜尋結果會自動儲存到本地資料庫,提升後續查詢效率。
+
+### 3. 使用統計
+
+-   **搜尋計數**: 記錄股票被搜尋次數
+-   **分析計數**: 記錄股票被分析次數
+-   **熱門排序**: 根據使用頻率優化搜尋結果排序
+
+## 後端 API
+
+### 搜尋 API
+
+```http
+GET /api/stocks?q=AAPL&market=US
+```
+
+**回應**:
 
 ```json
 {
@@ -21,136 +45,107 @@ Trading Agent 的股票管理系統提供股票搜尋和自動完成功能,支�
         {
             "symbol": "AAPL",
             "name": "Apple Inc.",
-            "type": "Equity",
-            "region": "United States",
-            "marketOpen": "09:30",
-            "marketClose": "16:00",
-            "timezone": "UTC-04",
-            "currency": "USD",
-            "matchScore": "1.0000"
+            "market": "US",
+            "type": "equity",
+            "currency": "USD"
         }
     ]
 }
 ```
 
-### 自動完成
+### 管理 API
 
-前端使用 `StockSearchInput` 組件提供自動完成功能,當使用者輸入時即時顯示搜尋建議。
+詳見 [Stock Management API 文檔](../api/stock-management.md)
 
-## 資料來源
+## 資料模型
 
-### Alpha Vantage Integration
-
-系統使用 Alpha Vantage 的 `SYMBOL_SEARCH` API:
+### Stock Schema
 
 ```typescript
-// server/src/integrations/alpha_vantage/alpha_vantage_stock.ts
-
-export async function searchSymbol(query: string): Promise<any[]> {
-    const apiKey = await ApiKeyManager.getKey("alpha_vantage");
-
-    const url = `https://www.alphavantage.co/query?function=SYMBOL_SEARCH&keywords=${encodeURIComponent(query)}&apikey=${apiKey}`;
-
-    const response = await axios.get(url);
-    return response.data.bestMatches || [];
+{
+    symbol: string; // 股票代碼 (唯一)
+    name: string; // 公司名稱
+    market: MarketType; // 市場 (US/HK/CN)
+    exchange: string; // 交易所
+    currency: string; // 貨幣
+    type: string; // 類型 (stock/etf/index)
+    isActive: boolean; // 啟用狀態
+    searchCount: number; // 搜尋次數
+    analysisCount: number; // 分析次數
 }
 ```
 
-### 快取機制
+詳見 [Data Models 文檔](../architecture/data-models.md#stock-model)
 
-搜尋結果會快取 24 小時,減少 API 呼叫次數:
+## 配置選項
+
+### 環境變數
+
+| 變數                    | 說明                   | 預設值 |
+| ----------------------- | ---------------------- | ------ |
+| `ALPHA_VANTAGE_API_KEY` | Alpha Vantage API 金鑰 | -      |
+
+## 使用方式
+
+### 搜尋股票
 
 ```typescript
-// server/src/routes/stockSearch.ts
+import { searchStocks } from "@/services/stockSearch";
 
-router.get("/search", authenticate, async (req, res) => {
-    const { query } = req.query;
+const results = await searchStocks("AAPL", { marketType: "US" });
+```
 
-    // 檢查快取
-    const cacheKey = `stock_search_${query}`;
-    const cached = await cache.get(cacheKey);
+### 管理股票
 
-    if (cached) {
-        return res.json({ success: true, data: cached });
-    }
+```typescript
+import { stockManagementService } from "@/services/stockManagement";
 
-    // 呼叫 API
-    const results = await searchSymbol(query as string);
-
-    // 快取結果 (24 小時)
-    await cache.set(cacheKey, results, 86400);
-
-    res.json({ success: true, data: results });
+// 新增股票
+const stock = await stockManagementService.createStock({
+    symbol: "TSLA",
+    name: "Tesla Inc.",
+    market: "US",
 });
+
+// 查詢股票
+const stocks = await stockManagementService.listStocks(
+    {
+        market: "US",
+        isActive: true,
+    },
+    1,
+    20
+);
 ```
 
-## 市場支援
+## 效能優化
 
-系統支援以下市場:
+### 資料庫索引
 
-| 市場 | MarketType | 時區                      | 交易時間      |
-| ---- | ---------- | ------------------------- | ------------- |
-| 美股 | `US`       | UTC-4 (EDT) / UTC-5 (EST) | 09:30 - 16:00 |
-| 台股 | `TW`       | UTC+8                     | 09:00 - 13:30 |
-| 港股 | `HK`       | UTC+8                     | 09:30 - 16:00 |
+-   `symbol` 欄位建立唯一索引
+-   `market + symbol` 複合唯一索引
+-   `market + isActive + searchCount` 複合索引 (搜尋優化)
+-   `name + nameZh` 全文搜尋索引
 
-## 前端整合
+### 快取策略
 
-### StockSearchInput 組件
+-   外部 API 查詢結果自動快取到本地
+-   熱門股票優先顯示 (根據 `searchCount` 排序)
 
-```vue
-<!-- client/src/components/ui/StockSearchInput.vue -->
+## 注意事項
 
-<template>
-    <AutoComplete v-model="selectedStock" :suggestions="suggestions" @complete="searchStocks" placeholder="搜尋股票代碼或名稱" />
-</template>
-
-<script setup lang="ts">
-import { ref } from "vue";
-import { useStockSearch } from "@/composables/useStockSearch";
-
-const { searchStocks, suggestions } = useStockSearch();
-const selectedStock = ref(null);
-</script>
-```
-
-### useStockSearch Composable
-
-```typescript
-// client/src/composables/useStockSearch.ts
-
-export function useStockSearch() {
-    const suggestions = ref<StockSearchResult[]>([]);
-
-    const searchStocks = async (event: { query: string }) => {
-        if (event.query.length < 1) {
-            suggestions.value = [];
-            return;
-        }
-
-        const response = await api.get(`/stock/search?query=${event.query}`);
-        suggestions.value = response.data.data;
-    };
-
-    return { searchStocks, suggestions };
-}
-```
-
-## API 端點
-
-| 端點                | 方法 | 說明     | 認證 |
-| ------------------- | ---- | -------- | ---- |
-| `/api/stock/search` | GET  | 搜尋股票 | ✅   |
-
-**查詢參數**:
-
--   `query` (string, required): 搜尋關鍵字 (股票代碼或公司名稱)
-
-詳細 API 文檔請參考 [股票搜尋 API](../api/stock-search.md)
+-   Alpha Vantage API 有每日請求限制 (免費版 500 次/日)
+-   股票代碼需標準化 (例如香港股票: `0700.HK`)
+-   刪除股票不會影響已存在的分析記錄
 
 ## 相關文檔
 
--   [股票搜尋 API](../api/stock-search.md) - API 端點詳細說明
--   [Alpha Vantage 整合](../architecture/integrations.md#alpha-vantage) - 資料供應商整合
--   [StockSearchInput 組件](../../client/docs/components/ui-components.md#stocksearchinput) - 前端組件說明
--   [快取系統](./cache-system.md) - 快取機制說明
+-   [Stock Management API](../api/stock-management.md)
+-   [Data Models](../architecture/data-models.md)
+-   [External Integrations](../architecture/external-integrations.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

@@ -267,3 +267,9 @@ npx ts-node --transpile-only server/scripts/migrate-api-keys.ts
 -   [API Key 系統架構](../architecture/api-key-system.md)
 -   [AppConfig API](../api/app-config.md)
 -   [設定頁面組件](../../../client/docs/components/settings-page.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

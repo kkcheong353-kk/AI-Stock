@@ -238,3 +238,9 @@ Get-ChildItem -Path cache -Recurse | Measure-Object -Property Length -Sum
 -   [資料來源策略](../design/data-source-strategy.md) - 資料來源整合策略
 -   [配置系統](./config-system.md) - CACHE_USE_PHASE_SEPARATION 配置
 -   [AnalysisReport Model](../architecture/data-models.md#analysisreport-model) - 報告資料模型
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

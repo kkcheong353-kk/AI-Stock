@@ -156,3 +156,9 @@ feat: [功能描述]
 -   [一人開發規範](../.agent/standards/solo-dev.md)
 -   [文檔規範](../.agent/standards/documentation.md)
 -   [修復錯誤 Workflow](./fix-bug.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

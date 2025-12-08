@@ -398,3 +398,9 @@ console.log(`📤 Broadcasting update to ${listenerCount} clients`);
 -   [實時更新功能](../features/realtime-updates.md)
 -   [前端 SSE 連線管理](../../../client/docs/architecture/sse-connection-management.md)
 -   [SSE 實作指南](../../../.agent/instructions/sse-implementation.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

@@ -204,3 +204,9 @@ mongodump --db trading-agent --out /backup/mongodb_$DATE
 
 -   [快速開始](./getting-started.md)
 -   [後端架構概覽](../architecture/overview.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

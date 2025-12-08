@@ -470,3 +470,9 @@ export class NotFoundError extends Error {
 -   [User Model](../architecture/data-models.md#user-model) - 資料模型詳細說明
 -   [JWT Utils](file:///e:/Project_Repos/KLab/Projects/TradingAgent/server/src/utils/jwtUtils.ts) - JWT 工具函式
 -   [Email Service](file:///e:/Project_Repos/KLab/Projects/TradingAgent/server/src/services/emailService.ts) - Email 服務實作
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

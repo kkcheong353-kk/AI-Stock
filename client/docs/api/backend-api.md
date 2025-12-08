@@ -49,3 +49,9 @@ axiosInstance.interceptors.response.use(
 -   [配置 API](../../server/docs/api/config.md)
 
 相關文檔: [API 端點總覽](../../server/docs/api/endpoints.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

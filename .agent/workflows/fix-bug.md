@@ -218,3 +218,9 @@ fix: 修復 SSE 連線在 Token 過期後不會重連的問題
 -   [一人開發規範](../.agent/standards/solo-dev.md)
 -   [新增功能 Workflow](./add-feature.md)
 -   [更新文檔 Workflow](./update-docs.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

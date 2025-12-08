@@ -319,3 +319,9 @@ watch(
 -   [SSE 連線管理架構](../architecture/sse-connection-management.md)
 -   [後端 SSE 實作](../../../server/docs/features/realtime-updates.md)
 -   [SSE 實作指南](../../../.agent/instructions/sse-implementation.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

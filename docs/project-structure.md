@@ -166,3 +166,9 @@ npm start        # http://localhost:3000
 -   [後端架構](../server/ARCHITECTURE.md)
 -   [開發流程](./development-workflow.md)
 -   [部署指南](./deployment.md)
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

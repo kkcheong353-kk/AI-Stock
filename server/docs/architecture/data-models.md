@@ -2,7 +2,7 @@
 
 ## 概述
 
-Trading Agent 使用 MongoDB 作為主要資料庫,透過 Mongoose ODM 定義資料模型。系統包含 5 個核心資料模型:User、AnalysisRequest、AnalysisReport、AppConfig 和 UserConfig。
+Trading Agent 使用 MongoDB 作為主要資料庫,透過 Mongoose ODM 定義資料模型。系統包含 6 個核心資料模型:User、AnalysisRequest、AnalysisReport、AppConfig、UserConfig 和 Stock。
 
 ## User Model
 
@@ -259,6 +259,89 @@ interface ApiKeyConfig {
 
 -   `userId`: 唯一索引
 
+## Stock Model
+
+### 用途
+
+儲存股票基本資訊、市場數據和使用統計,支援本地快取和搜尋優化。
+
+### Schema 定義
+
+```typescript
+// server/src/models/Stock.ts
+
+export interface IStock extends Document {
+    // 基本資訊
+    symbol: string; // 股票代碼 (標準化格式)
+    name: string; // 公司名稱
+    nameEn?: string; // 英文名稱
+    nameZh?: string; // 中文名稱
+    market: MarketType; // 市場類型 (US, HK, CN)
+
+    // 市場數據
+    exchange: string; // 交易所 (NASDAQ, NYSE, HKEX, etc.)
+    currency: string; // 交易貨幣 (USD, HKD, CNY)
+    type: string; // 證券類型 (stock, etf, index, fund)
+
+    // 元數據
+    metadata?: {
+        sector?: string; // 產業類別
+        industry?: string; // 行業
+        country?: string; // 國家
+        marketCap?: number; // 市值
+        description?: string; // 公司簡介
+    };
+
+    // 搜尋優化
+    searchTerms: string[]; // 搜尋關鍵字
+    aliases: string[]; // 別名
+
+    // 狀態管理
+    isActive: boolean; // 是否啟用
+    isDelisted: boolean; // 是否已下市
+    delistedDate?: Date; // 下市日期
+
+    // 資料來源
+    dataSource: string; // 資料來源 (yfinance, alpha_vantage, manual)
+    lastSyncedAt?: Date; // 最後同步時間
+    syncStatus?: "success" | "failed" | "pending";
+
+    // 使用統計
+    searchCount: number; // 被搜尋次數
+    analysisCount: number; // 被分析次數
+    lastSearchedAt?: Date; // 最後被搜尋時間
+    lastAnalyzedAt?: Date; // 最後被分析時間
+
+    createdAt: Date;
+    updatedAt: Date;
+}
+```
+
+### 索引
+
+-   `symbol`: 索引
+-   `market`: 索引
+-   `isActive`: 索引
+-   `type`: 索引
+-   `{ market: 1, symbol: 1 }`: 複合唯一索引
+-   `{ market: 1, isActive: 1, searchCount: -1 }`: 複合索引 (搜尋優化)
+-   `{ syncStatus: 1, lastSyncedAt: 1 }`: 複合索引 (同步狀態查詢)
+-   `{ name: "text", nameZh: "text" }`: 全文搜尋索引
+
+### 方法
+
+**Instance Methods**:
+
+-   `incrementSearchCount()`: 增加搜尋計數
+-   `incrementAnalysisCount()`: 增加分析計數
+-   `markAsDelisted(date?: Date)`: 標記為已下市
+
+**Static Methods**:
+
+-   `search(query: string, market?: MarketType, limit?: number)`: 智能搜尋股票
+-   `getPopular(market?: MarketType, limit?: number)`: 獲取熱門股票
+-   `updateSyncStatus(symbols: string[], status, error?)`: 批量更新同步狀態
+
 ## 資料關聯
 
 ```mermaid
@@ -316,3 +399,9 @@ const requests = await AnalysisRequest.find({
 -   [分析引擎](../features/analysis-engine.md) - AnalysisRequest 和 AnalysisReport 使用說明
 -   [配置系統](../features/config-system.md) - AppConfig 和 UserConfig 使用說明
 -   [後端架構概覽](./overview.md) - 整體架構說明
+
+## 版本歷史
+
+| 版本 | 日期 | 說明 | 作者 |
+|------|------|------|------|
+| 1.0 | 2025-12-09 | 初始版本 | - |

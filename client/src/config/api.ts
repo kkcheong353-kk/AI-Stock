@@ -33,6 +33,9 @@ export const API_ENDPOINTS = {
     APP_CONFIG_API_KEYS: "/api/app-config/api-keys",
     APP_CONFIG_RESET: "/api/app-config/reset",
     USER_CONFIG: "/api/user-config",
+
+    // Stock Endpoints
+    STOCKS_SEARCH: "/api/stocks",
 } as const;
 
 // API 超時設定(毫秒)

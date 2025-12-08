@@ -1,6 +1,6 @@
 // Import functions from specialized modules
 import { registerVendor } from "../common/interface";
-import { getStock } from "./alpha_vantage_stock";
+import { getStock, searchStocks } from "./alpha_vantage_stock";
 import { getIndicator } from "./alpha_vantage_indicator";
 import { getFundamentals, getBalanceSheet, getCashflow, getIncomeStatement } from "./alpha_vantage_fundamentals";
 import { getNews, getGlobalNews, getInsiderTransactions } from "./alpha_vantage_news";
@@ -9,6 +9,7 @@ import { getNews, getGlobalNews, getInsiderTransactions } from "./alpha_vantage_
 console.log("🔌 Registering Alpha Vantage integration...");
 
 registerVendor("alpha_vantage", "get_stock_data", getStock);
+registerVendor("alpha_vantage", "search_stocks", searchStocks); // Newly added
 registerVendor("alpha_vantage", "get_indicators", getIndicator);
 registerVendor("alpha_vantage", "get_fundamentals", getFundamentals);
 registerVendor("alpha_vantage", "get_balance_sheet", getBalanceSheet);
@@ -21,4 +22,4 @@ registerVendor("alpha_vantage", "get_insider_transactions", getInsiderTransactio
 console.log("✅ Alpha Vantage integration registered");
 
 // Export for direct use if needed
-export { getStock, getIndicator, getFundamentals, getBalanceSheet, getCashflow, getIncomeStatement, getNews, getGlobalNews, getInsiderTransactions };
+export { getStock, searchStocks, getIndicator, getFundamentals, getBalanceSheet, getCashflow, getIncomeStatement, getNews, getGlobalNews, getInsiderTransactions };

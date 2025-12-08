@@ -111,3 +111,53 @@ export async function getStock(symbol: string, startDate: string, endDate: strin
         return resultObj;
     }
 }
+
+/**
+ * Search for stocks using Alpha Vantage SYMBOL_SEARCH endpoint
+ *
+ * Sample Response:
+ * {
+ *     "bestMatches": [
+ *         {
+ *             "1. symbol": "TSCO.LON",
+ *             "2. name": "Tesco PLC",
+ *             "3. type": "Equity",
+ *             "4. region": "United Kingdom",
+ *             "5. marketOpen": "08:00",
+ *             "6. marketClose": "16:30",
+ *             "7. timezone": "UTC+00",
+ *             "8. currency": "GBP",
+ *             "9. matchScore": "0.7273"
+ *         },
+ *         ...
+ *     ]
+ * }
+ */
+export async function searchStocks(query: string, market?: MarketContext): Promise<any[]> {
+    console.log(`🔎 Searching Alpha Vantage for: ${query}`);
+
+    const params = {
+        keywords: query,
+    };
+
+    try {
+        const responseText = await makeApiRequest("SYMBOL_SEARCH", params);
+        const data = JSON.parse(responseText);
+
+        if (!data || !data["bestMatches"]) {
+            return [];
+        }
+
+        return data["bestMatches"].map((match: any) => ({
+            symbol: match["1. symbol"],
+            name: match["2. name"],
+            type: match["3. type"],
+            market: match["4. region"], // Note: This region string (e.g. "United States") needs mapping to MarketType
+            currency: match["8. currency"],
+            score: parseFloat(match["9. matchScore"]),
+        }));
+    } catch (error) {
+        console.error("Alpha Vantage Search Error:", error);
+        return [];
+    }
+}

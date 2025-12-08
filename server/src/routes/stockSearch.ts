@@ -26,10 +26,16 @@ router.get("/", async (req, res) => {
         }
 
         const results = await searchStocks(query, market);
-        res.json(results);
-    } catch (error) {
+        res.json({
+            success: true,
+            data: results,
+        });
+    } catch (error: any) {
         console.error("API Error searching stocks:", error);
-        res.status(500).json({ error: "Internal server error" });
+        res.status(500).json({
+            success: false,
+            error: error.message || "Internal server error",
+        });
     }
 });
 

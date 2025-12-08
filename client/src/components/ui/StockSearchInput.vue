@@ -1,7 +1,13 @@
 <template>
   <div class="relative w-full">
     <div class="relative">
-      <input type="text" v-model="searchQuery" @input="handleInput" @focus="showResults = true" @blur="handleBlur"
+      <input type="text" v-model="searchQuery" 
+        @input="handleInput" 
+        @focus="showResults = true" 
+        @blur="handleBlur"
+        @keydown.down.prevent="navigateResults('down')"
+        @keydown.up.prevent="navigateResults('up')"
+        @keydown.enter.prevent="selectHighlighted"
         class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
         :placeholder="placeholder" :disabled="loading" />
       <div v-if="loading" class="absolute right-3 top-1/2 transform -translate-y-1/2">
@@ -21,13 +27,14 @@
         {{ error }}
       </div>
       <ul v-else>
-        <li v-for="result in results" :key="result.symbol" @mousedown="selectResult(result)"
-          class="px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer flex justify-between items-center">
+        <li v-for="(result, index) in results" :key="result.symbol" @mousedown="selectResult(result)"
+          class="px-4 py-2 cursor-pointer flex justify-between items-center transition-colors duration-150"
+          :class="{'bg-blue-50 dark:bg-blue-900/30': index === highlightedIndex, 'hover:bg-gray-100 dark:hover:bg-gray-700': index !== highlightedIndex}">
           <div>
             <span class="font-medium text-gray-900 dark:text-gray-100">{{ result.symbol }}</span>
             <span class="ml-2 text-sm text-gray-500 dark:text-gray-400">{{ result.name }}</span>
           </div>
-          <div class="text-xs text-gray-400 dark:text-gray-500">
+          <div class="text-xs text-gray-400 dark:text-gray-500 font-mono">
             {{ result.market }}
           </div>
         </li>
@@ -38,15 +45,8 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { useDebounceFn } from '@vueuse/core';
-
-interface StockSearchResult {
-  symbol: string;
-  name: string;
-  market: string;
-  type: string;
-  currency?: string;
-}
+import { useStockSearch } from '@/composables/useStockSearch';
+import type { StockSearchResult } from '@/composables/useStockSearch';
 
 const props = defineProps<{
   modelValue?: string;
@@ -60,47 +60,41 @@ const emit = defineEmits<{
 }>();
 
 const searchQuery = ref(props.modelValue || '');
-const results = ref<StockSearchResult[]>([]);
-const loading = ref(false);
 const showResults = ref(false);
-const error = ref<string | null>(null);
+const highlightedIndex = ref(-1);
 
-const searchStocks = async (query: string) => {
-  if (!query || query.length < 2) {
-    results.value = [];
-    return;
+const { results, loading, error, searchStocks } = useStockSearch();
+
+// Watch for external model value changes
+watch(() => props.modelValue, (newVal) => {
+  if (newVal !== searchQuery.value) {
+    searchQuery.value = newVal || '';
   }
+});
 
-  loading.value = true;
-  error.value = null;
-
-  try {
-    const params = new URLSearchParams({ q: query });
-    if (props.market) {
-      params.append('market', props.market);
-    }
-
-    const response = await fetch(`http://localhost:3000/api/stocks?${params.toString()}`);
-    if (!response.ok) {
-      throw new Error('Failed to fetch stock data');
-    }
-
-    const data = await response.json();
-    results.value = data;
-  } catch (e) {
-    console.error('Search error:', e);
-    error.value = 'Failed to search stocks';
-    results.value = [];
-  } finally {
-    loading.value = false;
+// Watch input changes
+watch(searchQuery, (newVal) => {
+  if (newVal !== props.modelValue) {
+      emit('update:modelValue', newVal);
   }
-};
+  searchStocks(newVal, props.market);
+  highlightedIndex.value = -1;
+});
 
-const debouncedSearch = useDebounceFn(searchStocks, 300);
+// Watch results to reset highlight
+watch(results, () => {
+    highlightedIndex.value = -1;
+});
 
 const handleInput = () => {
-  emit('update:modelValue', searchQuery.value);
-  debouncedSearch(searchQuery.value);
+  showResults.value = true;
+};
+
+const handleBlur = () => {
+  // Delay hiding results to allow click event to register
+  setTimeout(() => {
+    showResults.value = false;
+  }, 200);
 };
 
 const selectResult = (result: StockSearchResult) => {
@@ -110,16 +104,23 @@ const selectResult = (result: StockSearchResult) => {
   showResults.value = false;
 };
 
-const handleBlur = () => {
-  // Delay hiding results to allow click event to fire
-  setTimeout(() => {
-    showResults.value = false;
-  }, 200);
+// Keyboard navigation
+const navigateResults = (direction: 'up' | 'down') => {
+    if (!showResults.value || results.value.length === 0) return;
+
+    if (direction === 'down') {
+        highlightedIndex.value = (highlightedIndex.value + 1) % results.value.length;
+    } else {
+        highlightedIndex.value = (highlightedIndex.value - 1 + results.value.length) % results.value.length;
+    }
 };
 
-watch(() => props.modelValue, (newValue) => {
-  if (newValue !== searchQuery.value) {
-    searchQuery.value = newValue || '';
-  }
-});
+const selectHighlighted = () => {
+    if (highlightedIndex.value >= 0 && highlightedIndex.value < results.value.length) {
+        const result = results.value[highlightedIndex.value];
+        if (result) {
+            selectResult(result);
+        }
+    }
+};
 </script>

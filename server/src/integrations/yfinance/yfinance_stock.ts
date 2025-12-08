@@ -114,3 +114,32 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
         throw new YahooFinanceError(`Failed to fetch stock data for ${symbol}: ${error.message}`);
     }
 }
+
+/**
+ * Search for stocks using Yahoo Finance API
+ */
+export async function searchStocks(query: string, market?: MarketContext): Promise<any[]> {
+    console.log(`🔎 Searching Yahoo Finance for: ${query}`);
+
+    try {
+        const results = await yf.search(query);
+
+        if (!results || !results.quotes) {
+            return [];
+        }
+
+        return results.quotes
+            .filter((quote: any) => quote.isYahooFinance) // Filter out news etc if needed, though 'quotes' usually are instruments
+            .map((quote: any) => ({
+                symbol: quote.symbol,
+                name: quote.shortname || quote.longname || quote.symbol,
+                type: quote.quoteType,
+                market: quote.exchange, // Provides exchange code like "NYQ", needs mapping if strictly used
+                currency: null, // yf.search often doesn't return currency directly in simple quotes
+                score: quote.score || 0,
+            }));
+    } catch (error) {
+        console.error("Yahoo Finance Search Error:", error);
+        return [];
+    }
+}

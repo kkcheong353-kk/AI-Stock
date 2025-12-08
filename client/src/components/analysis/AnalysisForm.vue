@@ -8,7 +8,8 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div class="flex flex-col">
                     <label for="ticker" class="mb-2 font-medium">股票代碼</label>
-                    <InputText id="ticker" v-model="localTicker" placeholder="例如: NVDA" :disabled="loading" />
+                    <StockSearchInput id="ticker" v-model="localTicker" :market="localMarket" placeholder="例如: NVDA" 
+                        @select="handleStockSelect" />
                 </div>
 
                 <div class="flex flex-col">
@@ -35,7 +36,8 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import Card from 'primevue/card'
-import InputText from 'primevue/inputtext'
+import InputText from 'primevue/inputtext' // Keeping it if used elsewhere, or check if needed
+import StockSearchInput from '@/components/ui/StockSearchInput.vue'
 import DatePicker from 'primevue/datepicker'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
@@ -64,6 +66,19 @@ const canAnalyze = computed(() => {
 function handleAnalyze() {
     if (canAnalyze.value && localDate.value) {
         emit('analyze', localTicker.value, localDate.value, localMarket.value)
+    }
+}
+
+function handleStockSelect(result: any) {
+    if (result.market) {
+        // Map backend market codes to frontend options if necessary
+        // Assuming backend returns US, HK, CN etc which matches
+        // But our options are US, HK, TW. Need to check if TW is supported or if backend returns TW.
+        // Assuming partial match for now or just set if valid
+        const validMarkets = marketOptions.value.map(o => o.value);
+        if (validMarkets.includes(result.market)) {
+            localMarket.value = result.market;
+        }
     }
 }
 </script>

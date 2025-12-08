@@ -6,6 +6,7 @@ export const AnalysisRequestSchema = new mongoose.Schema(
         requestId: { type: String, required: true, unique: true },
         userId: { type: Schema.Types.ObjectId, ref: "User", index: true },
         ticker: { type: String, required: true, index: true },
+        stockId: { type: Schema.Types.ObjectId, ref: "Stock", index: true }, // Link to Stock model
         date: { type: Date, required: true },
         tradingDate: { type: Date, required: true }, // Standardized Date (UTC 00:00:00)
         tradingDateStr: { type: String, required: true }, // Standardized YYYY-MM-DD

@@ -281,6 +281,10 @@ watch(
 **功能**:
 
 -   管理虛擬模式、分析參數、數據格式等
+-   **API Key 管理**:
+    -   LLM Keys - 支援多 Provider (Google, DeepSeek, OpenAI, Anthropic)
+    -   Data Keys - 市場數據供應商 (Alpha Vantage, Yahoo Finance)
+    -   提供新增、編輯、刪除、啟用/停用 API Key 功能
 -   只有管理員可以修改
 
 #### useUserConfig.ts
@@ -388,14 +392,82 @@ export interface IUserConfig {
 // App Config (Backend API - Admin Only)
 export interface IAppConfig {
     virtualModes: {
-        /* ... */
+        market: boolean;
+        news: boolean;
+        fundamentals: boolean;
+        bull: boolean;
+        bear: boolean;
+        neutral: boolean;
+        risky: boolean;
+        safe: boolean;
+        researchManager: boolean;
+        riskJudge: boolean;
+        trader: boolean;
     };
-    analysisParams: { maxDebateRounds: number };
-    dataFormats: { stock: string; indicator: string };
-    dataLookback: {
-        /* ... */
+    analysisParams: {
+        maxDebateRounds: number;
+        maxRiskDebateRounds: number;
+        marketDataLookbackMonths: number;
+        companyNewsLookbackDays: number;
+        globalNewsLookbackDays: number;
+        googleNewsMaxPages: number;
     };
-    cache: { apiExpiryMs: number };
+    dataFormats: {
+        stock: string;
+        indicator: string;
+        news: string;
+        fundamentals: string;
+    };
+    cacheSettings: {
+        apiCacheExpiryMs: number;
+        usePhaseSeparation: boolean;
+    };
+    llmRoleDefaults: {
+        quick: { temperature: number; maxOutputTokens: number };
+        deep: { temperature: number; maxOutputTokens: number };
+    };
+    apiKeys: {
+        llm: ILLMApiKeyConfig[];
+        data: IDataApiKeyConfig[];
+    };
+    serverSettings: {
+        alphaApiBaseUrl: string;
+    };
+    version: number;
+}
+
+// LLM API Key Configuration
+export interface ILLMApiKeyConfig {
+    _id?: string;
+    key: string;
+    provider: "google" | "deepseek" | "openai" | "anthropic";
+    model: string;
+    llmConfig?: {
+        temperature?: number;
+        maxOutputTokens?: number;
+    };
+    roles: ("quick" | "deep")[];
+    isActive: boolean;
+    usageCount: number;
+    dailyLimit?: number;
+    lastUsedAt?: Date;
+    lastResetAt?: Date;
+    errorCount: number;
+    notes?: string;
+}
+
+// Data API Key Configuration
+export interface IDataApiKeyConfig {
+    _id?: string;
+    key: string;
+    provider: "alphaVantage" | "yahooFinance";
+    isActive: boolean;
+    usageCount: number;
+    dailyLimit?: number;
+    lastUsedAt?: Date;
+    lastResetAt?: Date;
+    errorCount: number;
+    notes?: string;
 }
 ```
 

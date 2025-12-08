@@ -423,9 +423,11 @@ npm start
 
 **配置項目**:
 
--   **API Keys**: Alpha Vantage, Google News 等外部服務密鑰
--   **LLM 設定**: 模型選擇、參數配置
--   **系統參數**: 快取設定、超時時間等
+-   **API Keys**:
+    -   LLM Keys - 支援多 Provider (Google, DeepSeek, OpenAI, Anthropic)
+    -   Data Keys - 市場數據供應商 (Alpha Vantage, Yahoo Finance)
+-   **LLM 設定**: Role 預設參數 (quick/deep)、模型配置
+-   **系統參數**: 快取設定、分析參數、虛擬模式等
 
 **存儲**: MongoDB `AppConfig` Collection (單例模式)
 
@@ -459,20 +461,94 @@ npm start
 
 ### API Key 管理
 
-**ApiKeyManager** 提供統一的 API Key 管理:
+**ApiKeyManager** 提供統一的 API Key 管理，支援多 Provider 和角色導向的 Key 選擇：
+
+#### 架構流程圖
+
+```mermaid
+graph TD
+    A[createQuickThinkingLLM] --> B[ApiKeyManager.getNextLLMKey role=quick]
+    C[createDeepThinkingLLM] --> D[ApiKeyManager.getNextLLMKey role=deep]
+
+    B --> E{篩選 Keys}
+    D --> E
+
+    E --> F[roles 包含 quick/deep]
+    E --> G[isActive = true]
+    E --> H[errorCount < 5]
+    E --> I[未超過 dailyLimit]
+
+    F & G & H & I --> J[Round-robin 選擇]
+
+    J --> K[回傳 Key + Provider + Model + 參數]
+
+    K --> L[LLMProviderFactory.createInstance]
+
+    L --> M{Provider?}
+    M -->|google| N[ChatGoogleGenerativeAI]
+    M -->|deepseek| O[ChatOpenAI + baseURL]
+    M -->|openai| P[ChatOpenAI]
+```
+
+#### 架構設計
+
+**雙層 Key 結構**:
+
+-   **LLM Keys** (`apiKeys.llm[]`) - 支援多個 AI 模型供應商
+    -   Provider: `google`, `deepseek`, `openai`, `anthropic`
+    -   Model: 每個 Key 可指定不同的模型 (如 `gemini-2.0-flash-exp`)
+    -   Roles: 支援 `quick` (快速思考) 和 `deep` (深度思考) 角色分配
+    -   LLM Config: 可自訂 `temperature`, `maxOutputTokens` 等參數
+-   **Data Keys** (`apiKeys.data[]`) - 市場數據供應商
+    -   Provider: `alphaVantage`, `yahooFinance`
+    -   簡化結構，專注於數據獲取
+
+#### 核心功能
 
 ```typescript
-// 從 AppConfig 或環境變數獲取 API Key
-const apiKey = await ApiKeyManager.getApiKey("ALPHA_VANTAGE");
+// 根據角色獲取 LLM Key (支援輪詢和故障轉移)
+const llmKey = await ApiKeyManager.getNextLLMKey("quick");
+// 返回: { key, provider, model, llmConfig, ... }
 
-// 優先級: AppConfig (數據庫) > 環境變數
+// 獲取 Data API Key
+const dataKey = await ApiKeyManager.getNextDataKey("alphaVantage");
+
+// Key 使用追蹤
+await ApiKeyManager.incrementUsage("llm", keyId);
+await ApiKeyManager.reportInvalidKey("llm", keyId);
+```
+
+#### 智能選擇邏輯
+
+**篩選條件**:
+
+1. ✅ 角色匹配 - Key 的 `roles` 陣列包含請求的角色
+2. ✅ 啟用狀態 - `isActive === true`
+3. ✅ 錯誤限制 - `errorCount < 5`
+4. ✅ 用量限制 - 未超過 `dailyLimit`
+
+**輪詢策略**:
+
+-   Round-robin 在符合條件的 Keys 之間輪詢
+-   自動故障轉移到下一個可用 Key
+-   支援跨 Provider 的智能切換
+
+#### 參數繼承
+
+```typescript
+// 優先級: Key 自訂參數 > Role 預設參數
+temperature: key.llmConfig?.temperature ?? roleDefaults[role].temperature;
+maxOutputTokens: key.llmConfig?.maxOutputTokens ?? roleDefaults[role].maxOutputTokens;
 ```
 
 **優勢**:
 
 -   ✅ 動態更新 API Keys 無需重啟服務
--   ✅ 集中管理,避免硬編碼
--   ✅ 支持多環境配置
+-   ✅ 支援多 Provider 混合使用
+-   ✅ 角色導向的智能選擇
+-   ✅ 自動故障轉移和負載均衡
+-   ✅ 細粒度的參數控制
+-   ✅ 使用追蹤和錯誤監控
 
 ### 配置路由
 

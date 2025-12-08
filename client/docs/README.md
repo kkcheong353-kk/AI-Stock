@@ -18,6 +18,7 @@
 -   [認證系統](./features/authentication.md) - 登入、註冊、權限
 -   [分析功能](./features/analysis.md) - 股票分析流程
 -   [股票搜尋](./features/stock-search.md) - 股票搜尋與自動完成
+-   [API Key 管理](./features/api-key-management.md) - API Key 管理介面 ⭐ 新功能
 -   [設定系統](./features/settings.md) - 應用設定管理
 
 ### [組件文檔](./components/)

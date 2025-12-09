@@ -27,25 +27,25 @@ export const API_ENDPOINTS = {
     AUTH_ME: "/api/auth/me",
     AUTH_PROFILE: "/api/auth/profile",
 
-    // Config Endpoints
-    APP_CONFIG: "/api/app-config",
-    APP_CONFIG_SECTION: (section: string) => `/api/app-config/${section}`,
-    APP_CONFIG_API_KEYS: "/api/app-config/api-keys",
-    APP_CONFIG_RESET: "/api/app-config/reset",
+    // Config Endpoints (Admin)
+    APP_CONFIG: "/api/admin/config",
+    APP_CONFIG_SECTION: (section: string) => `/api/admin/config/${section}`,
+    APP_CONFIG_API_KEYS: "/api/admin/config/api-keys",
+    APP_CONFIG_RESET: "/api/admin/config/reset",
 
     // Config Sections
-    APP_CONFIG_VIRTUAL_MODES: "/api/app-config/virtualModes",
-    APP_CONFIG_ANALYSIS_PARAMS: "/api/app-config/analysisParams",
-    APP_CONFIG_DATA_FORMATS: "/api/app-config/dataFormats",
-    APP_CONFIG_DATA_LOOKBACK: "/api/app-config/dataLookback",
-    APP_CONFIG_CACHE_SETTINGS: "/api/app-config/cacheSettings",
+    APP_CONFIG_VIRTUAL_MODES: "/api/admin/config/virtualModes",
+    APP_CONFIG_ANALYSIS_PARAMS: "/api/admin/config/analysisParams",
+    APP_CONFIG_DATA_FORMATS: "/api/admin/config/dataFormats",
+    APP_CONFIG_DATA_LOOKBACK: "/api/admin/config/dataLookback",
+    APP_CONFIG_CACHE_SETTINGS: "/api/admin/config/cacheSettings",
 
     USER_CONFIG: "/api/user-config",
 
     // Stock Endpoints
-    STOCKS_SEARCH: "/api/stocks",
-    STOCK_MANAGEMENT: "/api/stock-management",
-    STOCK_MANAGEMENT_DETAIL: (id: string) => `/api/stock-management/${id}`,
+    STOCKS_SEARCH: "/api/stocks", // Public
+    STOCK_MANAGEMENT: "/api/admin/stocks", // Admin
+    STOCK_MANAGEMENT_DETAIL: (id: string) => `/api/admin/stocks/${id}`,
 } as const;
 
 // API 超時設定(毫秒)

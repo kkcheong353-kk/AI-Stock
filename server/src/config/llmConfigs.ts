@@ -4,7 +4,7 @@ import { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { ApiKeyManager } from "@/services/config/ApiKeyManager";
 import { ENV } from "@/config";
 
-class LLMProviderFactory {
+export class LLMProviderFactory {
     static async createInstance(
         provider: string,
         config: {

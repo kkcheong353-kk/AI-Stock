@@ -14,12 +14,14 @@
 
             <div class="flex flex-col gap-2">
                 <label for="market">市場 (Market)</label>
-                <Select id="market" v-model="form.market" :options="markets" optionLabel="label" optionValue="value" />
+                <Select id="market" v-model="form.market" :options="markets" optionLabel="label" optionValue="value"
+                    editable />
             </div>
 
             <div class="flex flex-col gap-2">
                 <label for="type">類型 (Type)</label>
-                <Select id="type" v-model="form.type" :options="types" optionLabel="label" optionValue="value" />
+                <Select id="type" v-model="form.type" :options="types" optionLabel="label" optionValue="value"
+                    editable />
             </div>
 
             <div class="flex flex-col gap-2">
@@ -80,11 +82,19 @@ const markets = [
     { label: "US (美國)", value: "US" },
     { label: "HK (香港)", value: "HK" },
     { label: "CN (中國)", value: "CN" },
+    { label: "SHH (上海)", value: "SHH" },
+    { label: "TW (台灣)", value: "TW" },
+    { label: "JP (日本)", value: "JP" },
+    { label: "KR (韓國)", value: "KR" },
 ];
 
 const types = [
-    { label: "Equity (股票)", value: "equity" },
-    { label: "ETF (指數股票型基金)", value: "etf" },
+    { label: "stock (股票)", value: "stock" },
+    { label: "equity (股票)", value: "equity" },
+    { label: "etf (ETF)", value: "etf" },
+    { label: "index (指數)", value: "index" },
+    { label: "future (期貨)", value: "future" },
+    { label: "fund (基金)", value: "fund" },
 ]
 
 watch(

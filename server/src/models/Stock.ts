@@ -91,7 +91,8 @@ const StockSchema: Schema = new Schema(
         market: {
             type: String,
             required: true,
-            enum: Object.values(MarketType),
+            uppercase: true, // Enforce uppercase
+            // enum: Object.values(MarketType), // Relaxed enum for now as we have many markets like SHH, TW, JP
             index: true,
         },
 
@@ -101,7 +102,8 @@ const StockSchema: Schema = new Schema(
         type: {
             type: String,
             required: true,
-            enum: ["stock", "etf", "index", "fund", "other"],
+            lowercase: true, // Enforce lowercase
+            enum: ["stock", "equity", "etf", "index", "fund", "future", "other"], // Expanded enum
             default: "stock",
             index: true,
         },

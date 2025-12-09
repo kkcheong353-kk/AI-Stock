@@ -44,14 +44,28 @@ export const searchStocks = async (query: string, market?: MarketContext): Promi
             // Ideally we need a standard interface for search_stocks to return StockSearchResult[]
             // Current routeToVendor returns "any", we might need to cast or transform
             const vendorResults = await routeToVendor("search_stocks", query, market);
+
+            // Define supported markets (filtering external junk data)
+            // Note: We need to match the normalized UPPERCASE format
+            const SUPPORTED_MARKETS = new Set(["US", "HK", "CN", "TW", "JP", "KR", "SHH", "SZSE"]);
+
             if (Array.isArray(vendorResults)) {
-                externalResults = vendorResults.map((r: any) => ({
-                    symbol: r.symbol,
-                    name: r.name,
-                    market: r.market || market?.marketType || "", // Try to infer market if missing
-                    type: r.type || "stock",
-                    currency: r.currency,
-                }));
+                externalResults = vendorResults
+                    .map((r: any) => ({
+                        symbol: r.symbol,
+                        name: r.name,
+                        market: (r.market || market?.marketType || "").toUpperCase(), // Normalize to uppercase
+                        type: (r.type || "stock").toLowerCase(), // Normalize to lowercase
+                        currency: r.currency,
+                    }))
+                    .filter((stock) => {
+                        // Filter: Must have market and be in supported list
+                        // Also try to map common aliases if necessary, but here we expect vendor to return standard codes or we accepted them
+                        // For now strictly filter by what we support
+                        const isSupported = stock.market && SUPPORTED_MARKETS.has(stock.market);
+                        // if (!isSupported) console.log(`Skipping unsupported market: ${stock.market} (${stock.symbol})`);
+                        return isSupported;
+                    });
             }
         } catch (vendorError) {
             console.warn("External API search failed:", vendorError);

@@ -8,7 +8,8 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                 <div class="flex flex-col">
                     <label for="ticker" class="mb-2 font-medium">股票代碼</label>
-                    <StockSearchInput id="ticker" v-model="localTicker" :market="localMarket" placeholder="例如: NVDA"
+                    <StockSearchInput id="ticker" v-model="localTicker"
+                        :market="localMarket === 'ALL' ? '' : localMarket" placeholder="例如: NVDA"
                         @select="handleStockSelect" />
                 </div>
 
@@ -53,11 +54,15 @@ const emit = defineEmits<{
 //const localTicker = ref(import.meta.env.PROD ? '' : 'NVDA')
 const localTicker = ref('')
 const localDate = ref<Date>(new Date())
-const localMarket = ref('US')
+const localMarket = ref('ALL')
 const marketOptions = ref([
+    { label: '全部', value: 'ALL' },
     { label: '美股', value: 'US' },
     { label: '港股', value: 'HK' },
-    { label: '台股', value: 'TW' }
+    { label: '陸股', value: 'CN' },
+    { label: '台股', value: 'TW' },
+    { label: '日股', value: 'JP' },
+    { label: '韓股', value: 'KR' }
 ])
 
 const canAnalyze = computed(() => {
@@ -66,7 +71,7 @@ const canAnalyze = computed(() => {
 
 function handleAnalyze() {
     if (canAnalyze.value && localDate.value) {
-        emit('analyze', localTicker.value, localDate.value, localMarket.value)
+        emit('analyze', localTicker.value, localDate.value, localMarket.value === 'ALL' ? '' : localMarket.value)
     }
 }
 

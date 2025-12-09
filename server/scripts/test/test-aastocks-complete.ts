@@ -18,9 +18,9 @@ import {
     getCompanyOverview,
     getShareBuyback,
     getFundamentals,
-} from "../src/integrations/aastocks";
-import { browserManager } from "../src/integrations/common/browser_utils";
-import { globalCache } from "../src/integrations/common/cache";
+} from "../../src/integrations/aastocks";
+import { browserManager } from "../../src/integrations/common/browser_utils";
+import { globalCache } from "../../src/integrations/common/cache";
 import * as fs from "fs";
 import * as path from "path";
 

@@ -13,10 +13,10 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import path from "path";
-import { Stock } from "../src/models/Stock";
+import { Stock } from "../../src/models/Stock";
 
 // Load environment variables
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 const SUPPORTED_MARKETS = ["US", "HK", "CN", "TW", "JP", "KR", "SHH", "SZSE"];
 

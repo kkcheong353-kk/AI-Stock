@@ -1,8 +1,8 @@
 // Test script for Google News Public API (JSON Output)
 // Run with: npx ts-node -r tsconfig-paths/register scripts/test-google-news-json.ts
 
-import { getNews, getGlobalNews } from "../src/integrations/google/google_news";
-import { globalCache } from "../src/integrations/common/cache";
+import { getNews, getGlobalNews } from "../../src/integrations/google/google_news";
+import { globalCache } from "../../src/integrations/common/cache";
 
 async function testPublicAPI() {
     console.log("🧪 Testing Google News Public API (JSON Output)\n");

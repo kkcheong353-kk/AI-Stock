@@ -9,10 +9,10 @@
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import path from "path";
-import { User } from "../src/models/User";
+import { User } from "../../src/models/User";
 
 // 載入環境變數
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 // 預設使用者資料
 const defaultUsers = [

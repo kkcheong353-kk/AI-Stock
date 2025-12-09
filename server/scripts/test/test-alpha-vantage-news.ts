@@ -12,10 +12,10 @@
 import path from 'path';
 import dotenv from 'dotenv';
 
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
-import { getNews } from "../src/integrations/alpha_vantage/alpha_vantage_news";
-import { globalCache } from "../src/integrations/common/cache";
+import { getNews } from "../../src/integrations/alpha_vantage/alpha_vantage_news";
+import { globalCache } from "../../src/integrations/common/cache";
 
 /**
  * 測試 Alpha Vantage News 函數

@@ -1,15 +1,15 @@
 // Verify dynamic configuration system and caching
-// Run with: npx ts-node -r tsconfig-paths/register scripts/verify-config.ts
+// Run with: npx ts-node -r tsconfig-paths/register scripts/config/verify-config.ts
 
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import path from "path";
 
 // Load environment variables
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
-import { ENV, getConfigValue } from "../src/config";
-import { AppConfigService } from "../src/services/config/AppConfigService";
+import { ENV, getConfigValue } from "../../src/config";
+import { AppConfigService } from "../../src/services/config/AppConfigService";
 
 async function verifyConfig() {
     try {

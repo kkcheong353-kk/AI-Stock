@@ -1,8 +1,8 @@
 // Test script for Google News internal methods (HTML vs RSS)
 // Run with: npx ts-node -r tsconfig-paths/register scripts/test-google-news-methods.ts
 
-import { getNewsFromHTML, getNewsFromRSS } from "../src/integrations/google/google_news";
-import { globalCache } from "../src/integrations/common/cache";
+import { getNewsFromHTML, getNewsFromRSS } from "../../src/integrations/google/google_news";
+import { globalCache } from "../../src/integrations/common/cache";
 
 async function testMethods() {
     console.log("🧪 Testing Google News Scraping Methods\n");

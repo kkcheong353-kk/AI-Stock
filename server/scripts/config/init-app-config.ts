@@ -1,15 +1,15 @@
 // Initialize AppConfig in MongoDB from environment variables
-// Run with: npx ts-node -r tsconfig-paths/register scripts/init-app-config.ts
+// Run with: npx ts-node -r tsconfig-paths/register scripts/config/init-app-config.ts
 
 import mongoose from "mongoose";
 import dotenv from "dotenv";
 import path from "path";
 
 // Load environment variables
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
-import { ENV } from "../src/config/env";
-import { AppConfig, IAppConfig } from "../src/models/AppConfig";
+import { ENV } from "../../src/config/env";
+import { AppConfig, IAppConfig } from "../../src/models/AppConfig";
 
 async function initAppConfig() {
     try {

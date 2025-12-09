@@ -1,8 +1,8 @@
 // Test script for AAStocks News Integration
 // Run with: npx ts-node -r tsconfig-paths/register scripts/test-aastocks-news.ts
 
-import { getNews, getGlobalNews } from "../src/integrations/aastocks/aastocks_news";
-import { globalCache } from "../src/integrations/common/cache";
+import { getNews, getGlobalNews } from "../../src/integrations/aastocks/aastocks_news";
+import { globalCache } from "../../src/integrations/common/cache";
 
 async function testAAStocks() {
     console.log("🧪 Testing AAStocks News Integration\n");

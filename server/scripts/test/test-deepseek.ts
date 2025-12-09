@@ -4,11 +4,11 @@
 import mongoose from "mongoose";
 import * as dotenv from "dotenv";
 import path from "path";
-import { AppConfigService } from "../src/services/config/AppConfigService";
-import { LLMProviderFactory } from "../src/config/llmConfigs";
+import { AppConfigService } from "../../src/services/config/AppConfigService";
+import { LLMProviderFactory } from "../../src/config/llmConfigs";
 
 // 載入環境變數
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 async function testDeepSeek() {
     console.log("🧪 測試 DeepSeek Provider 整合\n");

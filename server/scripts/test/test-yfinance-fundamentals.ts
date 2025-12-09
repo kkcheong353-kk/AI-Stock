@@ -13,8 +13,8 @@
 // 執行方式:
 // npx ts-node -r tsconfig-paths/register scripts/test-yfinance-fundamentals.ts
 
-import { getBalanceSheet, getCashflow, getIncomeStatement, getFundamentals, getInsiderTransactions } from "../src/integrations/yfinance/yfinance_fundamentals";
-import { globalCache } from "../src/integrations/common/cache";
+import { getBalanceSheet, getCashflow, getIncomeStatement, getFundamentals, getInsiderTransactions } from "../../src/integrations/yfinance/yfinance_fundamentals";
+import { globalCache } from "../../src/integrations/common/cache";
 
 /**
  * 測試所有 Yahoo Finance Fundamentals 函數

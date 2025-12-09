@@ -162,13 +162,14 @@ npm start        # http://localhost:3000
 ## 相關文檔
 
 -   [文檔規範](../.agent/standards/documentation.md)
--   [前端架構](../client/ARCHITECTURE.md)
--   [後端架構](../server/ARCHITECTURE.md)
+-   [前端文檔](../client/docs/README.md)
+-   [後端文檔](../server/docs/README.md)
 -   [開發流程](./development-workflow.md)
 -   [部署指南](./deployment.md)
 
 ## 版本歷史
 
-| 版本 | 日期 | 說明 | 作者 |
-|------|------|------|------|
-| 1.0 | 2025-12-09 | 初始版本 | - |
+| 版本 | 日期       | 說明                              | 作者 |
+| ---- | ---------- | --------------------------------- | ---- |
+| 1.1  | 2025-12-09 | 移除舊的 ARCHITECTURE.md 文件引用 | -    |
+| 1.0  | 2025-12-09 | 初始版本                          | -    |

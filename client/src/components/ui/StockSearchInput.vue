@@ -1,15 +1,11 @@
 <template>
-  <div class="relative w-full">
+  <div class="relative w-full" ref="containerRef">
     <div class="relative">
-      <input type="text" v-model="searchQuery" 
-        @input="handleInput" 
-        @focus="showResults = true" 
-        @blur="handleBlur"
-        @keydown.down.prevent="navigateResults('down')"
-        @keydown.up.prevent="navigateResults('up')"
-        @keydown.enter.prevent="selectHighlighted"
+      <input type="text" v-model="searchQuery" @input="handleInput" @focus="handleFocus"
+        @keydown.down.prevent="navigateResults('down')" @keydown.up.prevent="navigateResults('up')"
+        @keydown.enter.prevent="selectHighlighted" @keydown.esc="showResults = false"
         class="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-colors bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400"
-        :placeholder="placeholder" :disabled="loading" />
+        :placeholder="placeholder" />
       <div v-if="loading" class="absolute right-3 top-1/2 transform -translate-y-1/2">
         <svg class="animate-spin h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none"
           viewBox="0 0 24 24">
@@ -27,9 +23,9 @@
         {{ error }}
       </div>
       <ul v-else>
-        <li v-for="(result, index) in results" :key="result.symbol" @mousedown="selectResult(result)"
+        <li v-for="(result, index) in results" :key="result.symbol" @mousedown.prevent="selectResult(result)"
           class="px-4 py-2 cursor-pointer flex justify-between items-center transition-colors duration-150"
-          :class="{'bg-blue-50 dark:bg-blue-900/30': index === highlightedIndex, 'hover:bg-gray-100 dark:hover:bg-gray-700': index !== highlightedIndex}">
+          :class="{ 'bg-blue-50 dark:bg-blue-900/30': index === highlightedIndex, 'hover:bg-gray-100 dark:hover:bg-gray-700': index !== highlightedIndex }">
           <div>
             <span class="font-medium text-gray-900 dark:text-gray-100">{{ result.symbol }}</span>
             <span class="ml-2 text-sm text-gray-500 dark:text-gray-400">{{ result.name }}</span>
@@ -45,6 +41,7 @@
 
 <script setup lang="ts">
 import { ref, watch } from 'vue';
+import { onClickOutside } from '@vueuse/core';
 import { useStockSearch } from '@/composables/useStockSearch';
 import type { StockSearchResult } from '@/composables/useStockSearch';
 
@@ -62,8 +59,14 @@ const emit = defineEmits<{
 const searchQuery = ref(props.modelValue || '');
 const showResults = ref(false);
 const highlightedIndex = ref(-1);
+const containerRef = ref<HTMLElement | null>(null);
 
 const { results, loading, error, searchStocks } = useStockSearch();
+
+// Close dropdown when clicking outside
+onClickOutside(containerRef, () => {
+  showResults.value = false;
+});
 
 // Watch for external model value changes
 watch(() => props.modelValue, (newVal) => {
@@ -72,55 +75,79 @@ watch(() => props.modelValue, (newVal) => {
   }
 });
 
+const isSelecting = ref(false);
+
 // Watch input changes
 watch(searchQuery, (newVal) => {
   if (newVal !== props.modelValue) {
-      emit('update:modelValue', newVal);
+    emit('update:modelValue', newVal);
   }
-  searchStocks(newVal, props.market);
-  highlightedIndex.value = -1;
+
+  // Only search if not currently selecting
+  if (!isSelecting.value) {
+    searchStocks(newVal, props.market);
+    highlightedIndex.value = -1;
+  }
 });
 
-// Watch results to reset highlight
-watch(results, () => {
-    highlightedIndex.value = -1;
+// Watch results to reset highlight and show dropdown
+watch(results, (newResults) => {
+  highlightedIndex.value = -1;
+
+  // Auto-show if we have results and input has content AND not selecting
+  if (!isSelecting.value && newResults.length > 0 && searchQuery.value.trim().length > 0) {
+    showResults.value = true;
+  }
 });
+
+// Track focus state
+const isFocused = ref(false);
 
 const handleInput = () => {
+  // User is typing, reset selection flag
+  isSelecting.value = false;
   showResults.value = true;
 };
 
-const handleBlur = () => {
-  // Delay hiding results to allow click event to register
-  setTimeout(() => {
-    showResults.value = false;
-  }, 200);
+const handleFocus = () => {
+  isFocused.value = true;
+  // Show results on focus if we have any
+  if (results.value.length > 0 && searchQuery.value.trim().length > 0) {
+    showResults.value = true;
+  }
 };
 
 const selectResult = (result: StockSearchResult) => {
+  isSelecting.value = true; // Set flag before updating query
   searchQuery.value = result.symbol;
   emit('update:modelValue', result.symbol);
   emit('select', result);
   showResults.value = false;
+
+  // Reset flag after a delay slightly longer than debounce
+  // This ensures any pending searches don't re-open the dropdown
+  setTimeout(() => {
+    isSelecting.value = false;
+  }, 400);
 };
 
 // Keyboard navigation
 const navigateResults = (direction: 'up' | 'down') => {
-    if (!showResults.value || results.value.length === 0) return;
+  if (!showResults.value || results.value.length === 0) return;
 
-    if (direction === 'down') {
-        highlightedIndex.value = (highlightedIndex.value + 1) % results.value.length;
-    } else {
-        highlightedIndex.value = (highlightedIndex.value - 1 + results.value.length) % results.value.length;
-    }
+  if (direction === 'down') {
+    highlightedIndex.value = (highlightedIndex.value + 1) % results.value.length;
+  } else {
+    highlightedIndex.value = (highlightedIndex.value - 1 + results.value.length) % results.value.length;
+  }
 };
 
 const selectHighlighted = () => {
-    if (highlightedIndex.value >= 0 && highlightedIndex.value < results.value.length) {
-        const result = results.value[highlightedIndex.value];
-        if (result) {
-            selectResult(result);
-        }
+  if (highlightedIndex.value >= 0 && highlightedIndex.value < results.value.length) {
+    const result = results.value[highlightedIndex.value];
+    if (result) {
+      selectResult(result);
     }
+  }
 };
 </script>

@@ -128,7 +128,15 @@ export class StockController {
 
             res.json({
                 success: true,
-                data: result,
+                data: {
+                    stocks: result.stocks,
+                    pagination: {
+                        total: result.total,
+                        page: Number(page),
+                        limit: Number(limit),
+                        pages: result.pages,
+                    },
+                },
             });
         } catch (error: any) {
             console.error("Error listing stocks:", error);

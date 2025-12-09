@@ -1,10 +1,10 @@
 import { Request, Response } from "express";
-import { SystemSettings } from "../models/SystemSettings";
+import { MarketSettings } from "../models/MarketSettings";
 
 // 獲取市場設定
 export const getMarkets = async (req: Request, res: Response) => {
     try {
-        let settings = await SystemSettings.findOne();
+        let settings = await MarketSettings.findOne();
         if (!settings) {
             settings = await createDefaultSettings();
         }
@@ -20,7 +20,7 @@ export const updateMarketSettings = async (req: Request, res: Response) => {
     try {
         const { markets } = req.body;
 
-        const settings = await SystemSettings.findOne();
+        const settings = await MarketSettings.findOne();
         if (!settings) {
             return res.status(404).json({ error: "System settings not found" });
         }
@@ -38,7 +38,7 @@ export const updateMarketSettings = async (req: Request, res: Response) => {
 
 // 建立預設設定
 async function createDefaultSettings() {
-    const defaultSettings = new SystemSettings({
+    const defaultSettings = new MarketSettings({
         markets: [
             {
                 code: "US",
@@ -107,11 +107,6 @@ async function createDefaultSettings() {
                 exchanges: ["KRX"],
             },
         ],
-        api: {
-            alphaVantage: { apiKey: "", enabled: false, rateLimit: 5 },
-            yahooFinance: { enabled: true, timeout: 5000 },
-            deepSeek: { apiKey: "", model: "deepseek-chat", enabled: false },
-        },
     });
 
     await defaultSettings.save();

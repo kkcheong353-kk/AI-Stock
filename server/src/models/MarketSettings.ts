@@ -23,28 +23,9 @@ export interface IMarketConfig {
     description?: string; // 市場描述
 }
 
-// API 設定介面
-export interface IAPIConfig {
-    alphaVantage: {
-        apiKey: string;
-        enabled: boolean;
-        rateLimit: number; // requests per minute
-    };
-    yahooFinance: {
-        enabled: boolean;
-        timeout: number; // ms
-    };
-    deepSeek: {
-        apiKey: string;
-        model: string;
-        enabled: boolean;
-    };
-}
-
-// 系統設定文檔介面
-export interface ISystemSettings extends Document {
+// 市場設定文檔介面
+export interface IMarketSettings extends Document {
     markets: IMarketConfig[];
-    api: IAPIConfig;
 
     // 元數據
     version: number; // 設定版本號
@@ -74,25 +55,9 @@ const MarketConfigSchema = new Schema({
     description: { type: String },
 });
 
-const SystemSettingsSchema = new Schema(
+const MarketSettingsSchema = new Schema(
     {
         markets: [MarketConfigSchema],
-        api: {
-            alphaVantage: {
-                apiKey: { type: String, default: "" },
-                enabled: { type: Boolean, default: false },
-                rateLimit: { type: Number, default: 5 },
-            },
-            yahooFinance: {
-                enabled: { type: Boolean, default: true },
-                timeout: { type: Number, default: 5000 },
-            },
-            deepSeek: {
-                apiKey: { type: String, default: "" },
-                model: { type: String, default: "deepseek-chat" },
-                enabled: { type: Boolean, default: false },
-            },
-        },
         version: { type: Number, default: 1 },
         updatedBy: { type: Schema.Types.ObjectId, ref: "User" },
     },
@@ -102,12 +67,12 @@ const SystemSettingsSchema = new Schema(
 );
 
 // Instance Methods
-SystemSettingsSchema.methods.getEnabledMarkets = function (): IMarketConfig[] {
+MarketSettingsSchema.methods.getEnabledMarkets = function (): IMarketConfig[] {
     return this.markets.filter((m: IMarketConfig) => m.enabled);
 };
 
-SystemSettingsSchema.methods.getMarketByCode = function (code: string): IMarketConfig | null {
+MarketSettingsSchema.methods.getMarketByCode = function (code: string): IMarketConfig | null {
     return this.markets.find((m: IMarketConfig) => m.code === code.toUpperCase()) || null;
 };
 
-export const SystemSettings = mongoose.model<ISystemSettings>("SystemSettings", SystemSettingsSchema);
+export const MarketSettings = mongoose.model<IMarketSettings>("MarketSettings", MarketSettingsSchema);

@@ -76,7 +76,7 @@ export async function getMarketConfig(marketType: MarketType): Promise<MarketCon
 export const updateAnalysisParams = async (req: Request, res: Response) => {
     const updates = req.body;
 
-    const config = await SystemSettings.findOne();
+    const config = await AppConfig.findOne();
     config.analysisParams = { ...config.analysisParams, ...updates };
     config.version += 1;
     await config.save();
@@ -432,7 +432,7 @@ CACHE_USE_PHASE_SEPARATION=true
 
 -   [配置 API](../api/config.md) - API 端點詳細說明
 -   [API Key 管理](./api-key-management.md) - API Key 管理功能
--   [SystemSettings Model](../architecture/data-models.md#systemsettings-model) - 資料模型說明
+-   [MarketSettings Model](../architecture/data-models.md#marketsettings-model) - 資料模型說明
 -   [UserConfig Model](../architecture/data-models.md#userconfig-model) - 資料模型說明
 
 ## 版本歷史

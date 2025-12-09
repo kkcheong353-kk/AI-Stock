@@ -13,7 +13,6 @@ export {
     extractResponseMetadata,
     createAnalysisMetadata,
     enrichAnalysisResult,
-    getMarketPhase,
     getTradingDate,
     validateCachedResult,
     parseTimeOfDay,
@@ -21,6 +20,7 @@ export {
     convertToTimezone,
     formatDateToString,
 } from "./helpers";
+export { getMarketPhase } from "./marketConfigHelper";
 
 // Token tracker
 export { TokenTracker } from "./tokenTracker";

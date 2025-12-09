@@ -1,7 +1,8 @@
 import { MarketType, MarketPhase, LangChainResponse, TokenUsage, AnalysisMetadata, AnalysisResult, MarketContext, ProposalType } from "@/types";
-import { MARKET_CHARACTERISTICS, MARKET_CONFIGS } from "@/config/marketConfigs";
 import { format, toZonedTime } from "date-fns-tz";
 import crypto from "crypto";
+// getMarketPhase has been migrated to marketConfigHelper.ts
+// Please use getMarketPhaseV2 (or just getMarketPhase from there)
 
 // --- Time & Market Phase Helpers ---
 
@@ -40,131 +41,6 @@ export function formatDateToString(date: Date): string {
  */
 export function getTradingDate(marketTime: Date): string {
     return format(marketTime, "yyyy-MM-dd");
-}
-
-/**
- * Determines the market phase, trading date, and cache TTL.
- */
-export function getMarketPhase(marketType: MarketType, analysisTime: Date): MarketContext {
-    const characteristics = MARKET_CHARACTERISTICS[marketType];
-    if (!characteristics) {
-        throw new Error(`Failed to get market characteristics for type "${marketType}". ` + `This market type is not configured in MARKET_CHARACTERISTICS.`);
-    }
-
-    const marketTime = convertToTimezone(analysisTime, characteristics.timezone);
-    const marketDateStr = format(marketTime, "yyyy-MM-dd"); // Local market date only (consistent with marketDate)
-    const marketDate = new Date(marketDateStr); // Normalized to midnight (UTC 00:00:00)
-    const timeStr = format(marketTime, "HH:mm");
-    const phaseTimestampStr = format(marketTime, "yy-MM-dd_HH:mm");
-
-    // 1. Handle 24/7 Markets (Crypto, Commodity)
-    if (characteristics.is24x7) {
-        const tradingDateStr = formatDateToString(analysisTime);
-        return {
-            marketType,
-            phase: MarketPhase.INTRADAY, // Always intraday-like
-            tradingDate: new Date(tradingDateStr), // UTC 00:00:00
-            tradingDateStr,
-            marketDate,
-            marketDateStr,
-            phaseTimestamp: phaseTimestampStr,
-            description: "24/7 Market",
-            cacheTTL: 5 * 60 * 1000, // 5 minutes fixed TTL
-            config: MARKET_CONFIGS[marketType],
-            characteristics: characteristics,
-        };
-    }
-
-    // 2. Handle Stock Markets (US, HK, CN)
-    const currentMinutes = parseTimeOfDay(timeStr);
-    const dayOfWeek = marketTime.getDay(); // 0 = Sunday, 1 = Monday, ..., 6 = Saturday
-
-    const preMarketStart = parseTimeOfDay(characteristics.preMarketStart || "00:00");
-    const marketOpen = parseTimeOfDay(characteristics.marketOpen);
-    const marketClose = parseTimeOfDay(characteristics.marketClose);
-    const postMarketEnd = parseTimeOfDay(characteristics.postMarketEnd || "23:59");
-
-    let phase: MarketPhase;
-    let description: string;
-    let cacheTTL: number;
-    let tradingDateStr = format(marketTime, "yyyy-MM-dd"); // Default to current calendar date
-
-    // Check for Weekend (Saturday/Sunday)
-    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-
-    if (isWeekend) {
-        // Weekend Logic: Roll to Next Monday
-        const daysToAdd = dayOfWeek === 6 ? 2 : 1; // Sat -> +2 (Mon), Sun -> +1 (Mon)
-        const nextMonday = new Date(marketTime);
-        nextMonday.setDate(marketTime.getDate() + daysToAdd);
-        tradingDateStr = format(nextMonday, "yyyy-MM-dd");
-
-        phase = MarketPhase.CLOSED;
-        description = "Weekend (Closed)";
-        cacheTTL = 2 * 60 * 60 * 1000; // 2 hours TTL for weekend updates
-    } else {
-        // Weekday Logic
-        if (currentMinutes >= preMarketStart && currentMinutes < marketOpen) {
-            // Pre-market
-            phase = MarketPhase.PRE_MARKET;
-            description = "Pre-market";
-            cacheTTL = 10 * 60 * 1000; // 10 mins
-        } else if (currentMinutes >= marketOpen && currentMinutes < marketClose) {
-            // Intraday
-            phase = MarketPhase.INTRADAY;
-            description = "Intraday";
-            cacheTTL = 5 * 60 * 1000; // 5 mins
-        } else if (currentMinutes >= marketClose && currentMinutes < postMarketEnd) {
-            // Post-market
-            phase = MarketPhase.POST_MARKET;
-            description = "Post-market";
-            cacheTTL = 10 * 60 * 1000; // 10 mins
-        } else {
-            // Closed / Overnight
-            if (currentMinutes < preMarketStart) {
-                // Early Morning (Before Pre-market) of the CURRENT trading day
-                // Do NOT roll to next day.
-                // tradingDateStr remains as format(marketTime, "yyyy-MM-dd") (which is the default)
-
-                phase = MarketPhase.CLOSED;
-                description = "Market Closed (Early Morning)";
-                cacheTTL = 12 * 60 * 60 * 1000; // 12 hours
-            } else {
-                // Late Night (After Post-market) -> Roll to Next Trading Day
-                const isFriday = dayOfWeek === 5;
-                const daysToAdd = isFriday ? 3 : 1; // Fri -> +3 (Mon), Mon-Thu -> +1 (Next Day)
-
-                const nextTradingDay = new Date(marketTime);
-                nextTradingDay.setDate(marketTime.getDate() + daysToAdd);
-                tradingDateStr = format(nextTradingDay, "yyyy-MM-dd");
-
-                phase = MarketPhase.CLOSED;
-                description = "Market Closed (Next Day Prep)";
-
-                if (isFriday) {
-                    // Friday Night -> Weekend Logic (Short TTL)
-                    cacheTTL = 12 * 60 * 60 * 1000; // 12 hours
-                } else {
-                    // Weekday Night -> Long TTL
-                    cacheTTL = 12 * 60 * 60 * 1000; // 12 hours
-                }
-            }
-        }
-    }
-
-    return {
-        marketType,
-        phase,
-        tradingDate: new Date(tradingDateStr), // Normalized Date object
-        tradingDateStr,
-        marketDate,
-        marketDateStr,
-        phaseTimestamp: phaseTimestampStr,
-        description,
-        cacheTTL,
-        config: MARKET_CONFIGS[marketType],
-        characteristics: characteristics,
-    };
 }
 
 // --- Cache Validation Helpers ---

@@ -1,10 +1,14 @@
-export enum MarketType {
-    US = "US",
-    HK = "HK",
-    CN = "CN",
-    COMMODITY = "COMMODITY",
-    CRYPTO = "CRYPTO",
-}
+// Deprecated: Use string directly, supported via DB configuration.
+// Keeping these constants for backward compatibility where specific market logic exists.
+export const MarketType = {
+    US: "US",
+    HK: "HK",
+    CN: "CN",
+    COMMODITY: "COMMODITY",
+    CRYPTO: "CRYPTO",
+} as const;
+
+export type MarketType = string;
 
 export enum MarketPhase {
     PRE_MARKET = "pre-market",

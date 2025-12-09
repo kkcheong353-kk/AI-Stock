@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from "express";
 import { AnalysisRequest, AnalysisReport } from "@/models";
 import { processAnalysis, generateWorkflow, statusEmitter, updateAnalysisRequestStatus } from "@/services/workflow";
-import { generateRequestId, getMarketPhase } from "@/utils/helpers";
+import { generateRequestId } from "@/utils/helpers";
+import { getMarketPhase } from "@/utils/marketConfigHelper";
 import { MarketType } from "@/types";
 import { BadRequestError, NotFoundError, InternalServerError } from "@/utils/errors";
 
@@ -19,7 +20,7 @@ export const startAnalysis = async (req: Request, res: Response, next: NextFunct
         }
 
         // Validate market type
-        if (!Object.values(MarketType).includes(marketType as MarketType)) {
+        if (!Object.values(MarketType).includes(marketType as any)) {
             console.warn(`⚠️ Invalid market type: ${marketType}`);
             throw new BadRequestError("Invalid market type");
         }
@@ -30,7 +31,7 @@ export const startAnalysis = async (req: Request, res: Response, next: NextFunct
         }
 
         // Generate initial workflow and market context
-        const marketContext = getMarketPhase(marketType as MarketType, analysisDate);
+        const marketContext = await getMarketPhase(marketType, analysisDate);
 
         const requestId = generateRequestId();
         console.log(`📥 [${requestId}] Received analyze request for ${ticker} on ${date} (market: ${marketType})`);
@@ -339,7 +340,7 @@ export const retryAnalysis = async (req: Request, res: Response, next: NextFunct
             throw new InternalServerError("Request missing creation time (createdAt)");
         }
         const analysisTime = request.createdAt;
-        const marketContext = getMarketPhase(marketType, analysisTime);
+        const marketContext = await getMarketPhase(marketType, analysisTime);
 
         // 6. Start Background Processing
         processAnalysis(requestId, request.ticker, request.date, marketContext, newWorkflow);

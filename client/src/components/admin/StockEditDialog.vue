@@ -78,15 +78,9 @@ const form = ref<Partial<Stock>>({
     isActive: true,
 });
 
-const markets = [
-    { label: "US (美國)", value: "US" },
-    { label: "HK (香港)", value: "HK" },
-    { label: "CN (中國)", value: "CN" },
-    { label: "SHH (上海)", value: "SHH" },
-    { label: "TW (台灣)", value: "TW" },
-    { label: "JP (日本)", value: "JP" },
-    { label: "KR (韓國)", value: "KR" },
-];
+import { useMarketConfig } from "@/composables/useMarketConfig";
+
+const { marketOptions: markets } = useMarketConfig();
 
 const types = [
     { label: "stock (股票)", value: "stock" },

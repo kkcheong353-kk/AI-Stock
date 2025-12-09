@@ -42,6 +42,7 @@ import StockSearchInput from '@/components/ui/StockSearchInput.vue'
 import DatePicker from 'primevue/datepicker'
 import Button from 'primevue/button'
 import Select from 'primevue/select'
+import { useMarketConfig } from '@/composables/useMarketConfig'
 
 const props = defineProps<{
     loading: boolean
@@ -55,15 +56,14 @@ const emit = defineEmits<{
 const localTicker = ref('')
 const localDate = ref<Date>(new Date())
 const localMarket = ref('ALL')
-const marketOptions = ref([
-    { label: '全部', value: 'ALL' },
-    { label: '美股', value: 'US' },
-    { label: '港股', value: 'HK' },
-    { label: '陸股', value: 'CN' },
-    { label: '台股', value: 'TW' },
-    { label: '日股', value: 'JP' },
-    { label: '韓股', value: 'KR' }
-])
+const { marketOptions: dynamicOptions } = useMarketConfig()
+
+const marketOptions = computed(() => {
+    return [
+        { label: '全部', value: 'ALL' },
+        ...dynamicOptions.value
+    ]
+})
 
 const canAnalyze = computed(() => {
     return localTicker.value && localDate.value && localMarket.value

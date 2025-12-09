@@ -47,8 +47,8 @@
 
           <Column field="marketType" header="市場" sortable style="width: 100px">
             <template #body="slotProps">
-              <Tag :value="getMarketTypeLabel(slotProps.data.marketType)"
-                :severity="getMarketTypeSeverity(slotProps.data.marketType)" />
+              <Tag :value="getMarketLabel(slotProps.data.marketType)"
+                :severity="getMarketSeverity(slotProps.data.marketType)" />
             </template>
           </Column>
 
@@ -135,8 +135,6 @@ import InputText from 'primevue/inputtext'
 import { FilterMatchMode } from '@primevue/core/api'
 import { LoadingIndicator } from '@/components/ui'
 import {
-  getMarketTypeLabel,
-  getMarketTypeSeverity,
   getStatusLabel,
   getStatusSeverity,
   getProposalSeverity,
@@ -144,6 +142,7 @@ import {
   formatRiskLevel,
   formatDateTime
 } from '@/utils/analysisDisplayHelpers'
+import { useMarketConfig } from '@/composables/useMarketConfig'
 import { useConfirmDialog } from '@/composables/useConfirmDialog'
 import { useToast } from '@/composables/useToast'
 import { useErrorHandler } from '@/composables/useErrorHandler'
@@ -155,6 +154,7 @@ const router = useRouter()
 const { confirm } = useConfirmDialog()
 const toast = useToast()
 const { handleError } = useErrorHandler()
+const { getMarketLabel, getMarketSeverity } = useMarketConfig()
 
 // SSE Stream
 const { connect, disconnect, isConnected, isReconnecting, error: sseError } = useUserRequestsStream()

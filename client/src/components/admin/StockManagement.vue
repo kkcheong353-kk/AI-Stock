@@ -109,11 +109,9 @@ const filter = reactive<StockFilter>({
     isActive: undefined,
 });
 
-const markets = [
-    { label: "US", value: "US" },
-    { label: "HK", value: "HK" },
-    { label: "CN", value: "CN" },
-];
+import { useMarketConfig } from "@/composables/useMarketConfig";
+
+const { marketOptions: markets } = useMarketConfig();
 
 const statusOptions = [
     { label: "Active", value: true },

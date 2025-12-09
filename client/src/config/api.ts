@@ -41,6 +41,7 @@ export const API_ENDPOINTS = {
     APP_CONFIG_CACHE_SETTINGS: "/api/admin/config/cacheSettings",
 
     ADMIN_MARKETS: "/api/admin/markets", // Standardized Market Settings
+    MARKET_SETTINGS: "/api/markets", // Public Market Settings
 
     USER_CONFIG: "/api/user-config",
 

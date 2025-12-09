@@ -1,5 +1,6 @@
 import { ref } from "vue";
 import type { StockInput } from "@/types/stock";
+import { useMarketConfig } from "@/composables/useMarketConfig";
 
 export function useStockValidation() {
     const error = ref<string | null>(null);
@@ -20,36 +21,31 @@ export function useStockValidation() {
         // Basic format validation based on market
         const symbol = input.symbol.toUpperCase();
 
-        switch (input.market) {
-            case "US":
-                // US stocks: 1-5 letters
-                if (!/^[A-Z]{1,5}$/.test(symbol)) {
-                    error.value = "Invalid US stock symbol format (e.g., AAPL)";
+        // Dynamic validation based on market config
+        const { getMarketValidation } = useMarketConfig();
+        const validation = getMarketValidation(input.market);
+
+        if (validation) {
+            try {
+                const regex = new RegExp(validation.validationPattern, "i"); // Case insensitive
+                if (!regex.test(symbol)) {
+                    error.value = validation.validationMessage || `Invalid symbol format for ${input.market}`;
                     return false;
                 }
-                break;
-            case "HK":
-                // HK stocks: 5 digits, optionally with .HK suffix
-                // We allow 1-5 digits for input, but standard is 5 digits
-                // Also allow .HK suffix if user types it manually
-                if (!/^\d{1,5}(\.HK)?$/i.test(symbol)) {
-                    error.value = "Invalid HK stock symbol format (e.g., 00700)";
-                    return false;
-                }
-                break;
-            case "CN":
-                // CN stocks: 6 digits, optionally with .SS or .SZ suffix
-                if (!/^\d{6}(\.(SS|SZ))?$/i.test(symbol)) {
-                    error.value = "Invalid CN stock symbol format (e.g., 600519)";
-                    return false;
-                }
-                break;
-            default:
-                // Unknown market, just check if symbol is not empty
+            } catch (e) {
+                console.warn(`Invalid regex pattern for market ${input.market}`, e);
+                // Fallback: just check length
                 if (symbol.length === 0) {
-                    error.value = "Invalid stock symbol";
+                    error.value = "Stock symbol is required";
                     return false;
                 }
+            }
+        } else {
+            // Fallback for unknown/unconfigured markets
+            if (symbol.length === 0) {
+                error.value = "Stock symbol is required";
+                return false;
+            }
         }
 
         return true;

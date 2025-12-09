@@ -40,6 +40,8 @@ export const API_ENDPOINTS = {
     APP_CONFIG_DATA_LOOKBACK: "/api/admin/config/dataLookback",
     APP_CONFIG_CACHE_SETTINGS: "/api/admin/config/cacheSettings",
 
+    ADMIN_MARKETS: "/api/admin/markets", // Standardized Market Settings
+
     USER_CONFIG: "/api/user-config",
 
     // Stock Endpoints

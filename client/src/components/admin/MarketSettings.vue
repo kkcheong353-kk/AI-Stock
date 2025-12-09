@@ -143,8 +143,9 @@ import ToggleSwitch from 'primevue/toggleswitch'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Dialog from 'primevue/dialog'
-import { useToast } from 'primevue/usetoast'
-import api from '@/utils/axiosInstance'
+import { useToast } from '@/composables/useToast'
+import { useErrorHandler } from '@/composables/useErrorHandler'
+import { useMarketSettings } from '@/composables/useMarketSettings'
 
 interface MarketConfig {
     code: string
@@ -163,10 +164,13 @@ interface MarketConfig {
 }
 
 const toast = useToast()
+const { handleError } = useErrorHandler()
+const { fetchMarkets, updateMarkets, loading: apiLoading } = useMarketSettings()
+
 const loading = ref(false)
 const markets = ref<MarketConfig[]>([])
 
-// Edit Dialog State (Phase 2.2)
+// Edit Dialog State
 const showEditDialog = ref(false)
 const editMode = ref<'add' | 'edit'>('add')
 const editForm = ref<MarketConfig>({
@@ -200,10 +204,10 @@ onMounted(async () => {
 async function loadMarkets() {
     loading.value = true
     try {
-        const response = await api.get('/api/admin/settings')
-        markets.value = response.data.markets.sort((a: MarketConfig, b: MarketConfig) => a.priority - b.priority)
+        const data = await fetchMarkets()
+        markets.value = data.sort((a: MarketConfig, b: MarketConfig) => a.priority - b.priority)
     } catch (error) {
-        toast.add({ severity: 'error', summary: '錯誤', detail: '載入市場設定失敗', life: 3000 })
+        handleError(error, { defaultTitle: '無法載入市場設定' })
     } finally {
         loading.value = false
     }
@@ -211,11 +215,10 @@ async function loadMarkets() {
 
 async function handleToggle(market: MarketConfig) {
     try {
-        // Optimistic update already happened on model, just save
-        await api.put('/api/admin/settings/markets', { markets: markets.value })
-        toast.add({ severity: 'success', summary: '成功', detail: `${market.name} 已${market.enabled ? '啟用' : '停用'}`, life: 3000 })
+        await updateMarkets(markets.value)
+        toast.add({ severity: 'success', summary: '成功', detail: `${market.name} 已${market.enabled ? '啟用' : '停用'}`, life: 2000 })
     } catch (error) {
-        toast.add({ severity: 'error', summary: '錯誤', detail: '更新失敗', life: 3000 })
+        handleError(error, { defaultTitle: '狀態更新失敗' })
         market.enabled = !market.enabled // Revert
     }
 }
@@ -246,10 +249,10 @@ async function movePriority(market: MarketConfig, direction: number) {
 
     // Save
     try {
-        await api.put('/api/admin/settings/markets', { markets: markets.value })
-        toast.add({ severity: 'success', summary: '成功', detail: '優先順序已更新', life: 3000 })
+        await updateMarkets(markets.value)
+        toast.add({ severity: 'success', summary: '成功', detail: '優先順序已更新', life: 2000 })
     } catch (error) {
-        toast.add({ severity: 'error', summary: '錯誤', detail: '更新失敗', life: 3000 })
+        handleError(error, { defaultTitle: '無法儲存優先順序' })
         await loadMarkets() // Reload
     }
 }
@@ -282,16 +285,13 @@ function editMarket(market: MarketConfig) {
 }
 
 function confirmDelete(market: MarketConfig) {
-    // Check if delete is allowed (maybe restrict if used by stocks?)
-    // For now just clientside restriction or warning
-    // Ideally backend should block
-    toast.add({ severity: 'warn', summary: '功能未開放', detail: '暫時無法刪除市場', life: 3000 })
+    toast.add({ severity: 'warning', summary: '功能未開放', detail: '暫時無法刪除市場', life: 3000 })
 }
 
 async function saveMarket() {
     // Validation
     if (!editForm.value.code || !editForm.value.name) {
-        toast.add({ severity: 'warn', summary: '警告', detail: '請填寫必填欄位', life: 3000 })
+        toast.add({ severity: 'warning', summary: '警告', detail: '請填寫必填欄位', life: 3000 })
         return
     }
 
@@ -301,7 +301,6 @@ async function saveMarket() {
 
     try {
         if (editMode.value === 'add') {
-            // Logic to add to list then save
             markets.value.push(editForm.value)
         } else {
             const index = markets.value.findIndex(m => m.code === editForm.value.code)
@@ -313,12 +312,12 @@ async function saveMarket() {
         // Ensure priorities are clean
         markets.value.forEach((m, idx) => m.priority = idx + 1)
 
-        await api.put('/api/admin/settings/markets', { markets: markets.value })
+        await updateMarkets(markets.value)
         toast.add({ severity: 'success', summary: '成功', detail: '市場設定已儲存', life: 3000 })
         showEditDialog.value = false
         await loadMarkets()
     } catch (error) {
-        toast.add({ severity: 'error', summary: '錯誤', detail: '儲存失敗', life: 3000 })
+        handleError(error, { defaultTitle: '儲存失敗' })
     }
 }
 </script>

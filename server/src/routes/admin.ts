@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authenticate, requireRole } from "@/middlewares/authMiddleware";
-import { getSystemSettings, updateMarketSettings, updateAPISettings } from "../controllers/systemSettingsController";
+import { getMarkets, updateMarketSettings } from "../controllers/marketSettingsController";
 import appConfigRoutes from "./appConfig";
 import stockManagementRoutes from "./stockManagement";
 
@@ -14,9 +14,8 @@ router.use(requireRole(["admin"]));
 router.use("/config", appConfigRoutes); // /api/admin/config
 router.use("/stocks", stockManagementRoutes); // /api/admin/stocks
 
-// System Settings (Legacy/Specific)
-router.get("/settings", getSystemSettings);
-router.put("/settings/markets", updateMarketSettings);
-router.put("/settings/api", updateAPISettings);
+// Market Settings (Standardized)
+router.get("/markets", getMarkets); // /api/admin/markets
+router.put("/markets", updateMarketSettings);
 
 export default router;

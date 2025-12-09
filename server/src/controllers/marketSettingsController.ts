@@ -1,19 +1,16 @@
 import { Request, Response } from "express";
 import { SystemSettings } from "../models/SystemSettings";
 
-// 獲取系統設定
-export const getSystemSettings = async (req: Request, res: Response) => {
+// 獲取市場設定
+export const getMarkets = async (req: Request, res: Response) => {
     try {
         let settings = await SystemSettings.findOne();
-
-        // 如果沒有設定,建立預設設定
         if (!settings) {
             settings = await createDefaultSettings();
         }
-
-        res.json(settings);
+        res.json({ markets: settings.markets });
     } catch (error: any) {
-        console.error("Error fetching system settings:", error);
+        console.error("Error fetching markets:", error);
         res.status(500).json({ error: error.message });
     }
 };
@@ -32,30 +29,9 @@ export const updateMarketSettings = async (req: Request, res: Response) => {
         settings.version += 1;
         await settings.save();
 
-        res.json(settings);
+        res.json({ markets: settings.markets }); // Return standard format
     } catch (error: any) {
         console.error("Error updating market settings:", error);
-        res.status(500).json({ error: error.message });
-    }
-};
-
-// 更新 API 設定
-export const updateAPISettings = async (req: Request, res: Response) => {
-    try {
-        const { api } = req.body;
-
-        const settings = await SystemSettings.findOne();
-        if (!settings) {
-            return res.status(404).json({ error: "System settings not found" });
-        }
-
-        settings.api = api;
-        settings.version += 1;
-        await settings.save();
-
-        res.json(settings);
-    } catch (error: any) {
-        console.error("Error updating API settings:", error);
         res.status(500).json({ error: error.message });
     }
 };

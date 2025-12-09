@@ -12,7 +12,7 @@ export default defineConfig({
     plugins: [
         tailwindcss(),
         vue(),
-        vueDevTools(),
+        // vueDevTools(),
         Components({
             resolvers: [PrimeVueResolver()],
             dts: "src/types/components.d.ts",

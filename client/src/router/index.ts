@@ -10,7 +10,7 @@ import ForgotPasswordPage from "@/views/ForgotPasswordPage.vue";
 import ResetPasswordPage from "@/views/ResetPasswordPage.vue";
 import VerifyEmailPage from "@/views/VerifyEmailPage.vue";
 import ProfilePage from "@/views/ProfilePage.vue";
-import StockManagementPage from "@/views/admin/StockManagementPage.vue";
+import AdminPage from "@/views/AdminPage.vue";
 
 const router = createRouter({
     history: createWebHistory(import.meta.env.BASE_URL),
@@ -51,9 +51,9 @@ const router = createRouter({
             meta: { requiresAuth: true },
         },
         {
-            path: "/admin/stocks",
-            name: "admin-stocks",
-            component: StockManagementPage,
+            path: "/admin",
+            name: "admin",
+            component: AdminPage,
             meta: { requiresAuth: true }, // Should check for admin role ideally
         },
         {

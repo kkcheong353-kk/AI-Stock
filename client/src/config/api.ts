@@ -32,6 +32,14 @@ export const API_ENDPOINTS = {
     APP_CONFIG_SECTION: (section: string) => `/api/app-config/${section}`,
     APP_CONFIG_API_KEYS: "/api/app-config/api-keys",
     APP_CONFIG_RESET: "/api/app-config/reset",
+
+    // Config Sections
+    APP_CONFIG_VIRTUAL_MODES: "/api/app-config/virtualModes",
+    APP_CONFIG_ANALYSIS_PARAMS: "/api/app-config/analysisParams",
+    APP_CONFIG_DATA_FORMATS: "/api/app-config/dataFormats",
+    APP_CONFIG_DATA_LOOKBACK: "/api/app-config/dataLookback",
+    APP_CONFIG_CACHE_SETTINGS: "/api/app-config/cacheSettings",
+
     USER_CONFIG: "/api/user-config",
 
     // Stock Endpoints

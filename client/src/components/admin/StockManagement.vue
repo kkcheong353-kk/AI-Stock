@@ -1,14 +1,18 @@
 <template>
-    <div class="p-4 max-w-7xl mx-auto">
-        <div class="flex justify-between items-center mb-6">
-            <h1 class="text-2xl font-bold dark:text-white">股票管理 (Stock Management)</h1>
+    <div>
+        <div class="mb-4 flex justify-between items-center">
+            <div>
+                <h2 class="text-xl font-semibold">股票管理</h2>
+                <p class="text-sm text-gray-600 dark:text-gray-400">管理系統中的所有股票資料</p>
+            </div>
             <Button label="新增股票" icon="pi pi-plus" @click="openCreateDialog" />
         </div>
 
         <!-- Filters -->
         <div class="flex gap-4 mb-4 flex-wrap">
             <span class="p-input-icon-left">
-                <InputText v-model="filter.search" placeholder="搜尋代碼或名稱..." @keydown.enter="loadStocks" />
+                <InputText v-model="filter.search" name="stock_s_q" placeholder="搜尋代碼或名稱..." autocomplete="off" readonly
+                    onfocus="this.removeAttribute('readonly')" @keydown.enter="loadStocks" />
             </span>
             <Select v-model="filter.market" :options="markets" optionLabel="label" optionValue="value"
                 placeholder="所有市場" showClear class="w-40" @change="loadStocks" />
@@ -18,10 +22,9 @@
         </div>
 
         <!-- Data Table -->
-        <DataTable :value="stocks" lazy :totalRecords="totalRecords" :rows="filter.limit"
-            @page="onPage" paginator :rowsPerPageOptions="[10, 20, 50]" tableStyle="min-width: 50rem"
-            class="p-datatable-sm">
-            
+        <DataTable :value="stocks" lazy :totalRecords="totalRecords" :rows="filter.limit" @page="onPage" paginator
+            :rowsPerPageOptions="[10, 20, 50]" tableStyle="min-width: 50rem" stripedRows>
+
             <template #empty>
                 <div class="text-center py-8">
                     <div v-if="loading">
@@ -78,7 +81,7 @@ import type { Stock } from "@/types/stock";
 import StockEditDialog from "@/components/admin/StockEditDialog.vue";
 import { LoadingIndicator } from "@/components/ui";
 
-// PrimeVue Components (Auto-imported usually, but explicit import is safer if unplugin is not perfect)
+// PrimeVue Components
 import DataTable from "primevue/datatable";
 import Column from "primevue/column";
 import Button from "primevue/button";

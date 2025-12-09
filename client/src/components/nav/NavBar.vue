@@ -116,7 +116,7 @@ const menuItems = [
     icon: 'pi pi-cog'
   },
   {
-    path: '/admin/stocks',
+    path: '/admin',
     label: '管理',
     icon: 'pi pi-database'
   }

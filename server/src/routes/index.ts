@@ -5,6 +5,7 @@ import appConfigRoutes from "./appConfig";
 import userConfigRoutes from "./userConfig";
 import stockSearchRoutes from "./stockSearch";
 import stockManagementRoutes from "./stockManagement";
+import adminRoutes from "./admin";
 
 const router = Router();
 
@@ -15,5 +16,6 @@ router.use("/app-config", appConfigRoutes);
 router.use("/user-config", userConfigRoutes);
 router.use("/stocks", stockSearchRoutes);
 router.use("/stock-management", stockManagementRoutes);
+router.use("/admin", adminRoutes);
 
 export default router;

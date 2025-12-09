@@ -1,144 +1,174 @@
 import { ref } from "vue";
-import axiosInstance from "@/utils/axiosInstance";
+import api from "@/utils/axiosInstance";
 import { API_ENDPOINTS } from "@/config/api";
-import type { IAppConfig, ILLMApiKeyConfig, IDataApiKeyConfig } from "@/types/config";
-
-// Interface for Add API Key
-export interface IAddApiKeyParams {
-    keyType: "llm" | "data";
-    provider: string;
-    key: string;
-    notes?: string;
-    // LLM specific
-    model?: string;
-    roles?: string[];
-    llmConfig?: any;
-    dailyLimit?: number;
-}
-
-// Interface for Update API Key
-export interface IUpdateApiKeyParams {
-    keyId: string;
-    keyType?: "llm" | "data";
-    isActive?: boolean;
-    dailyLimit?: number;
-    notes?: string;
-    // LLM specific
-    model?: string;
-    roles?: string[];
-    llmConfig?: any;
-}
+import type { IAppConfig } from "@/types/config";
 
 export function useAppConfig() {
-    const isLoading = ref(false);
+    const loading = ref(false);
     const error = ref<string | null>(null);
+    const config = ref<IAppConfig | null>(null);
 
-    async function getConfig(): Promise<IAppConfig> {
-        isLoading.value = true;
+    // 獲取完整設定
+    async function fetchConfig() {
+        loading.value = true;
         error.value = null;
         try {
-            const response = await axiosInstance.get(API_ENDPOINTS.APP_CONFIG);
-            return response.data.data;
+            const response = await api.get(API_ENDPOINTS.APP_CONFIG);
+            config.value = response.data.data;
+            return config.value;
         } catch (err: any) {
             error.value = err.message;
             throw err;
         } finally {
-            isLoading.value = false;
+            loading.value = false;
         }
     }
 
-    async function updateConfig(section: string, data: any): Promise<IAppConfig> {
-        isLoading.value = true;
-        error.value = null;
+    // 獲取 API Keys (masked)
+    async function fetchAPIKeys() {
+        // Note: fetchAPIKeys doesn't typically set 'loading' in global state if component handles it locally, but consistency is good.
+        // However, existing usage in components often handles its own loading.
+        // I will follow standard: set internal state but still return data.
         try {
-            const response = await axiosInstance.put(API_ENDPOINTS.APP_CONFIG_SECTION(section), data);
-            return response.data;
-        } catch (err: any) {
-            error.value = err.message;
-            throw err;
-        } finally {
-            isLoading.value = false;
-        }
-    }
-
-    async function getApiKeys(): Promise<{ llm: ILLMApiKeyConfig[]; data: IDataApiKeyConfig[] }> {
-        isLoading.value = true;
-        error.value = null;
-        try {
-            const response = await axiosInstance.get(API_ENDPOINTS.APP_CONFIG_API_KEYS);
+            const response = await api.get(API_ENDPOINTS.APP_CONFIG_API_KEYS);
             return response.data.data; // { llm: [], data: [] }
         } catch (err: any) {
-            error.value = err.message;
             throw err;
-        } finally {
-            isLoading.value = false;
         }
     }
 
-    async function addApiKey(params: IAddApiKeyParams): Promise<void> {
-        isLoading.value = true;
-        error.value = null;
+    // LLM API Keys
+    async function addLLMKey(data: any) {
         try {
-            await axiosInstance.post(API_ENDPOINTS.APP_CONFIG_API_KEYS, params);
+            await api.post(API_ENDPOINTS.APP_CONFIG_API_KEYS, {
+                keyType: "llm",
+                ...data,
+            });
         } catch (err: any) {
-            error.value = err.message;
             throw err;
-        } finally {
-            isLoading.value = false;
         }
     }
 
-    async function updateApiKey(params: IUpdateApiKeyParams): Promise<void> {
-        isLoading.value = true;
-        error.value = null;
+    async function updateAPIKey(keyId: string, keyType: "llm" | "data", data: any) {
         try {
-            await axiosInstance.put(API_ENDPOINTS.APP_CONFIG_API_KEYS, params);
+            await api.put(API_ENDPOINTS.APP_CONFIG_API_KEYS, {
+                keyId,
+                keyType,
+                ...data,
+            });
         } catch (err: any) {
-            error.value = err.message;
             throw err;
-        } finally {
-            isLoading.value = false;
         }
     }
 
-    async function deleteApiKey(keyId: string, keyType?: "llm" | "data"): Promise<void> {
-        isLoading.value = true;
-        error.value = null;
+    async function deleteAPIKey(keyId: string, keyType: "llm" | "data") {
         try {
-            await axiosInstance.delete(API_ENDPOINTS.APP_CONFIG_API_KEYS, {
+            await api.delete(API_ENDPOINTS.APP_CONFIG_API_KEYS, {
                 data: { keyId, keyType },
             });
         } catch (err: any) {
-            error.value = err.message;
             throw err;
-        } finally {
-            isLoading.value = false;
         }
     }
 
-    async function resetConfig(): Promise<IAppConfig> {
-        isLoading.value = true;
+    // Virtual Modes
+    async function updateVirtualModes(modes: any) {
+        loading.value = true;
         error.value = null;
         try {
-            const response = await axiosInstance.post(API_ENDPOINTS.APP_CONFIG_RESET);
-            return response.data;
+            await api.put(API_ENDPOINTS.APP_CONFIG_VIRTUAL_MODES, modes);
         } catch (err: any) {
             error.value = err.message;
             throw err;
         } finally {
-            isLoading.value = false;
+            loading.value = false;
+        }
+    }
+
+    // Analysis Params
+    async function updateAnalysisParams(params: any) {
+        loading.value = true;
+        error.value = null;
+        try {
+            await api.put(API_ENDPOINTS.APP_CONFIG_ANALYSIS_PARAMS, params);
+        } catch (err: any) {
+            error.value = err.message;
+            throw err;
+        } finally {
+            loading.value = false;
+        }
+    }
+
+    // Data Formats
+    async function updateDataFormats(formats: any) {
+        loading.value = true;
+        error.value = null;
+        try {
+            await api.put(API_ENDPOINTS.APP_CONFIG_DATA_FORMATS, formats);
+        } catch (err: any) {
+            error.value = err.message;
+            throw err;
+        } finally {
+            loading.value = false;
+        }
+    }
+
+    // Data Lookback
+    async function updateDataLookback(lookback: any) {
+        loading.value = true;
+        error.value = null;
+        try {
+            await api.put(API_ENDPOINTS.APP_CONFIG_DATA_LOOKBACK, lookback);
+        } catch (err: any) {
+            error.value = err.message;
+            throw err;
+        } finally {
+            loading.value = false;
+        }
+    }
+
+    // Cache Settings
+    async function updateCacheSettings(settings: any) {
+        loading.value = true;
+        error.value = null;
+        try {
+            await api.put(API_ENDPOINTS.APP_CONFIG_CACHE_SETTINGS, settings);
+        } catch (err: any) {
+            error.value = err.message;
+            throw err;
+        } finally {
+            loading.value = false;
+        }
+    }
+
+    // Reset
+    async function resetToDefaults() {
+        loading.value = true;
+        error.value = null;
+        try {
+            await api.post(API_ENDPOINTS.APP_CONFIG_RESET);
+        } catch (err: any) {
+            error.value = err.message;
+            throw err;
+        } finally {
+            loading.value = false;
         }
     }
 
     return {
-        isLoading,
+        loading,
         error,
-        getConfig,
-        updateConfig,
-        getApiKeys,
-        addApiKey,
-        updateApiKey,
-        deleteApiKey,
-        resetConfig,
+        config,
+        fetchConfig,
+        fetchAPIKeys,
+        addLLMKey,
+        updateAPIKey,
+        deleteAPIKey,
+        updateVirtualModes,
+        updateAnalysisParams,
+        updateDataFormats,
+        updateDataLookback,
+        updateCacheSettings,
+        resetToDefaults,
     };
 }

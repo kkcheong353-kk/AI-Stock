@@ -280,6 +280,23 @@ router.put("/dataLookback", async (req: Request, res: Response, next: NextFuncti
 });
 
 /**
+ * PUT /api/app-config/cacheSettings
+ * Update Cache Settings
+ */
+router.put("/cacheSettings", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const updates = req.body;
+        const config = await AppConfigService.getConfig();
+        const newSettings = { ...config.cacheSettings, ...updates };
+
+        await AppConfigService.updateConfig({ cacheSettings: newSettings });
+        res.json({ success: true, message: "Cache Settings updated" });
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
  * POST /api/app-config/reset
  * Reset to defaults
  */

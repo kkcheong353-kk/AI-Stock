@@ -1,13 +1,13 @@
 import express from "express";
 import { searchStocks } from "@/services/stockSearch";
-import { MarketContext, MarketType } from "@/types";
+import { MarketContext } from "@/types";
 
 const router = express.Router();
 
 router.get("/", async (req, res) => {
     try {
         const query = req.query.q as string;
-        const marketType = req.query.market as MarketType;
+        const marketType = req.query.market as string;
 
         if (!query) {
             return res.status(400).json({ error: "Query parameter 'q' is required" });

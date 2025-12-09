@@ -5,11 +5,9 @@ export interface VendorFunction {
     (...args: any[]): Promise<any>;
 }
 
-import { MarketType } from "@/types";
-
 interface VendorMethodConfig {
     vendors: string[];
-    marketRestrictions?: Record<string, MarketType[]>;
+    marketRestrictions?: Record<string, string[]>;
 }
 
 // Mapping of methods to their vendor priority order (first in array = highest priority)
@@ -18,96 +16,96 @@ const VENDOR_METHODS: Record<string, VendorMethodConfig> = {
     get_stock_data: {
         vendors: ["yfinance", "alpha_vantage"],
         marketRestrictions: {
-            alpha_vantage: [MarketType.US],
-            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+            alpha_vantage: ["US"],
+            yfinance: ["US", "HK", "CN"],
         },
     },
     // technical_indicators
     get_indicators: {
         vendors: ["yfinance", "alpha_vantage"],
         marketRestrictions: {
-            alpha_vantage: [MarketType.US],
-            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+            alpha_vantage: ["US"],
+            yfinance: ["US", "HK", "CN"],
         },
     },
     // fundamental_data
     get_fundamentals: {
         vendors: ["aastocks", "yfinance", "alpha_vantage"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
-            alpha_vantage: [MarketType.US],
-            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+            aastocks: ["HK"],
+            alpha_vantage: ["US"],
+            yfinance: ["US", "HK", "CN"],
         },
     },
     get_balance_sheet: {
         vendors: ["aastocks", "yfinance", "alpha_vantage"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
-            alpha_vantage: [MarketType.US],
-            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+            aastocks: ["HK"],
+            alpha_vantage: ["US"],
+            yfinance: ["US", "HK", "CN"],
         },
     },
     get_cashflow: {
         vendors: ["aastocks", "yfinance", "alpha_vantage"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
-            alpha_vantage: [MarketType.US],
-            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+            aastocks: ["HK"],
+            alpha_vantage: ["US"],
+            yfinance: ["US", "HK", "CN"],
         },
     },
     get_income_statement: {
         vendors: ["aastocks", "yfinance", "alpha_vantage"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
-            alpha_vantage: [MarketType.US],
-            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+            aastocks: ["HK"],
+            alpha_vantage: ["US"],
+            yfinance: ["US", "HK", "CN"],
         },
     },
     get_financial_ratios: {
         vendors: ["aastocks"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
+            aastocks: ["HK"],
         },
     },
     get_dividend_history: {
         vendors: ["aastocks"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
+            aastocks: ["HK"],
         },
     },
     get_earnings_summary: {
         vendors: ["aastocks"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
+            aastocks: ["HK"],
         },
     },
     get_company_overview: {
         vendors: ["aastocks"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
+            aastocks: ["HK"],
         },
     },
     get_share_buyback: {
         vendors: ["aastocks"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
+            aastocks: ["HK"],
         },
     },
     // news_data
     get_news: {
         vendors: ["aastocks", "alpha_vantage", "google"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
-            alpha_vantage: [MarketType.US],
-            google: [MarketType.US, MarketType.HK, MarketType.CN],
+            aastocks: ["HK"],
+            alpha_vantage: ["US"],
+            google: ["US", "HK", "CN"],
         },
     },
     get_global_news: {
         vendors: ["aastocks", "alpha_vantage", "google"],
         marketRestrictions: {
-            aastocks: [MarketType.HK],
-            alpha_vantage: [MarketType.US],
-            google: [MarketType.US, MarketType.HK, MarketType.CN],
+            aastocks: ["HK"],
+            alpha_vantage: ["US"],
+            google: ["US", "HK", "CN"],
         },
     },
     get_insider_sentiment: {
@@ -116,15 +114,15 @@ const VENDOR_METHODS: Record<string, VendorMethodConfig> = {
     get_insider_transactions: {
         vendors: ["yfinance"],
         marketRestrictions: {
-            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
+            yfinance: ["US", "HK", "CN"],
         },
     },
     // search
     search_stocks: {
         vendors: ["yfinance", "alpha_vantage"],
         marketRestrictions: {
-            yfinance: [MarketType.US, MarketType.HK, MarketType.CN],
-            alpha_vantage: [MarketType.US],
+            yfinance: ["US", "HK", "CN"],
+            alpha_vantage: ["US"],
         },
     },
 };

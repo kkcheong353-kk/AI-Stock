@@ -1,7 +1,7 @@
 import request from "supertest";
 import app from "@/app";
 import { Stock } from "@/models/Stock";
-import { MarketType } from "@/types";
+
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose from "mongoose";
 
@@ -35,7 +35,7 @@ describe("Stock Management API", () => {
             await Stock.create({
                 symbol: "AAPL",
                 name: "Apple Inc.",
-                market: MarketType.US,
+                market: "US",
                 exchange: "NASDAQ",
                 currency: "USD",
                 type: "stock",
@@ -56,7 +56,7 @@ describe("Stock Management API", () => {
             const newStock = {
                 symbol: "TSLA",
                 name: "Tesla Inc.",
-                market: MarketType.US,
+                market: "US",
                 exchange: "NASDAQ",
                 currency: "USD",
                 type: "stock",
@@ -88,7 +88,7 @@ describe("Stock Management API", () => {
             const stock = await Stock.create({
                 symbol: "NVDA",
                 name: "Nvidia",
-                market: MarketType.US,
+                market: "US",
             });
 
             const res = await request(app).put(`/api/stock-management/${stock._id}`).send({ name: "NVIDIA Corp" });
@@ -115,7 +115,7 @@ describe("Stock Management API", () => {
             const stock = await Stock.create({
                 symbol: "MSFT",
                 name: "Microsoft",
-                market: MarketType.US,
+                market: "US",
             });
 
             const res = await request(app).delete(`/api/stock-management/${stock._id}`);

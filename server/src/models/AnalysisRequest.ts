@@ -1,4 +1,4 @@
-import { MarketType, MarketPhase } from "@/types";
+import { MarketPhase } from "@/types";
 import mongoose, { Schema } from "mongoose";
 
 export const AnalysisRequestSchema = new mongoose.Schema(
@@ -12,7 +12,7 @@ export const AnalysisRequestSchema = new mongoose.Schema(
         tradingDateStr: { type: String, required: true }, // Standardized YYYY-MM-DD
         marketDate: { type: Date, required: true, index: true }, // Local market time (Date object)
         marketDateStr: { type: String, required: true }, // Local market time YYYY-MM-DD HH:mm:ss
-        marketType: { type: String, required: true, enum: Object.values(MarketType), index: true },
+        marketType: { type: String, required: true, index: true },
         marketPhase: { type: String, required: true, enum: Object.values(MarketPhase), index: true },
         status: { type: String, required: true, default: "pending", index: true },
         progress: { type: Number, default: 0 },

@@ -3,7 +3,6 @@ import { AnalysisRequest, AnalysisReport } from "@/models";
 import { processAnalysis, generateWorkflow, statusEmitter, updateAnalysisRequestStatus } from "@/services/workflow";
 import { generateRequestId } from "@/utils/helpers";
 import { getMarketPhase } from "@/utils/marketConfigHelper";
-import { MarketType } from "@/types";
 import { BadRequestError, NotFoundError, InternalServerError } from "@/utils/errors";
 
 /**
@@ -17,12 +16,6 @@ export const startAnalysis = async (req: Request, res: Response, next: NextFunct
         if (!ticker || !date || !marketType) {
             console.warn(`⚠️ Missing required parameters: ticker=${ticker}, date=${date}, marketType=${marketType}`);
             throw new BadRequestError("Ticker, date, and marketType are required");
-        }
-
-        // Validate market type
-        if (!Object.values(MarketType).includes(marketType as any)) {
-            console.warn(`⚠️ Invalid market type: ${marketType}`);
-            throw new BadRequestError("Invalid market type");
         }
 
         const analysisDate = new Date(date);
@@ -327,7 +320,7 @@ export const retryAnalysis = async (req: Request, res: Response, next: NextFunct
 
         // 3. Regenerate workflow (to reset step statuses)
         // Note: We regenerate to ensure fresh state, but processAnalysis will hit cache for completed steps
-        const marketType = request.marketType as MarketType;
+        const marketType = request.marketType;
         const newWorkflow = await generateWorkflow(marketType);
         request.workflow = newWorkflow as any; // Cast to any to avoid Mongoose DocumentArray type mismatch
 

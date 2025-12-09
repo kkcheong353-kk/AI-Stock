@@ -1,5 +1,4 @@
 import mongoose, { Schema, Document } from "mongoose";
-import { MarketType } from "@/types";
 
 export interface IStock extends Document {
     // ===== 基本資訊 =====
@@ -7,7 +6,7 @@ export interface IStock extends Document {
     name: string; // 公司名稱
     nameEn?: string; // 英文名稱
     nameZh?: string; // 中文名稱
-    market: MarketType; // 市場類型 (US, HK, CN)
+    market: string; // 市場類型 (US, HK, CN...)
 
     // ===== 市場數據 =====
     exchange: string; // 交易所 (NASDAQ, NYSE, HKEX, SSE, SZSE)
@@ -65,8 +64,8 @@ export interface IStock extends Document {
 
 // Static methods interface
 export interface IStockModel extends mongoose.Model<IStock> {
-    search(query: string, market?: MarketType, limit?: number): Promise<IStock[]>;
-    getPopular(market?: MarketType, limit?: number): Promise<IStock[]>;
+    search(query: string, market?: string, limit?: number): Promise<IStock[]>;
+    getPopular(market?: string, limit?: number): Promise<IStock[]>;
     updateSyncStatus(symbols: string[], status: "success" | "failed", error?: string): Promise<any>;
 }
 
@@ -92,7 +91,6 @@ const StockSchema: Schema = new Schema(
             type: String,
             required: true,
             uppercase: true, // Enforce uppercase
-            // enum: Object.values(MarketType), // Relaxed enum for now as we have many markets like SHH, TW, JP
             index: true,
         },
 
@@ -200,7 +198,7 @@ StockSchema.methods.markAsDelisted = async function (date?: Date) {
 // ===== Static Methods =====
 
 // 搜尋股票 (智能搜尋)
-StockSchema.statics.search = async function (query: string, market?: MarketType, limit: number = 20) {
+StockSchema.statics.search = async function (query: string, market?: string, limit: number = 20) {
     const searchRegex = new RegExp(query, "i");
     const filter: any = { isActive: true };
 
@@ -218,7 +216,7 @@ StockSchema.statics.search = async function (query: string, market?: MarketType,
 };
 
 // 按市場獲取熱門股票
-StockSchema.statics.getPopular = async function (market?: MarketType, limit: number = 10) {
+StockSchema.statics.getPopular = async function (market?: string, limit: number = 10) {
     const filter: any = { isActive: true };
     if (market) filter.market = market;
 

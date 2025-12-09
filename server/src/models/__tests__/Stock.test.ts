@@ -1,6 +1,6 @@
 import mongoose from "mongoose";
 import { Stock } from "../Stock";
-import { MarketType } from "@/types";
+
 import { MongoMemoryServer } from "mongodb-memory-server";
 
 let mongoServer: MongoMemoryServer;
@@ -25,7 +25,7 @@ describe("Stock Model", () => {
         const stockData = {
             symbol: "TEST",
             name: "Test Company",
-            market: MarketType.US,
+            market: "US",
             exchange: "NASDAQ",
             currency: "USD",
             type: "stock",
@@ -44,7 +44,7 @@ describe("Stock Model", () => {
         await Stock.create({
             symbol: "AAPL",
             name: "Apple Inc.",
-            market: MarketType.US,
+            market: "US",
             exchange: "NASDAQ",
             currency: "USD",
             type: "stock",
@@ -55,7 +55,7 @@ describe("Stock Model", () => {
         await Stock.create({
             symbol: "MSFT",
             name: "Microsoft",
-            market: MarketType.US,
+            market: "US",
             exchange: "NASDAQ",
             currency: "USD",
             type: "stock",
@@ -63,7 +63,7 @@ describe("Stock Model", () => {
             searchCount: 5,
         });
 
-        const results = await Stock.search("App", MarketType.US);
+        const results = await Stock.search("App", "US");
         expect(results.length).toBe(1);
         expect(results[0].symbol).toBe("AAPL");
     });
@@ -72,7 +72,7 @@ describe("Stock Model", () => {
         const stock = await Stock.create({
             symbol: "GOOGL",
             name: "Google",
-            market: MarketType.US,
+            market: "US",
             exchange: "NASDAQ",
             currency: "USD",
             type: "stock",

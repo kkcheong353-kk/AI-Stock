@@ -1,33 +1,6 @@
 import dayjs from "dayjs";
 
 /**
- * 市場類型顯示輔助函數
- * @deprecated Please use useMarketConfig().getMarketLabel instead
- */
-export function getMarketTypeLabel(marketType: string | null): string {
-    if (!marketType) return "未指定";
-    const labels: Record<string, string> = {
-        US: "美股",
-        HK: "港股",
-        TW: "台股",
-    };
-    return labels[marketType] || marketType;
-}
-
-/**
- * @deprecated Please use useMarketConfig().getMarketSeverity instead
- */
-export function getMarketTypeSeverity(marketType: string | null): string {
-    if (!marketType) return "secondary";
-    const severities: Record<string, string> = {
-        US: "success",
-        HK: "warning",
-        TW: "info",
-    };
-    return severities[marketType] || "secondary";
-}
-
-/**
  * 狀態顯示輔助函數
  */
 export function getStatusLabel(status: string): string {

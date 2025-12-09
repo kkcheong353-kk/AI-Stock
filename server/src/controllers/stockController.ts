@@ -1,6 +1,5 @@
 import { Request, Response } from "express";
 import { stockManagementService } from "@/services/stockManagement";
-import { MarketType } from "@/types";
 
 export class StockController {
     /**
@@ -120,7 +119,7 @@ export class StockController {
 
             const filter: any = {};
 
-            if (market) filter.market = market as MarketType;
+            if (market) filter.market = market;
             if (isActive !== undefined) filter.isActive = isActive === "true";
             if (search) filter.search = search as string;
 

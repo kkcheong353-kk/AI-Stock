@@ -1,12 +1,12 @@
 import { Request, Response, NextFunction } from "express";
-import { MarketType } from "@/types";
 
 export const validateAnalyzeRequest = (req: Request, res: Response, next: NextFunction) => {
     const { ticker, date, marketType } = req.body;
     if (!ticker || !date || !marketType) {
         return res.status(400).json({ error: "Ticker, date, and marketType are required" });
     }
-    if (!Object.values(MarketType).includes(marketType)) {
+    // Dynamic market validation is handled by service or assumed valid
+    if (!marketType) {
         return res.status(400).json({ error: "Invalid market type" });
     }
     next();

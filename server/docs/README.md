@@ -52,6 +52,7 @@ API 端點說明
 -   [股票管理系統](./design/stock-management-overview.md) - 股票管理系統總覽 ⭐ 新功能
 -   [Stock 資料模型](./design/stock-model-design.md) - Stock 資料模型設計 ⭐ 新功能
 -   [資料來源策略](./design/data-source-strategy.md) - 股票資料來源策略 ⭐ 新功能
+-   [股票同步腳本實作計畫](./design/stock-sync-implementation-plan.md) - 官方資料來源同步腳本 ⭐ 新功能
 -   [快取策略](./design/cache-strategy.md) - 快取策略設計
 
 ---
@@ -70,6 +71,6 @@ API 端點說明
 
 ## 版本歷史
 
-| 版本 | 日期 | 說明 | 作者 |
-|------|------|------|------|
-| 1.0 | 2025-12-09 | 初始版本 | - |
+| 版本 | 日期       | 說明     | 作者 |
+| ---- | ---------- | -------- | ---- |
+| 1.0  | 2025-12-09 | 初始版本 | -    |

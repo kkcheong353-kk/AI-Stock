@@ -132,7 +132,7 @@ const StockSchema: Schema = new Schema(
         dataSource: {
             type: String,
             required: true,
-            enum: ["yfinance", "alpha_vantage", "aastocks", "manual", "api"],
+            enum: ["yfinance", "alpha_vantage", "aastocks", "manual", "api", "sec_edgar", "hkex", "sina_finance"],
             default: "manual",
         },
         lastSyncedAt: { type: Date },

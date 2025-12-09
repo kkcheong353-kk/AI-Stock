@@ -27,7 +27,11 @@
     "config:init": "npx ts-node -r tsconfig-paths/register scripts/init-app-config.ts",
     "config:verify": "npx ts-node -r tsconfig-paths/register scripts/verify-config.ts",
     "test": "jest",
-    "test:watch": "jest --watch"
+    "test:watch": "jest --watch",
+    "sync:stocks": "ts-node -r tsconfig-paths/register scripts/sync-stocks/index.ts",
+    "sync:us": "ts-node -r tsconfig-paths/register scripts/sync-stocks/index.ts us",
+    "sync:hk": "ts-node -r tsconfig-paths/register scripts/sync-stocks/index.ts hk",
+    "sync:cn": "ts-node -r tsconfig-paths/register scripts/sync-stocks/index.ts cn"
   },
   "keywords": [],
   "author": "",
@@ -50,12 +54,14 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.20.0",
     "morgan": "^1.10.1",
+    "node-cron": "^4.2.1",
     "nodemailer": "^7.0.11",
     "playwright": "^1.57.0",
     "rotating-file-stream": "^3.2.7",
     "rss-parser": "^3.13.0",
     "technicalindicators": "^3.1.0",
     "winston": "^3.18.3",
+    "xlsx": "^0.18.5",
     "yahoo-finance2": "^3.10.2"
   },
   "devDependencies": {

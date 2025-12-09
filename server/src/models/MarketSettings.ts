@@ -14,9 +14,29 @@ export interface IMarketConfig {
         open: string; // '09:30'
         close: string; // '16:00'
         timezone: string; // 'America/New_York'
+        preMarketStart?: string; // '04:00' (可選)
+        postMarketEnd?: string; // '20:00' (可選)
     };
     currency: string; // 'USD', 'HKD', 'CNY'
     exchanges: string[]; // ['NASDAQ', 'NYSE']
+
+    // 市場特性
+    is24x7: boolean; // 是否 24/7 交易 (加密貨幣、商品)
+    category: "stock" | "commodity" | "crypto"; // 市場類別
+
+    // 股票代碼配置
+    symbolConfig: {
+        suffix: string; // '.HK', '.SS', '' for US
+        validationPattern: string; // 正則表達式字串 (e.g., "^[A-Z]{1,5}$")
+        validationMessage: string; // 驗證失敗訊息
+        example: string; // 範例代碼 (e.g., "AAPL", "00700")
+    };
+
+    // UI 配置
+    uiConfig?: {
+        severity: string; // PrimeVue severity: 'success', 'warning', 'info', etc.
+        color?: string; // 自訂顏色
+    };
 
     // 元數據
     icon?: string; // 國旗或圖示 URL
@@ -48,9 +68,23 @@ const MarketConfigSchema = new Schema({
         open: { type: String, required: true },
         close: { type: String, required: true },
         timezone: { type: String, required: true },
+        preMarketStart: { type: String },
+        postMarketEnd: { type: String },
     },
     currency: { type: String, required: true, uppercase: true },
     exchanges: [{ type: String, required: true }],
+    is24x7: { type: Boolean, default: false },
+    category: { type: String, enum: ["stock", "commodity", "crypto"], default: "stock" },
+    symbolConfig: {
+        suffix: { type: String, default: "" },
+        validationPattern: { type: String, required: true },
+        validationMessage: { type: String, required: true },
+        example: { type: String, required: true },
+    },
+    uiConfig: {
+        severity: { type: String, default: "secondary" },
+        color: { type: String },
+    },
     icon: { type: String },
     description: { type: String },
 });

@@ -9,56 +9,147 @@ import path from "path";
 dotenv.config({ path: path.resolve(__dirname, "../../.env") });
 
 import { ENV } from "../../src/config/env";
-import { AppConfig, IAppConfig } from "../../src/models/AppConfig";
+import { AppConfig, IAppConfig, ILLMApiKeyConfig, IDataApiKeyConfig } from "../../src/models/AppConfig";
 
 async function initAppConfig() {
     try {
-        console.log("🔌 Connecting to MongoDB...");
+        console.log("🔌 正在連接 MongoDB...");
         await mongoose.connect(ENV.MONGODB_URI);
-        console.log("✅ Connected to MongoDB");
+        console.log("✅ MongoDB 連接成功\n");
 
-        // Check if config already exists
+        // 檢查配置是否已存在
         const existingConfig = await AppConfig.findOne();
         if (existingConfig) {
-            console.log("ℹ️ AppConfig already exists. Skipping initialization.");
-
-            // Optional: Update existing config with new fields if needed?
-            // For now, just exit.
+            console.log("ℹ️  AppConfig 已存在,跳過初始化");
+            console.log(`   配置 ID: ${existingConfig._id}`);
+            console.log(`   版本: ${existingConfig.version}`);
+            console.log(`   建立時間: ${existingConfig.createdAt}`);
+            console.log("\n💡 如需重新初始化,請先刪除現有配置:");
+            console.log("   db.appconfigs.deleteMany({})");
             process.exit(0);
         }
 
-        console.log("🚀 Initializing AppConfig from environment variables...");
+        console.log("🚀 從環境變數初始化 AppConfig...\n");
 
-        // Prepare initial API keys
-        const googleKeys = [];
+        // === 準備 LLM API Keys ===
+        const llmKeys: Partial<ILLMApiKeyConfig>[] = [];
+
         if (ENV.GOOGLE_GENAI_API_KEY) {
-            googleKeys.push({
+            llmKeys.push({
                 key: ENV.GOOGLE_GENAI_API_KEY,
                 provider: "google",
+                model: process.env.GOOGLE_MODEL || "gemini-2.0-flash-exp",
+                roles: ["quick", "deep"],
                 isActive: true,
                 usageCount: 0,
                 errorCount: 0,
-                notes: "Imported from .env",
+                notes: "從 .env 匯入",
             });
+            console.log("✅ 已新增 Google Gemini API Key");
         }
 
-        const alphaKeys = [];
+        if (process.env.DEEPSEEK_API_KEY) {
+            llmKeys.push({
+                key: process.env.DEEPSEEK_API_KEY,
+                provider: "deepseek",
+                model: process.env.DEEPSEEK_MODEL || "deepseek-chat",
+                roles: ["quick", "deep"],
+                isActive: true,
+                usageCount: 0,
+                errorCount: 0,
+                notes: "從 .env 匯入",
+            });
+            console.log("✅ 已新增 DeepSeek API Key");
+        }
+
+        if (process.env.OPENAI_API_KEY) {
+            llmKeys.push({
+                key: process.env.OPENAI_API_KEY,
+                provider: "openai",
+                model: process.env.OPENAI_MODEL || "gpt-4o",
+                roles: ["quick", "deep"],
+                isActive: true,
+                usageCount: 0,
+                errorCount: 0,
+                notes: "從 .env 匯入",
+            });
+            console.log("✅ 已新增 OpenAI API Key");
+        }
+
+        if (process.env.ANTHROPIC_API_KEY) {
+            llmKeys.push({
+                key: process.env.ANTHROPIC_API_KEY,
+                provider: "anthropic",
+                model: process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022",
+                roles: ["quick", "deep"],
+                isActive: true,
+                usageCount: 0,
+                errorCount: 0,
+                notes: "從 .env 匯入",
+            });
+            console.log("✅ 已新增 Anthropic API Key");
+        }
+
+        if (llmKeys.length === 0) {
+            console.log("⚠️  未找到任何 LLM API Key");
+            console.log("   請在 .env 中設定以下任一變數:");
+            console.log("   - GOOGLE_GENAI_API_KEY");
+            console.log("   - DEEPSEEK_API_KEY");
+            console.log("   - OPENAI_API_KEY");
+            console.log("   - ANTHROPIC_API_KEY");
+        }
+
+        // === 準備 Data API Keys ===
+        const dataKeys: Partial<IDataApiKeyConfig>[] = [];
+
         if (ENV.ALPHA_VANTAGE_API_KEY) {
-            alphaKeys.push({
+            dataKeys.push({
                 key: ENV.ALPHA_VANTAGE_API_KEY,
-                provider: "alpha_vantage",
+                provider: "alphaVantage",
                 isActive: true,
                 usageCount: 0,
                 errorCount: 0,
-                notes: "Imported from .env",
+                notes: "從 .env 匯入",
             });
+            console.log("✅ 已新增 Alpha Vantage API Key");
         }
 
-        // Create new config object
+        if (process.env.YAHOO_FINANCE_API_KEY) {
+            dataKeys.push({
+                key: process.env.YAHOO_FINANCE_API_KEY,
+                provider: "yahooFinance",
+                isActive: true,
+                usageCount: 0,
+                errorCount: 0,
+                notes: "從 .env 匯入",
+            });
+            console.log("✅ 已新增 Yahoo Finance API Key");
+        }
+
+        if (dataKeys.length === 0) {
+            console.log("⚠️  未找到任何 Data API Key");
+            console.log("   請在 .env 中設定以下任一變數:");
+            console.log("   - ALPHA_VANTAGE_API_KEY");
+            console.log("   - YAHOO_FINANCE_API_KEY");
+        }
+
+        console.log("");
+
+        // === 建立配置物件 ===
         const newConfig: Partial<IAppConfig> = {
             apiKeys: {
-                google: googleKeys,
-                alphaVantage: alphaKeys,
+                llm: llmKeys as any,
+                data: dataKeys as any,
+            },
+            llmRoleDefaults: {
+                quick: {
+                    temperature: 0.3,
+                    maxOutputTokens: 8192,
+                },
+                deep: {
+                    temperature: 0.7,
+                    maxOutputTokens: 8192,
+                },
             },
             virtualModes: {
                 market: ENV.VIRTUAL_MODE_MARKET,
@@ -84,8 +175,8 @@ async function initAppConfig() {
             dataFormats: {
                 stock: ENV.DATA_FORMAT_STOCK as "json" | "csv",
                 indicator: ENV.DATA_FORMAT_INDICATOR as "json" | "csv",
-                news: "json", // Default
-                fundamentals: "json", // Default
+                news: "json",
+                fundamentals: "json",
             },
             cacheSettings: {
                 usePhaseSeparation: ENV.CACHE_USE_PHASE_SEPARATION,
@@ -96,19 +187,44 @@ async function initAppConfig() {
             },
         };
 
+        // === 儲存配置 ===
         const config = new AppConfig(newConfig);
         await config.save();
 
-        console.log("✅ AppConfig initialized successfully!");
-        console.log("ID:", config._id);
-    } catch (error) {
-        console.error("❌ Error initializing AppConfig:", error);
+        console.log("✅ AppConfig 初始化成功!");
+        console.log(`   配置 ID: ${config._id}`);
+        console.log(`   LLM API Keys: ${llmKeys.length} 個`);
+        console.log(`   Data API Keys: ${dataKeys.length} 個`);
+        console.log(`   版本: ${config.version}`);
+
+        console.log("\n📋 配置摘要:");
+        console.log(`   - LLM Role Defaults: Quick (temp=${config.llmRoleDefaults.quick.temperature}), Deep (temp=${config.llmRoleDefaults.deep.temperature})`);
+        console.log(`   - Virtual Modes: ${Object.values(config.virtualModes).filter(Boolean).length}/${Object.keys(config.virtualModes).length} 啟用`);
+        console.log(`   - Cache Phase Separation: ${config.cacheSettings.usePhaseSeparation ? "啟用" : "停用"}`);
+
+        console.log("\n💡 下一步:");
+        console.log("   1. 執行 npm run config:verify 驗證配置");
+        console.log("   2. 在管理介面中檢查和調整 API Keys");
+        console.log("   3. 根據需要調整 Virtual Modes 和 Analysis Parameters");
+    } catch (error: any) {
+        console.error("\n❌ 初始化失敗:", error.message);
+
+        if (error.code === "ECONNREFUSED") {
+            console.log("\n💡 無法連接到 MongoDB:");
+            console.log("   1. 檢查 MongoDB 是否正在運行");
+            console.log("   2. 檢查 MONGODB_URI 環境變數是否正確");
+        } else if (error.name === "ValidationError") {
+            console.log("\n💡 配置驗證失敗:");
+            console.log("   請檢查環境變數是否符合要求");
+            console.log("   錯誤詳情:", error.message);
+        }
+
         process.exit(1);
     } finally {
         await mongoose.disconnect();
-        console.log("👋 Disconnected from MongoDB");
-        process.exit(0);
+        console.log("\n🔌 MongoDB 連接已關閉");
     }
 }
 
+// 執行初始化
 initAppConfig();

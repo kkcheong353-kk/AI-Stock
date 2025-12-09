@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { MarketSettings } from "../models/MarketSettings";
-import { marketConfigService } from "../services/MarketConfigService";
+import { marketConfigService } from "../services/marketConfigService";
 
 // 獲取市場設定
 export const getMarkets = async (req: Request, res: Response) => {

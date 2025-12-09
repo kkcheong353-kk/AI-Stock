@@ -1,6 +1,6 @@
 import { MarketPhase, MarketContext } from "../types/market";
 import { format, toZonedTime } from "date-fns-tz";
-import { marketConfigService } from "../services/MarketConfigService";
+import { marketConfigService } from "../services/marketConfigService";
 
 // --- Local Helper Functions (Isolated from helpers.ts) ---
 

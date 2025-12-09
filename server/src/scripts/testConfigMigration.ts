@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { getMarketPhase } from "../utils/marketConfigHelper";
 import { MarketSettings } from "../models/MarketSettings";
-import { marketConfigService } from "../services/MarketConfigService";
+import { marketConfigService } from "../services/marketConfigService";
 import dotenv from "dotenv";
 
 dotenv.config();

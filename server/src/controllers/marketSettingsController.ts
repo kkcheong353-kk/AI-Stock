@@ -24,7 +24,6 @@ export const updateMarketSettings = async (req: Request, res: Response) => {
         }
 
         settings.markets = markets;
-        settings.version += 1;
         await settings.save();
 
         // 🆕 刷新快取,確保前端更新後立即生效

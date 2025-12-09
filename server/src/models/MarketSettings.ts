@@ -48,7 +48,6 @@ export interface IMarketSettings extends Document {
     markets: IMarketConfig[];
 
     // 元數據
-    version: number; // 設定版本號
     updatedAt: Date;
     updatedBy?: Schema.Types.ObjectId;
 
@@ -92,7 +91,6 @@ const MarketConfigSchema = new Schema({
 const MarketSettingsSchema = new Schema(
     {
         markets: [MarketConfigSchema],
-        version: { type: Number, default: 1 },
         updatedBy: { type: Schema.Types.ObjectId, ref: "User" },
     },
     {

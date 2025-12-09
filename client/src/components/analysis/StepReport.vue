@@ -38,7 +38,8 @@
                         :newsJson="dataValue" />
                     <DynamicJsonTable v-else-if="shouldUseJsonTable(dataKey, dataValue)"
                         :jsonData="getJsonData(dataValue)" />
-                    <DynamicJsonTable v-else-if="typeof dataValue === 'object'" :jsonData="dataValue" />
+                    <DynamicJsonTable v-else-if="typeof dataValue === 'object' && dataValue !== null"
+                        :jsonData="dataValue" />
                     <div v-else class="text-sm text-gray-500 dark:text-gray-400">{{ dataValue }}</div>
                 </Fieldset>
             </template>
@@ -120,13 +121,16 @@ function getJsonData(dataValue: any): any {
     // 如果是字串，嘗試解析 JSON（只解析一次）
     if (typeof dataValue === 'string') {
         try {
-            return JSON.parse(dataValue)
+            const parsed = JSON.parse(dataValue)
+            // 確保解析結果不是 null (因為 JSON.parse("null") 會返回 null)
+            return parsed !== null ? parsed : {}
         } catch {
-            // 如果解析失敗，返回空物件或原始值
+            // 如果解析失敗，返回空物件
             return {}
         }
     }
 
-    return dataValue
+    // 如果是 null, undefined 或其他非物件類型，返回空物件以避免 Prop 錯誤
+    return {}
 }
 </script>

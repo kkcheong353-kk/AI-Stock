@@ -5,7 +5,7 @@
             <p class="text-surface-600 dark:text-surface-400 mt-2">系統管理與設定</p>
         </div>
 
-        <Tabs value="stock">
+        <Tabs v-model:value="activeTab">
             <TabList>
                 <Tab value="stock">
                     <div class="flex items-center gap-2">
@@ -84,6 +84,8 @@
 </template>
 
 <script setup lang="ts">
+import { ref, watch, onMounted } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import Tabs from 'primevue/tabs';
 import TabList from 'primevue/tablist';
 import Tab from 'primevue/tab';
@@ -96,4 +98,40 @@ import DataAPISettings from '@/components/admin/DataAPISettings.vue';
 import VirtualModesSettings from '@/components/admin/VirtualModesSettings.vue';
 import AnalysisParamsSettings from '@/components/admin/AnalysisParamsSettings.vue';
 import DataCacheSettings from '@/components/admin/DataCacheSettings.vue';
+
+const route = useRoute();
+const router = useRouter();
+
+const validTabs = ['stock', 'market', 'llm-api', 'data-api', 'virtual-modes', 'analysis-params', 'data-cache'];
+const activeTab = ref('stock');
+
+// Sync from URL to Tab
+const syncTabFromRoute = () => {
+    const tab = route.params.tab as string;
+    if (tab && validTabs.includes(tab)) {
+        activeTab.value = tab;
+    } else {
+        // Default to stock if invalid or missing, and replace URL
+        activeTab.value = 'stock';
+        router.replace('/admin/stock');
+    }
+};
+
+// Sync from Tab to URL
+watch(activeTab, (newTab) => {
+    if (newTab !== route.params.tab) {
+        router.push(`/admin/${newTab}`);
+    }
+});
+
+// Watch Route Changes (e.g. back button)
+watch(() => route.params.tab, (newTab) => {
+    if (newTab && newTab !== activeTab.value && validTabs.includes(newTab as string)) {
+        activeTab.value = newTab as string;
+    }
+});
+
+onMounted(() => {
+    syncTabFromRoute();
+});
 </script>

@@ -51,7 +51,7 @@ const router = createRouter({
             meta: { requiresAuth: true },
         },
         {
-            path: "/admin",
+            path: "/admin/:tab?",
             name: "admin",
             component: AdminPage,
             meta: { requiresAuth: true }, // Should check for admin role ideally

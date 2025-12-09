@@ -46,6 +46,33 @@
 | `AnalysisParamsSettings.vue` | 分析參數設定       | `useAppConfig`      |
 | `DataCacheSettings.vue`      | 數據格式與快取設定 | `useAppConfig`      |
 
+### 動態市場配置
+
+前端使用 `useMarketConfig` composable 動態獲取市場配置,取代硬編碼的市場列表。
+
+**使用範例**:
+
+```vue
+<script setup lang="ts">
+import { useMarketConfig } from "@/composables/useMarketConfig";
+
+const { marketOptions, getMarketLabel, getMarketSeverity, getMarketValidation } = useMarketConfig();
+
+// 市場選單 (動態)
+// marketOptions.value = [{ label: "美股", value: "US" }, ...]
+
+// 取得市場標籤
+const label = getMarketLabel("US"); // "美股"
+
+// 取得市場 UI 配置
+const severity = getMarketSeverity("US"); // "success"
+
+// 取得市場驗證規則
+const validation = getMarketValidation("US");
+// { pattern: /^[A-Z]{1,5}$/, message: "請輸入 1-5 個大寫英文字母", example: "AAPL" }
+</script>
+```
+
 ### Composables
 
 #### useAppConfig
@@ -75,6 +102,22 @@
 -   `fetchMarkets()` - 取得市場列表
 -   `updateMarkets(markets)` - 更新市場設定
 
+#### useMarketConfig
+
+提供動態市場配置的 Composable,取代硬編碼的市場列表。
+
+**方法**:
+
+-   `marketOptions` - 市場選單選項 (computed)
+-   `getMarketLabel(code)` - 取得市場顯示名稱
+-   `getMarketSeverity(code)` - 取得市場 UI severity
+-   `getMarketValidation(code)` - 取得市場驗證規則
+-   `fetchMarkets()` - 手動刷新市場配置
+
+**資料來源**: `/api/markets` (需認證)
+
+**快取**: 使用 Pinia `marketStore` 管理快取
+
 ### 錯誤處理
 
 所有設定組件都使用標準化的錯誤處理：
@@ -90,7 +133,8 @@
 
 ## 版本歷史
 
-| 版本 | 日期       | 說明                      | 作者 |
-| ---- | ---------- | ------------------------- | ---- |
-| 2.0  | 2025-12-09 | 重構為 AdminPage Tab 結構 | -    |
-| 1.0  | 2025-12-09 | 初始版本                  | -    |
+| 版本 | 日期       | 說明                              | 作者 |
+| ---- | ---------- | --------------------------------- | ---- |
+| 3.0  | 2025-12-09 | 新增 useMarketConfig 動態市場配置 | -    |
+| 2.0  | 2025-12-09 | 重構為 AdminPage Tab 結構         | -    |
+| 1.0  | 2025-12-09 | 初始版本                          | -    |

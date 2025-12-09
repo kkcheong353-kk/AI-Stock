@@ -84,7 +84,7 @@ export interface IAnalysisRequest extends Document {
     tradingDateStr: string; // 交易日期字串 (YYYY-MM-DD)
     marketDate: Date; // 市場時間 (本地時間)
     marketDateStr: string; // 市場時間字串 (YYYY-MM-DD HH:mm:ss)
-    marketType: MarketType; // 市場類型 (US, TW, HK)
+    marketType: string; // 市場類型 (動態,由 MarketSettings 定義)
     marketPhase: MarketPhase; // 市場階段
     status: string; // pending | processing | completed | failed
     progress: number; // 進度 (0-100)
@@ -151,7 +151,7 @@ export interface IAnalysisReport extends Document {
     tradingDateStr: string; // 交易日期字串
     marketDate: Date; // 市場時間
     marketDateStr: string; // 市場時間字串
-    marketType: MarketType; // 市場類型
+    marketType: string; // 市場類型 (動態,由 MarketSettings 定義)
     marketPhase?: MarketPhase; // 市場階段
     phaseTimestamp?: string; // 階段時間戳 (e.g., "09:45")
     analysisType: string; // 分析類型
@@ -238,7 +238,7 @@ export interface IUserConfig extends Document {
         alpha_vantage: ApiKeyConfig[]; // Alpha Vantage API Keys
     };
     preferences: {
-        defaultMarket: MarketType; // 預設市場
+        defaultMarket: string; // 預設市場 (動態,由 MarketSettings 定義)
         language: string; // 語言
         theme: string; // 主題
     };
@@ -276,7 +276,7 @@ export interface IStock extends Document {
     name: string; // 公司名稱
     nameEn?: string; // 英文名稱
     nameZh?: string; // 中文名稱
-    market: MarketType; // 市場類型 (US, HK, CN)
+    market: string; // 市場類型 (動態,由 MarketSettings 定義)
 
     // 市場數據
     exchange: string; // 交易所 (NASDAQ, NYSE, HKEX, etc.)
@@ -338,8 +338,8 @@ export interface IStock extends Document {
 
 **Static Methods**:
 
--   `search(query: string, market?: MarketType, limit?: number)`: 智能搜尋股票
--   `getPopular(market?: MarketType, limit?: number)`: 獲取熱門股票
+-   `search(query: string, market?: string, limit?: number)`: 智能搜尋股票
+-   `getPopular(market?: string, limit?: number)`: 獲取熱門股票
 -   `updateSyncStatus(symbols: string[], status, error?)`: 批量更新同步狀態
 
 ## 資料關聯
@@ -402,6 +402,6 @@ const requests = await AnalysisRequest.find({
 
 ## 版本歷史
 
-| 版本 | 日期 | 說明 | 作者 |
-|------|------|------|------|
-| 1.0 | 2025-12-09 | 初始版本 | - |
+| 版本 | 日期       | 說明     | 作者 |
+| ---- | ---------- | -------- | ---- |
+| 1.0  | 2025-12-09 | 初始版本 | -    |

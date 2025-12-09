@@ -80,6 +80,49 @@
 
 詳細說明: [配置 API](./config.md)
 
+### 管理員 API (`/admin`)
+
+所有管理員 API 需要 Admin 權限。
+
+#### 應用配置 (`/admin/config`)
+
+| 端點                           | 方法   | 說明              | 認證 | 權限  |
+| ------------------------------ | ------ | ----------------- | ---- | ----- |
+| `/admin/config`                | GET    | 取得完整應用配置  | ✅   | Admin |
+| `/admin/config/virtualModes`   | PUT    | 更新虛擬模式設定  | ✅   | Admin |
+| `/admin/config/analysisParams` | PUT    | 更新分析參數設定  | ✅   | Admin |
+| `/admin/config/dataFormats`    | PUT    | 更新數據格式設定  | ✅   | Admin |
+| `/admin/config/dataLookback`   | PUT    | 更新數據回溯設定  | ✅   | Admin |
+| `/admin/config/cacheSettings`  | PUT    | 更新快取設定      | ✅   | Admin |
+| `/admin/config/api-keys`       | GET    | 取得 API 金鑰列表 | ✅   | Admin |
+| `/admin/config/api-keys`       | POST   | 新增 API 金鑰     | ✅   | Admin |
+| `/admin/config/api-keys/:id`   | PUT    | 更新 API 金鑰     | ✅   | Admin |
+| `/admin/config/api-keys/:id`   | DELETE | 刪除 API 金鑰     | ✅   | Admin |
+| `/admin/config/reset`          | POST   | 重置為預設配置    | ✅   | Admin |
+
+#### 市場設定 (`/admin/markets`)
+
+| 端點             | 方法 | 說明             | 認證 | 權限  |
+| ---------------- | ---- | ---------------- | ---- | ----- |
+| `/admin/markets` | GET  | 取得市場設定列表 | ✅   | Admin |
+| `/admin/markets` | PUT  | 更新市場設定     | ✅   | Admin |
+
+#### 股票管理 (`/admin/stocks`)
+
+| 端點                  | 方法   | 說明         | 認證 | 權限  |
+| --------------------- | ------ | ------------ | ---- | ----- |
+| `/admin/stocks`       | GET    | 取得股票列表 | ✅   | Admin |
+| `/admin/stocks`       | POST   | 新增股票     | ✅   | Admin |
+| `/admin/stocks/:id`   | GET    | 取得股票詳情 | ✅   | Admin |
+| `/admin/stocks/:id`   | PUT    | 更新股票     | ✅   | Admin |
+| `/admin/stocks/:id`   | DELETE | 刪除股票     | ✅   | Admin |
+| `/admin/stocks/batch` | POST   | 批量新增股票 | ✅   | Admin |
+
+詳細說明:
+
+-   [應用配置 API](./config.md)
+-   [股票管理 API](./stock-management.md)
+
 ## 認證
 
 ### 取得 Token
@@ -157,6 +200,11 @@ GET /api/analysis/status-stream?requestId=xxx&token=eyJhbGciOiJIUzI1NiIsInR5cCI6
 
 ## 版本歷史
 
-| 版本 | 日期 | 說明 | 作者 |
-|------|------|------|------|
-| 1.0 | 2025-12-09 | 初始版本 | - |
+| 版本 | 日期       | 說明                | 作者 |
+| ---- | ---------- | ------------------- | ---- |
+| 2.0  | 2025-12-09 | 新增 Admin API 端點 | -    |
+| 1.0  | 2025-12-09 | 初始版本            | -    |
+
+```
+
+```

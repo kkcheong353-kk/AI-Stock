@@ -4,7 +4,9 @@
 
 This API allows administrators to manage the stock database, including creating, updating, deleting, and listing stocks.
 
-**Base URL**: `/api/stock-management`
+**Base URL**: `/api/admin/stocks`
+
+**認證**: 需要 Admin 權限
 
 ## Endpoints
 
@@ -129,6 +131,7 @@ Standard error response format:
 
 ## 版本歷史
 
-| 版本 | 日期 | 說明 | 作者 |
-|------|------|------|------|
-| 1.0 | 2025-12-09 | 初始版本 | - |
+| 版本 | 日期       | 說明                          | 作者 |
+| ---- | ---------- | ----------------------------- | ---- |
+| 2.0  | 2025-12-09 | 更新為 /api/admin/stocks 路徑 | -    |
+| 1.0  | 2025-12-09 | 初始版本                      | -    |

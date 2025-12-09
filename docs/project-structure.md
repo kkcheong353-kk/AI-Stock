@@ -15,11 +15,12 @@ TradingAgent/
 │   │   └── documentation.md           # 文檔規範 ⭐
 │   └── workflows/                     # 工作流程定義
 │
-├── docs/                              # 專案級文檔 ⭐ 新建
+├── docs/                              # 專案級文檔 ⭐
 │   ├── README.md                      # 文檔導航
 │   ├── project-structure.md           # 本文件
+│   ├── deployment.md                  # 生產環境部署
+│   ├── deployment-local.md            # 本地開發部署
 │   ├── development-workflow.md        # 開發流程
-│   ├── deployment.md                  # 部署指南
 │   └── contributing.md                # 貢獻指南
 │
 ├── client/                            # 前端應用
@@ -72,9 +73,7 @@ TradingAgent/
 │
 ├── python/                            # Python 腳本 (舊版,逐步淘汰)
 │
-├── .gitignore
-├── DEPLOYMENT.md                      # 部署文檔
-└── DEPLOYMENT_LOCAL.md                # 本地部署文檔
+└── .gitignore
 ```
 
 ---

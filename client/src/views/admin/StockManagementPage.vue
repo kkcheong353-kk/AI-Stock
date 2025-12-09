@@ -18,9 +18,23 @@
         </div>
 
         <!-- Data Table -->
-        <DataTable :value="stocks" :loading="loading" lazy :totalRecords="totalRecords" :rows="filter.limit"
+        <DataTable :value="stocks" lazy :totalRecords="totalRecords" :rows="filter.limit"
             @page="onPage" paginator :rowsPerPageOptions="[10, 20, 50]" tableStyle="min-width: 50rem"
             class="p-datatable-sm">
+            
+            <template #empty>
+                <div class="text-center py-8">
+                    <div v-if="loading">
+                        <i class="pi pi-spin pi-spinner text-4xl text-blue-500 mb-4"></i>
+                        <p class="text-gray-600 dark:text-gray-400">載入股票資料中...</p>
+                    </div>
+                    <div v-else>
+                        <i class="pi pi-inbox text-4xl text-gray-400 mb-4"></i>
+                        <p class="text-gray-600 dark:text-gray-400">尚無股票資料</p>
+                    </div>
+                </div>
+            </template>
+
             <Column field="symbol" header="代碼" sortable></Column>
             <Column field="name" header="名稱"></Column>
             <Column field="market" header="市場"></Column>
@@ -48,6 +62,9 @@
         <!-- Edit Dialog -->
         <StockEditDialog v-model:visible="dialogVisible" :stock="selectedStock" :loading="actionLoading"
             @save="handleSave" />
+
+        <!-- Loading Indicator -->
+        <LoadingIndicator :visible="loading" title="載入股票列表" message="正在獲取股票資料..." />
     </div>
 </template>
 
@@ -59,6 +76,7 @@ import { useConfirm } from "primevue/useconfirm";
 import { useToast } from "primevue/usetoast";
 import type { Stock } from "@/types/stock";
 import StockEditDialog from "@/components/admin/StockEditDialog.vue";
+import { LoadingIndicator } from "@/components/ui";
 
 // PrimeVue Components (Auto-imported usually, but explicit import is safer if unplugin is not perfect)
 import DataTable from "primevue/datatable";

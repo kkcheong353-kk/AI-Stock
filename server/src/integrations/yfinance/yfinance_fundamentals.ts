@@ -11,7 +11,7 @@
 // - TYPE field returns 'UNKNOWN' instead of expected 'CASH_FLOW'
 // - This affects fundamentalsTimeSeries API for cash flow data only
 
-import { getFromCache, setCache, YahooFinanceError, yf } from "./yfinance_common";
+import { getFromCache, setCache, YahooFinanceError, getYf } from "./yfinance_common";
 
 /**
  * Generic helper to fetch fundamental data using fundamentalsTimeSeries API
@@ -45,7 +45,7 @@ async function getFundamentalTimeSeries(symbol: string, module: string, period1?
         };
         if (period2) options.period2 = period2;
         if (type) options.type = type;
-        const result = await yf.fundamentalsTimeSeries(symbol, options);
+        const result = await getYf().fundamentalsTimeSeries(symbol, options);
         setCache(cacheKey, result);
         return result;
     } catch (error: any) {
@@ -76,7 +76,7 @@ async function getFundamentalData(symbol: string, query: string | string[], cust
     if (cached) return cached;
 
     try {
-        const result = (await yf.quoteSummary(symbol, { modules: modules as any })) as any;
+        const result = (await getYf().quoteSummary(symbol, { modules: modules as any })) as any;
 
         let data;
         if (isArray) {

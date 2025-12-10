@@ -3,7 +3,7 @@
 
 import { getConfigValue } from "@/config";
 import { MarketContext } from "@/types";
-import { getFromCache, setCache, formatDate, YahooFinanceDataNotFoundError, YahooFinanceError, yf } from "./yfinance_common";
+import { getFromCache, setCache, formatDate, YahooFinanceDataNotFoundError, YahooFinanceError, getYf } from "./yfinance_common";
 
 // Define interface for the result object to match Alpha Vantage structure
 export interface StockDataPoint {
@@ -46,7 +46,7 @@ export async function getStockData(symbol: string, startDate: string, endDate: s
             // interval: '1d' // default
         };
 
-        const result = (await yf.chart(symbol, queryOptions)) as any;
+        const result = (await getYf().chart(symbol, queryOptions)) as any;
 
         const quotes = result.quotes as any[];
 
@@ -122,7 +122,7 @@ export async function searchStocks(query: string, market?: MarketContext): Promi
     console.log(`🔎 Searching Yahoo Finance for: ${query}`);
 
     try {
-        const results = await yf.search(query);
+        const results = await getYf().search(query);
 
         if (!results || !results.quotes) {
             return [];

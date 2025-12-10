@@ -6,6 +6,8 @@ import app from "./app";
 // Load environment variables
 dotenv.config();
 
+// console.time('startup');
+
 // Initialize and start server
 (async () => {
     try {
@@ -30,6 +32,7 @@ dotenv.config();
 
         // Start server
         app.listen(ENV.PORT, () => {
+            // console.timeEnd('startup');
             console.log(`🌟 Server running on port ${ENV.PORT}`);
             console.log(`📡 Ready to accept requests at http://localhost:${ENV.PORT}`);
         });

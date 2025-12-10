@@ -1,13 +1,18 @@
 // Common utilities for Yahoo Finance integration
 // Shared functions for API requests, caching, and data processing
 
-import YahooFinance from "yahoo-finance2";
-
 import { format, parse, isValid } from "date-fns";
 import { globalCache } from "../common/cache";
 
-// 共享的 YahooFinance 實例
-export const yf = new YahooFinance();
+// 懶載入 YahooFinance 實例
+let yfInstance: any = null;
+export const getYf = () => {
+    if (!yfInstance) {
+        const YahooFinance = require("yahoo-finance2").default;
+        yfInstance = new YahooFinance();
+    }
+    return yfInstance;
+};
 
 // Error Classes
 export class YahooFinanceError extends Error {

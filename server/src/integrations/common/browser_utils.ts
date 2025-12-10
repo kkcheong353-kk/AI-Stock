@@ -1,12 +1,10 @@
-import { chromium, Browser, Page } from "playwright";
-
 interface PageOptions {
     referer?: string;
 }
 
 class BrowserManager {
     private static instance: BrowserManager;
-    private browser: Browser | null = null;
+    private browser: any = null;
 
     private constructor() {}
 
@@ -17,9 +15,10 @@ class BrowserManager {
         return BrowserManager.instance;
     }
 
-    public async getBrowser(): Promise<Browser> {
+    public async getBrowser(): Promise<any> {
         if (!this.browser || !this.browser.isConnected()) {
             console.log("🚀 Launching new Playwright browser instance...");
+            const { chromium } = require("playwright");
             this.browser = await chromium.launch({
                 headless: true,
                 args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
@@ -40,7 +39,7 @@ class BrowserManager {
      * 創建新頁面,可選擇性設定 Referer
      * @param options.referer - 可選的 HTTP Referer header
      */
-    public async getNewPage(options?: PageOptions): Promise<Page> {
+    public async getNewPage(options?: PageOptions): Promise<any> {
         const browser = await this.getBrowser();
 
         const contextOptions: any = {
@@ -63,7 +62,7 @@ class BrowserManager {
     /**
      * 使用頁面執行操作並自動關閉
      */
-    public async withPage<T>(action: (page: Page) => Promise<T>, options?: PageOptions): Promise<T> {
+    public async withPage<T>(action: (page: any) => Promise<T>, options?: PageOptions): Promise<T> {
         const page = await this.getNewPage(options);
         try {
             return await action(page);

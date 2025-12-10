@@ -1,12 +1,28 @@
 // Google News scraping utilities with fallback strategies
 // Port of Python googlenews_utils.py to TypeScript
 
-import * as cheerio from "cheerio";
-import Parser from "rss-parser";
 import { globalCache } from "../common/cache";
 import { MarketContext } from "@/types";
 import { getConfigValue } from "@/config/env";
 import { makeRequestWithRetry } from "../common/utils";
+
+// Lazy load cheerio and rss-parser
+let cheerioLib: any = null;
+let rssParserLib: any = null;
+
+const getCheerio = () => {
+    if (!cheerioLib) {
+        cheerioLib = require("cheerio");
+    }
+    return cheerioLib;
+};
+
+const getRssParser = () => {
+    if (!rssParserLib) {
+        rssParserLib = require("rss-parser");
+    }
+    return rssParserLib;
+};
 
 // Multiple selector strategies for resilience against HTML changes
 const SELECTORS = {
@@ -173,7 +189,7 @@ export async function getNewsFromRSS(query: string, startDate: string, endDate: 
     const rssUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=en-US&gl=US&ceid=US:en`;
 
     try {
-        const parser = new Parser();
+        const parser = new (getRssParser())();
         const feed = await parser.parseURL(rssUrl);
 
         const newsResults: NewsResult[] = [];
@@ -236,7 +252,7 @@ export async function getNewsFromHTML(query: string, startDate: string, endDate:
 
         try {
             const html = await makeRequestWithRetry(url);
-            const $ = cheerio.load(html);
+            const $ = getCheerio().load(html);
 
             // Try multiple container selectors
             const resultsOnPage = trySelectors($, SELECTORS.container);

@@ -14,6 +14,7 @@
     "start": "node dist/server.js",
     "start:prod": "NODE_ENV=production node dist/server.js",
     "dev": "ts-node-dev -r tsconfig-paths/register --respawn --transpile-only --quiet src/server.ts",
+    "dev:prof": "node --prof -r ts-node/register -r tsconfig-paths/register src/server.ts",
     "seed:users": "ts-node -r tsconfig-paths/register scripts/database/seed-users.ts",
     "seed:stocks": "ts-node -r tsconfig-paths/register scripts/database/seed-stocks.ts",
     "backup:db": "ts-node -r tsconfig-paths/register scripts/database/backup-db.ts",

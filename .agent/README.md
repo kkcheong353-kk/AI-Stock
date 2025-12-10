@@ -1,79 +1,227 @@
-# Agent Documentation Structure
+﻿# 全域 .agent 模板
 
-本目錄 (`.agent`) 存放專案的技術規範、實作指南與開發標準。旨在確保開發過程中的一致性,並提供 AI Agent 或開發者明確的參考依據。
+## 📁 目錄結構
 
-## 資料夾結構
+```
+.agent-global-template/
+├── README.md                   # 本文件（模板結構說明）
+├── DEVELOPER_GUIDE.md          # 開發者指南（如何與 AI Agent 協作）
+│
+├── standards/                  # 技術規範
+│   ├── core/                   # 核心規範（3個）
+│   │   ├── development.md      # 核心開發規範
+│   │   ├── commit-guidelines.md # Git Commit 規範
+│   │   └── documentation.md    # 文檔撰寫規範
+│   │
+│   ├── api/                    # API 規範（2個）
+│   │   ├── development.md      # API 設計與開發
+│   │   └── response-format.md  # API Response 格式
+│   │
+│   ├── backend/                # 後端規範（3個）
+│   │   ├── database-schema.md  # 資料庫 Schema 設計
+│   │   ├── error-handling.md   # 錯誤處理策略
+│   │   └── test-scripts.md     # 測試腳本規範
+│   │
+│   └── frontend/               # 前端規範（4個）
+│       ├── error-handling.md   # 錯誤處理策略
+│       ├── tailwindcss.md      # Tailwind CSS 規範
+│       ├── dark-mode.md        # 深色模式實作
+│       └── sse-implementation.md # SSE 實作指南
+│
+└── workflows/                  # 工作流程（6個）
+    ├── add-feature.md          # 新增功能流程
+    ├── fix-bug.md              # 修復錯誤流程
+    ├── update-docs.md          # 更新文檔流程
+    ├── research.md             # 研究分析流程
+    ├── improve-feature.md      # 改善功能流程
+    └── create-script.md        # 建立腳本流程
+```
 
-### 📂 `instructions/` (實作指南)
+---
 
-存放具體的「功能實作」或「流程處理」指南。當需要實作特定功能時,應優先參考此處文件。
+## 📋 規範文件說明
 
--   **`backend-error-handling.md`**: 後端 API 錯誤處理的標準流程、HTTP 狀態碼使用規範及 Error Response 格式。
--   **`frontend-error-handling.md`**: 前端全域錯誤捕獲、Toast 通知顯示及錯誤日誌記錄的實作方式。
--   **`sse-implementation.md`**: Server-Sent Events (SSE) 的即時資料串流實作標準 (包含重連機制)。
--   **`dark-mode-implementation.md`**: 前端 Dark Mode (深色模式) 的實作規範,針對 Tailwind CSS v4 與 PrimeVue v4 的整合設定。
+### 核心規範（必讀）
 
-### 📂 `standards/` (技術規範)
+#### standards/core/development.md
 
-存放「定義型」的技術標準與約定。這些文件定義了系統的基礎架構與數據格式。
+-   語言與溝通規範（代碼英文、註釋繁中、溝通繁中）
+-   技術棧偏好（Vue 3, TypeScript, Node.js, .NET）
+-   專案類型自動識別
+-   模組化原則
+-   AI Agent 協作規範
 
--   **`api-response-format.md`**: 定義 RESTful API 的標準請求與回應 JSON 格式。
--   **`database-schema-guidelines.md`**: 資料庫 Schema 設計準則、命名慣例與關聯設計規範。
--   **`documentation.md`**: 專案文檔組織規範與指南。
--   **`solo-dev.md`**: ⭐ 一人開發的簡化規範 (Commit 規範、文檔更新規則、與 AI Agent 互動技巧)。
+#### standards/core/commit-guidelines.md
 
-### 📂 `workflows/` (工作流程)
+-   Git Commit Message 格式
+-   Commit Types 定義（feat, fix, docs, refactor, perf, test, chore, style）
+-   禁止自動提交規則
+-   正確與錯誤範例
 
-定義特定開發任務的標準流程,可透過 `/workflow-name` 指令快速執行。
+#### standards/core/documentation.md
 
--   **`research.md`**: ⭐ 研究分析的標準流程 (在決定是否修改前進行調查和評估)。
--   **`add-feature.md`**: ⭐ 新增功能的標準流程 (包含實作步驟、文檔更新檢查清單)。
--   **`create-script.md`**: ⭐ 建立測試或工具腳本的標準流程 (遵循腳本撰寫規範)。
--   **`improve-feature.md`**: ⭐ 改善現有功能的標準流程 (效能優化、UX 改善、重構)。
--   **`fix-bug.md`**: ⭐ 修復錯誤的標準流程 (包含錯誤定位、修復步驟、常見錯誤類型)。
--   **`update-docs.md`**: ⭐ 更新文檔的標準流程 (標記為 `// turbo-all` 可自動執行)。
+-   文檔目錄結構
+-   命名規範（kebab-case）
+-   文檔內容原則
+-   必填章節（概述、相關文檔、版本歷史）
+-   文檔模板
 
-## 使用說明
+---
 
-### 1. 新功能開發
+### API 規範
 
-開發前請先查閱 `instructions` 是否有相關的實作指南。
+#### standards/api/development.md
 
-### 2. 架構設計
+-   API 設計原則
+-   RESTful 規範
+-   請求/回應格式
+-   錯誤處理
+-   認證與授權
 
-設計資料庫或 API 時,務必遵循 `standards` 中的規範。
+#### standards/api/response-format.md
 
-### 3. 與 AI Agent 協作 ⭐ 推薦
+-   標準 API Response 格式（Envelope Pattern）
+-   成功回應範例
+-   錯誤回應範例
+-   HTTP Status Code 使用規範
 
--   **查看**: `standards/solo-dev.md` - 一人開發的最佳實踐
--   **使用 Workflow**: 透過以下指令快速執行標準流程
-    -   `/research [研究主題]` - 研究分析 (決定前先調查)
-    -   `/add-feature [功能名稱]` - 新增功能
-    -   `/create-script [腳本名稱]` - 建立測試/工具腳本
-    -   `/improve-feature [功能名稱]` - 改善現有功能
-    -   `/fix-bug [錯誤描述]` - 修復錯誤
-    -   `/update-docs [文檔名稱]` - 更新文檔
+---
 
-### 4. 新增文件
+### 後端規範
 
--   若是關於「如何做某個功能」 (How-to),請放入 `instructions`。
--   若是關於「定義某個格式或規則」 (Definition),請放入 `standards`。
--   若是關於「標準開發流程」 (Workflow),請放入 `workflows`。
+#### standards/backend/database-schema.md
 
-## 快速開始
+-   資料庫命名規範
+-   Schema 設計原則
+-   索引策略
+-   資料類型選擇
+-   MongoDB/Mongoose 最佳實踐
 
-對於一人開發,建議從這裡開始:
+#### standards/backend/error-handling.md
 
-1. 📖 閱讀 [一人開發規範](./standards/solo-dev.md)
-2. 🔄 使用 Workflows 加速開發
-3. 📚 參考 [文檔規範](./standards/documentation.md) 撰寫文檔
+-   Express.js 錯誤處理策略
+-   統一回應格式
+-   自訂錯誤類別
+-   Controller/Service 層責任
+-   錯誤處理中介軟體
 
-## 版本歷史
+#### standards/backend/test-scripts.md
 
-| 版本 | 日期       | 說明                              |
-| ---- | ---------- | --------------------------------- |
-| 1.4  | 2025-12-09 | 新增 create-script workflow       |
-| 1.3  | 2025-12-09 | 新增 research workflow            |
-| 1.2  | 2025-12-09 | 新增 improve-feature workflow     |
-| 1.1  | 2025-12-08 | 新增一人開發規範和 3 個 workflows |
-| 1.0  | 2025-12-08 | 初始版本,包含文檔規範             |
+-   測試腳本撰寫標準
+-   檔案命名規範
+-   標準模板
+-   資源清理
+-   輸出格式
+
+---
+
+### 前端規範
+
+#### standards/frontend/error-handling.md
+
+-   Vue 3 錯誤處理策略
+-   統一 try-catch 模式
+-   useErrorHandler composable
+-   錯誤訊息翻譯（vue-i18n）
+
+#### standards/frontend/tailwindcss.md
+
+-   Tailwind CSS v4 使用規範
+-   Utility-First 原則
+-   @apply 使用禁令
+-   深色模式實作
+-   PrimeVue PassThrough
+
+#### standards/frontend/dark-mode.md
+
+-   Tailwind CSS v4 + PrimeVue v4 深色模式
+-   統一 .dark class 機制
+-   useTheme composable
+-   常見問題與除錯
+
+#### standards/frontend/sse-implementation.md
+
+-   Server-Sent Events 實作規範
+-   EventSourcePolyfill 使用
+-   Token 驗證
+-   自動重連邏輯
+-   資源優化與清理
+
+---
+
+## 🔄 工作流程說明
+
+### workflows/add-feature.md
+
+新增功能的標準流程，包含：
+
+-   記錄需求
+-   設計資料模型
+-   實作後端 API
+-   實作前端組件
+-   測試與文檔更新
+
+### workflows/fix-bug.md
+
+修復錯誤的標準流程，包含：
+
+-   重現問題
+-   定位根本原因
+-   實作修復
+-   測試與文檔更新
+
+### workflows/update-docs.md
+
+更新文檔的標準流程，包含：
+
+-   確認需要更新的文檔
+-   更新文檔內容
+-   檢查文檔品質
+-   更新版本歷史
+
+### workflows/research.md
+
+研究分析的標準流程，包含：
+
+-   定義研究目標
+-   收集資訊
+-   分析與比較
+-   建立研究文檔
+
+### workflows/improve-feature.md
+
+改善功能的標準流程，包含：
+
+-   確認改善目標
+-   分析現況
+-   設計改善方案
+-   實作與測試
+
+### workflows/create-script.md
+
+建立腳本的標準流程，包含：
+
+-   確認腳本目的
+-   選擇腳本位置
+-   建立腳本檔案
+-   測試與文檔
+
+---
+
+## 🎯 適用專案類型
+
+本模板主要適用於：
+
+-   Vue 3 + TypeScript 前端專案
+-   Node.js + Express 後端專案
+-   .NET 6+ WPF 桌面應用
+-   使用 MongoDB 的專案
+-   使用 Tailwind CSS v4 的專案
+
+---
+
+## 📝 版本歷史
+
+| 版本 | 日期       | 說明     | 作者 |
+| ---- | ---------- | -------- | ---- |
+| 1.0  | 2025-12-10 | 初始版本 | -    |

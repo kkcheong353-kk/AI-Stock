@@ -1,8 +1,8 @@
-# API Development Standards
+﻿# API Development Standards
 
 ## 概述 (Overview)
 
-本文件定義了 TradingAgent 專案中前端與後端 API 開發的標準規範,確保程式碼的一致性、可維護性與品質。
+本文件定義了前端與後端 API 開發的標準規範,確保程式碼的一致性、可維護性與品質。適用於所有使用 Vue 3 + TypeScript (前端) 和 Node.js + Express (後端) 的專案。
 
 ---
 

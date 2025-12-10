@@ -1,4 +1,4 @@
----
+﻿---
 description: 建立測試或工具腳本的標準流程
 ---
 
@@ -6,143 +6,242 @@ description: 建立測試或工具腳本的標準流程
 
 ## 概述
 
-此 workflow 用於建立測試腳本、資料遷移腳本或一次性任務腳本，確保腳本符合專案標準且安全執行。
+此 workflow 用於建立測試腳本或工具腳本，確保腳本可重用且有良好的文檔。
 
 ---
 
 ## 步驟
 
-### 1. 定義腳本目標
+### 1. 確認腳本目的
 
-在 `task.md` 中記錄（如果任務較小可跳過）：
+明確腳本的用途:
 
--   **目標**: 測試特定功能 / 資料遷移 / 偵錯
--   **類型**:
-    -   `test-`: 測試腳本 (如 `test-provider.ts`)
-    -   `migration-`: 資料遷移 (如 `migration-add-column.ts`)
-    -   `tool-`: 工具腳本 (如 `tool-reset-db.ts`)
--   **依賴**: 是否需要資料庫？是否需要 integration？
+-   測試腳本 (測試 API、功能)
+-   資料庫腳本 (初始化、遷移、備份)
+-   工具腳本 (資料處理、批次操作)
+-   維護腳本 (清理、優化)
 
-### 2. 建立腳本檔案
+### 2. 選擇腳本位置
 
-根據 [.agent/standards/test-scripts.md](../standards/test-scripts.md) 建立檔案。
+根據腳本類型選擇位置:
 
-**位置**: `server/scripts/` (通常)
+```
+server/scripts/
+├── test/          # 測試腳本
+├── database/      # 資料庫腳本
+├── maintenance/   # 維護腳本
+└── tools/         # 工具腳本
+```
 
-**命名**: `test-[功能名稱].ts` 或 `[類型]-[名稱].ts`
+### 3. 建立腳本檔案
 
-**模板**:
+使用 TypeScript 建立腳本:
 
 ```typescript
-// [描述]
-// npx ts-node -r tsconfig-paths/register scripts/[檔名].ts
+// server/scripts/test/test-api.ts
 
-import mongoose from "mongoose";
-import * as dotenv from "dotenv";
-import path from "path";
+import axios from "axios";
 
-// 載入環境變數
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
-
-async function run() {
-    console.log("🚀 開始執行 [腳本名稱]\n");
-    console.log("=".repeat(60));
-
+/**
+ * 測試 API 端點
+ */
+async function testAPI() {
     try {
-        // 連接資料庫 (如果需要)
-        if (process.env.MONGODB_URI) {
-            await mongoose.connect(process.env.MONGODB_URI);
-            console.log("✅ 資料庫連接成功\n");
-        }
+        console.log("開始測試 API...");
 
-        // --- 腳本邏輯 ---
-        // result = await ...
+        // 測試邏輯
+        const response = await axios.get("http://localhost:3000/api/health");
 
-        console.log("   ✅ 執行成功");
-    } catch (error: any) {
-        console.error("\n❌ 執行失敗:", error.message);
-    } finally {
-        // 清理資源
-        if (mongoose.connection.readyState !== 0) {
-            await mongoose.connection.close();
-            console.log("\n🔌 資料庫連接已關閉");
+        if (response.status === 200) {
+            console.log("✅ API 測試成功");
+        } else {
+            console.error("❌ API 測試失敗");
         }
+    } catch (error) {
+        console.error("❌ 錯誤:", error);
+        process.exit(1);
     }
 }
 
-run()
-    .then(() => process.exit(0))
-    .catch(() => process.exit(1));
+// 執行測試
+testAPI();
 ```
 
-### 3. 實作邏輯
+### 4. 新增 package.json 腳本 (可選)
 
--   遵循 `test-scripts.md` 的規範
--   使用 Emoji 增強輸出可讀性
--   確保資源正確清理 (`finally` 區塊)
--   如果是 Integration 測試，務必清理 `globalCache`
+如果腳本會經常使用，新增到 `package.json`:
 
-### 4. 執行與測試
+```json
+{
+    "scripts": {
+        "test:api": "ts-node server/scripts/test/test-api.ts",
+        "db:seed": "ts-node server/scripts/database/seed-data.ts"
+    }
+}
+```
 
-使用 `npx` 執行腳本：
+### 5. 建立腳本文檔
+
+在腳本目錄建立 `README.md`:
+
+````markdown
+# 測試腳本
+
+## test-api.ts
+
+測試 API 端點是否正常運作
+
+**使用方式**:
+\```bash
+npm run test:api
+\```
+
+**前置需求**:
+
+-   伺服器必須正在運行
+-   資料庫必須已連接
+````
+
+### 6. 測試腳本
+
+執行腳本確認運作正常:
 
 ```bash
-# 在 server 目錄下
-cd server
-npx ts-node -r tsconfig-paths/register scripts/[檔名].ts
+npm run test:api
 ```
 
--   [ ] 確認執行成功
--   [ ] 確認資源已清理
--   [ ] 確認沒有副作用（或副作用符合預期）
+### 7. 檢查變更
 
-### 5. 清理或保存
+**暫停讓使用者檢查**:
 
-**如果是暫時性腳本**:
-
--   執行完畢後刪除檔案
--   不需要提交
-
-**如果是永久性腳本**:
-
--   確保腳本沒有硬編碼的敏感資訊（使用 `.env`）
--   確保註釋完整
-
-### 6. 準備提交 (需使用者確認)
+-   查看腳本程式碼
+-   測試腳本執行
+-   確認文檔完整
 
 > [!CAUTION] > **禁止自動 Commit**: AI Agent **絕對不得**在未經使用者明確確認的情況下執行 `git commit`。
-> 必須先詢問使用者並等待確認後才能執行。
+
+### 8. 準備提交 (需使用者確認)
 
 **準備 commit message** (繁體中文):
 
 ```bash
 chore: 新增 [腳本名稱] 腳本
 
-- 用於 [用途描述]
+- [腳本用途]
+- [使用方式]
 ```
 
-或
+**詢問使用者**: "變更檢查完畢，是否要提交?"
 
-```bash
-test: 新增 [功能名稱] 測試腳本
+---
 
-- 測試 [測試項目]
+## 腳本類型範例
+
+### 測試腳本
+
+```typescript
+// server/scripts/test/test-database.ts
+
+import mongoose from "mongoose";
+import { User } from "../src/models/User";
+
+async function testDatabase() {
+    try {
+        await mongoose.connect(process.env.MONGODB_URI!);
+        console.log("✅ 資料庫連接成功");
+
+        const count = await User.countDocuments();
+        console.log(`📊 使用者數量: ${count}`);
+
+        await mongoose.disconnect();
+    } catch (error) {
+        console.error("❌ 錯誤:", error);
+        process.exit(1);
+    }
+}
+
+testDatabase();
 ```
 
-**詢問使用者**: "腳本建立/測試完畢，是否要提交?"
+### 資料庫腳本
 
--   ✅ 如果使用者確認，執行 `git add` 和 `git commit`
--   ❌ 如果使用者拒絕，說明原因並調整
+```typescript
+// server/scripts/database/seed-data.ts
+
+import mongoose from "mongoose";
+import { User } from "../src/models/User";
+
+async function seedData() {
+    try {
+        await mongoose.connect(process.env.MONGODB_URI!);
+
+        // 清除現有資料
+        await User.deleteMany({});
+
+        // 新增測試資料
+        await User.create([
+            { username: "admin", email: "admin@example.com", role: "admin" },
+            { username: "user1", email: "user1@example.com", role: "user" },
+        ]);
+
+        console.log("✅ 測試資料已建立");
+        await mongoose.disconnect();
+    } catch (error) {
+        console.error("❌ 錯誤:", error);
+        process.exit(1);
+    }
+}
+
+seedData();
+```
+
+### 工具腳本
+
+```typescript
+// server/scripts/tools/export-data.ts
+
+import mongoose from "mongoose";
+import fs from "fs";
+import { User } from "../src/models/User";
+
+async function exportData() {
+    try {
+        await mongoose.connect(process.env.MONGODB_URI!);
+
+        const users = await User.find().lean();
+        fs.writeFileSync("users.json", JSON.stringify(users, null, 2));
+
+        console.log(`✅ 已匯出 ${users.length} 筆使用者資料`);
+        await mongoose.disconnect();
+    } catch (error) {
+        console.error("❌ 錯誤:", error);
+        process.exit(1);
+    }
+}
+
+exportData();
+```
+
+---
+
+## 注意事項
+
+-   腳本應有清楚的註釋
+-   錯誤處理要完整
+-   使用 `console.log` 提供執行回饋
+-   敏感資訊使用環境變數
+-   建立對應的文檔
+-   **Commit message 使用繁體中文撰寫**
 
 ---
 
 ## 相關文檔
 
--   [測試腳本規範](../standards/test-scripts.md)
--   [一人開發規範](../standards/solo-dev.md)
+-   [文檔規範](../standards/documentation.md)
+-   [Commit 規範](../standards/commit-guidelines.md)
 
 ## 版本歷史
 
-| 版本 | 日期       | 說明     | 作者 |
-| ---- | ---------- | -------- | ---- |
-| 1.0  | 2025-12-09 | 初始版本 | -    |
+| 版本 | 日期       | 說明               | 作者 |
+| ---- | ---------- | ------------------ | ---- |
+| 1.0  | 2025-12-10 | 初始版本（通用化） | -    |

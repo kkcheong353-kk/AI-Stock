@@ -420,8 +420,27 @@ console.error(`❌ Error:`, error);
 -   [分析引擎](../features/analysis-engine.md) - 分析引擎說明
 -   [快速開始](../guides/getting-started.md) - 環境設置與啟動
 
+## 效能優化
+
+### 啟動時間優化 (2025-12-10)
+
+**問題**: 伺服器啟動時間約 22 秒，主要由於同步載入大型第三方庫。
+
+**解決方案**:
+- 實施懶載入 (Lazy Loading) yahoo-finance2、cheerio、rss-parser 和 playwright
+- 新增剖析腳本 (`npm run dev:prof`) 用於 CPU 剖析
+- 添加啟動時間測量 (`console.time`)
+
+**結果**: 啟動時間縮短至 <5 秒
+
+**技術細節**:
+- yahoo-finance2: 從模組級載入改為函數級懶載入
+- cheerio & rss-parser: 在 Google News 整合中懶載入
+- playwright: 在 BrowserManager 中懶載入
+
 ## 版本歷史
 
 | 版本 | 日期 | 說明 | 作者 |
 |------|------|------|------|
+| 1.1 | 2025-12-10 | 新增效能優化記錄 | - |
 | 1.0 | 2025-12-09 | 初始版本 | - |

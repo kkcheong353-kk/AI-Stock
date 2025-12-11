@@ -25,26 +25,45 @@
 │   │   ├── test-scripts.md     # 測試腳本規範
 │   │   └── type-extensions.md  # TypeScript 類型擴展
 │   │
-│   └── frontend/               # 前端規範（4個）
+│   └── frontend/               # 前端規範（9個）
 │       ├── error-handling.md   # 錯誤處理策略
 │       ├── tailwindcss.md      # Tailwind CSS 規範
 │       ├── dark-mode.md        # 深色模式實作
-│       └── sse-implementation.md # SSE 實作指南
+│       ├── sse-implementation.md # SSE 實作指南
+│       ├── ui-components.md    # 通用 UI 組件規範
+│       ├── theme-language.md   # 主題與語言切換
+│       ├── authentication.md   # 前端認證規範
+│       ├── user-config.md      # 使用者設定規範
+│       └── app-config.md       # App 設定規範
 │
-└── workflows/                  # 工作流程（12個）
-    ├── add-feature.md          # 新增功能流程
-    ├── fix-bug.md              # 修復錯誤流程
-    ├── update-docs.md          # 更新文檔流程
-    ├── research.md             # 研究分析流程
-    ├── improve-feature.md      # 改善功能流程
-    ├── create-script.md        # 建立腳本流程
-    ├── setup-new-project.md    # 設置新專案流程
-    ├── setup-client.md         # 設置前端專案流程
-    ├── setup-server.md         # 設置後端專案流程
-    ├── setup-monorepo.md       # 設置 Monorepo 專案流程
-    ├── add-shared-module.md    # 新增 Shared 模組流程
-    ├── add-production-build.md # 新增生產建置腳本流程
-    └── add-deployment-script.md # 新增部署腳本流程
+├── workflows/                  # 工作流程（19個）
+│   ├── add-feature.md          # 新增功能流程
+│   ├── fix-bug.md              # 修復錯誤流程
+│   ├── update-docs.md          # 更新文檔流程
+│   ├── research.md             # 研究分析流程
+│   ├── improve-feature.md      # 改善功能流程
+│   ├── create-script.md        # 建立腳本流程
+│   ├── setup-new-project.md    # 設置新專案流程
+│   ├── setup-client.md         # 設置前端專案流程
+│   ├── setup-server.md         # 設置後端專案流程
+│   ├── setup-monorepo.md       # 設置 Monorepo 專案流程
+│   ├── add-shared-module.md    # 新增 Shared 模組流程
+│   ├── add-production-build.md # 新增生產建置腳本流程
+│   ├── add-deployment-script.md # 新增部署腳本流程
+│   ├── add-ui-components.md    # 新增 UI 組件流程
+│   ├── add-theme-language.md   # 新增主題/語言切換流程
+│   ├── add-error-handler.md    # 新增錯誤處理流程
+│   ├── add-auth-frontend.md    # 新增前端認證流程
+│   ├── add-auth-backend.md     # 新增後端認證流程
+│   ├── add-user-config.md      # 新增使用者設定流程
+│   └── add-app-config.md       # 新增 App 設定流程
+│
+└── templates/                  # 程式碼範本庫
+    ├── components/             # Vue 組件範本
+    ├── composables/            # Composable 範本
+    ├── server/                 # 後端程式碼範本
+    ├── stores/                 # Pinia Store 範本
+    └── types/                  # TypeScript 類型定義範本
 ```
 
 ---
@@ -183,6 +202,36 @@
 -   自動重連邏輯
 -   資源優化與清理
 
+#### standards/frontend/ui-components.md
+
+-   通用 UI 組件規範 (ConfirmDialog, Toast, Loading)
+-   PrimeVue 使用標準
+-   i18n 整合
+
+#### standards/frontend/theme-language.md
+
+-   主題切換與持久化 (useTheme)
+-   語言切換與 i18n 同步 (useLanguage)
+-   Local Settings 管理 (useLocalSettings)
+
+#### standards/frontend/authentication.md
+
+-   前端認證流程實作 (useAuth, authStore)
+-   JWT Token 管理與 Axios Interceptor
+-   路由守衛 (Router Guards)
+
+#### standards/frontend/user-config.md
+
+-   使用者設定 (UserConfig) 結構與同步
+-   跨裝置偏好管理 (Notifications, Privacy)
+-   後端整合規範
+
+#### standards/frontend/app-config.md
+
+-   全域應用程式設定 (AppConfig) 管理
+-   系統維護、功能開關 (Feature Flags)
+-   安全性與快取機制
+
 ---
 
 ## 🔄 工作流程說明
@@ -308,6 +357,61 @@
 -   新增 package.json scripts
 -   設置 gcloud 配置
 
+### workflows/add-ui-components.md
+
+安裝通用 UI 組件（ConfirmDialog, Toast, Loading）：
+
+-   複製 UI 組件模板
+-   複製 Helper Composables
+-   配置 i18n 翻譯
+
+### workflows/add-theme-language.md
+
+安裝主題與語言切換功能：
+
+-   安裝 useTheme, useLanguage, useLocalSettings
+-   配置 Tailwind 深色模式
+-   配置 vue-i18n
+
+### workflows/add-error-handler.md
+
+安裝統一錯誤處理機制：
+
+-   安裝 useErrorHandler
+-   配置 Axios Interceptor
+-   設置 i18n 錯誤訊息
+
+### workflows/add-auth-frontend.md
+
+安裝前端認證功能：
+
+-   安裝 authStore, useAuth
+-   配置 Router Guards
+-   配置 API Endpoints
+
+### workflows/add-auth-backend.md
+
+實作後端認證 API：
+
+-   建立 User Model
+-   實作 JWT Middleware
+-   建立 Auth Controller & Routes
+
+### workflows/add-user-config.md
+
+安裝使用者設定 (User Config) 功能：
+
+-   建立 UserConfig Model, Service, Route
+-   整合前端 useUserConfig
+
+### workflows/add-app-config.md
+
+安裝 App 設定 (App Config) 功能：
+
+-   建立 AppConfig Model, Service, Route
+-   整合前端 useAppConfig
+-   設定 Admin 權限
+
 ---
 
 ## 🎯 適用專案類型
@@ -325,10 +429,11 @@
 
 ## 📝 版本歷史
 
-| 版本 | 日期       | 說明                                 | 作者 |
-| ---- | ---------- | ------------------------------------ | ---- |
-| 1.4  | 2025-12-12 | 新增 TypeScript 類型擴展標準         | -    |
-| 1.3  | 2025-12-11 | 新增 /add-deployment-script workflow | -    |
-| 1.2  | 2025-12-11 | 新增 /add-production-build workflow  | -    |
-| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows       | -    |
-| 1.0  | 2025-12-10 | 初始版本                             | -    |
+| 版本 | 日期       | 說明                                  | 作者 |
+| ---- | ---------- | ------------------------------------- | ---- |
+| 1.5  | 2025-12-12 | 新增前端功能標準化 (UI, Auth, Config) | -    |
+| 1.4  | 2025-12-12 | 新增 TypeScript 類型擴展標準          | -    |
+| 1.3  | 2025-12-11 | 新增 /add-deployment-script workflow  | -    |
+| 1.2  | 2025-12-11 | 新增 /add-production-build workflow   | -    |
+| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows        | -    |
+| 1.0  | 2025-12-10 | 初始版本                              | -    |

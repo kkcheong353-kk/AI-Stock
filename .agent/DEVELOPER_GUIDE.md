@@ -11,7 +11,7 @@
 
 ---
 
-## � 如何使用
+## 如何使用
 
 ### 1. 複製模板到新專案
 
@@ -63,16 +63,17 @@ MyProject/
 
 -   **README.md** - 給 AI Agent 看的模板結構說明
 -   **DEVELOPER_GUIDE.md** - 本文件，給開發者看的使用手冊
--   **standards/** - 技術規範（14 個文件）
+-   **standards/** - 技術規範（19 個文件）
     -   `core/` - 核心規範（5 個）
     -   `api/` - API 規範（2 個）
-    -   `backend/` - 後端規範（3 個）
-    -   `frontend/` - 前端規範（4 個）
--   **workflows/** - 工作流程（12 個）
+    -   `backend/` - 後端規範（4 個）
+    -   `frontend/` - 前端規範（8 個）
+-   **workflows/** - 工作流程（19 個）
+-   **templates/** - 程式碼範本（Components, Composables, Server, Stores, Types）
 
 ---
 
-## � 如何與 AI Agent 協作
+## 如何與 AI Agent 協作
 
 ### AI Agent 的能力
 
@@ -202,6 +203,13 @@ AI: 按照流程執行（記錄需求 → 設計 → 實作 → 測試 → 文�
 | `/add-shared-module`     | 新增 Shared 模組   | 在 Monorepo 中新增共用模組時    |
 | `/add-production-build`  | 新增生產建置腳本   | 為現有專案設置生產建置配置時    |
 | `/add-deployment-script` | 新增部署腳本       | 為現有專案設置 Cloud Run 部署時 |
+| `/add-ui-components`     | 新增 UI 組件       | 需要安裝 ConfirmDialog/Toast 時 |
+| `/add-theme-language`    | 新增主題/語言      | 需要安裝主題語言切換功能時      |
+| `/add-error-handler`     | 新增錯誤處理       | 需要安裝統一錯誤處理機制時      |
+| `/add-auth-frontend`     | 新增前端認證       | 需要安裝前端登入/註冊功能時     |
+| `/add-auth-backend`      | 新增後端認證       | 需要安裝後端認證 API 時         |
+| `/add-user-config`       | 新增使用者設定     | 需要儲存跨裝置的 User Config 時 |
+| `/add-app-config`        | 新增 App 設定      | 需要管理全域系統設定或金鑰時    |
 
 ### 分階段執行大型功能
 
@@ -460,9 +468,11 @@ AI 會為重要的分析和計畫建立 artifacts：
 
 ## 版本歷史
 
-| 版本 | 日期       | 說明                                 | 作者 |
-| ---- | ---------- | ------------------------------------ | ---- |
-| 1.3  | 2025-12-11 | 新增 /add-deployment-script workflow | -    |
-| 1.2  | 2025-12-11 | 新增 /add-production-build workflow  | -    |
-| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows       | -    |
-| 1.0  | 2025-12-10 | 初始版本                             | -    |
+| 版本 | 日期       | 說明                                  | 作者 |
+| ---- | ---------- | ------------------------------------- | ---- |
+| 1.5  | 2025-12-12 | 新增前端功能標準化 (UI, Auth, Config) | -    |
+| 1.4  | 2025-12-12 | 新增 TypeScript 類型擴展標準          | -    |
+| 1.3  | 2025-12-11 | 新增 /add-deployment-script workflow  | -    |
+| 1.2  | 2025-12-11 | 新增 /add-production-build workflow   | -    |
+| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows        | -    |
+| 1.0  | 2025-12-10 | 初始版本                              | -    |

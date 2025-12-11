@@ -30,7 +30,7 @@
 │       ├── dark-mode.md        # 深色模式實作
 │       └── sse-implementation.md # SSE 實作指南
 │
-└── workflows/                  # 工作流程（10個）
+└── workflows/                  # 工作流程（11個）
     ├── add-feature.md          # 新增功能流程
     ├── fix-bug.md              # 修復錯誤流程
     ├── update-docs.md          # 更新文檔流程
@@ -41,7 +41,8 @@
     ├── setup-client.md         # 設置前端專案流程
     ├── setup-server.md         # 設置後端專案流程
     ├── setup-monorepo.md       # 設置 Monorepo 專案流程
-    └── add-shared-module.md    # 新增 Shared 模組流程
+    ├── add-shared-module.md    # 新增 Shared 模組流程
+    └── add-production-build.md # 新增生產建置腳本流程
 ```
 
 ---
@@ -277,6 +278,15 @@
 -   更新 index.ts 和 package.json exports
 -   在其他 package 中使用
 
+### workflows/add-production-build.md
+
+新增生產環境建置腳本和配置：
+
+-   配置前端 build 輸出到後端目錄
+-   配置後端提供靜態檔案服務
+-   新增 build scripts 到 package.json
+-   測試建置流程
+
 ---
 
 ## 🎯 適用專案類型
@@ -294,7 +304,8 @@
 
 ## 📝 版本歷史
 
-| 版本 | 日期       | 說明                           | 作者 |
-| ---- | ---------- | ------------------------------ | ---- |
-| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows | -    |
-| 1.0  | 2025-12-10 | 初始版本                       | -    |
+| 版本 | 日期       | 說明                                | 作者 |
+| ---- | ---------- | ----------------------------------- | ---- |
+| 1.2  | 2025-12-11 | 新增 /add-production-build workflow | -    |
+| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows      | -    |
+| 1.0  | 2025-12-10 | 初始版本                            | -    |

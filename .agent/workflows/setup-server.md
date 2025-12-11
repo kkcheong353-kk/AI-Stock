@@ -20,6 +20,14 @@ description: 設置後端專案（Node.js + TypeScript + Express + MongoDB）
 
 ## 📋 執行步驟
 
+### 0. 確定專案名稱
+
+**詢問使用者**：「請提供專案名稱（例如：my-server、pos-backend）」
+
+> [!IMPORTANT]
+> 此名稱將用於 `package.json` 的 `name` 欄位。
+> 建議使用 kebab-case 格式。
+
 ### 1. 初始化專案
 
 ```powershell
@@ -27,8 +35,11 @@ description: 設置後端專案（Node.js + TypeScript + Express + MongoDB）
 New-Item -ItemType Directory -Path "server" -Force
 cd server
 
-# 初始化 npm
-npm init -y
+# 初始化 npm（會詢問專案資訊）
+npm init
+# 或使用專案名稱直接初始化
+# npm init -y
+# 然後手動修改 package.json 的 name 欄位
 ```
 
 ### 2. 安裝核心依賴
@@ -469,10 +480,10 @@ npm run db:restore backups/2025/12/2025-12-11T00-00-00.gz
 
 ## 📚 相關文檔
 
--   [錯誤處理規範](../.agent/standards/backend/error-handling.md)
--   [資料庫設計規範](../.agent/standards/backend/database-schema.md)
--   [測試腳本規範](../.agent/standards/backend/test-scripts.md)
--   [API 開發規範](../.agent/standards/api/development.md)
+-   [錯誤處理規範](../standards/backend/error-handling.md)
+-   [資料庫設計規範](../standards/backend/database-schema.md)
+-   [測試腳本規範](../standards/backend/test-scripts.md)
+-   [API 開發規範](../standards/api/development.md)
 
 ---
 

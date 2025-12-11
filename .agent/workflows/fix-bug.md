@@ -1,4 +1,4 @@
-﻿---
+---
 description: 修復錯誤的標準流程
 ---
 
@@ -131,9 +131,9 @@ fix: [錯誤描述]
 
 ## 相關文檔
 
--   [文檔規範](../standards/documentation.md)
+-   [文檔規範](../standards/core/documentation.md)
 -   [新增功能 Workflow](./add-feature.md)
--   [Commit 規範](../standards/commit-guidelines.md)
+-   [Commit 規範](../standards/core/commit-guidelines.md)
 
 ## 版本歷史
 

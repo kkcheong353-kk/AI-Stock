@@ -3,15 +3,17 @@
 ## 📁 目錄結構
 
 ```
-.agent-global-template/
+.agent/
 ├── README.md                   # 本文件（模板結構說明）
 ├── DEVELOPER_GUIDE.md          # 開發者指南（如何與 AI Agent 協作）
 │
 ├── standards/                  # 技術規範
-│   ├── core/                   # 核心規範（3個）
+│   ├── core/                   # 核心規範（5個）
 │   │   ├── development.md      # 核心開發規範
 │   │   ├── commit-guidelines.md # Git Commit 規範
-│   │   └── documentation.md    # 文檔撰寫規範
+│   │   ├── documentation.md    # 文檔撰寫規範
+│   │   ├── monorepo.md         # Monorepo 開發規範
+│   │   └── shared-package.md   # Shared Package 設計規範
 │   │
 │   ├── api/                    # API 規範（2個）
 │   │   ├── development.md      # API 設計與開發
@@ -28,13 +30,18 @@
 │       ├── dark-mode.md        # 深色模式實作
 │       └── sse-implementation.md # SSE 實作指南
 │
-└── workflows/                  # 工作流程（6個）
+└── workflows/                  # 工作流程（10個）
     ├── add-feature.md          # 新增功能流程
     ├── fix-bug.md              # 修復錯誤流程
     ├── update-docs.md          # 更新文檔流程
     ├── research.md             # 研究分析流程
     ├── improve-feature.md      # 改善功能流程
-    └── create-script.md        # 建立腳本流程
+    ├── create-script.md        # 建立腳本流程
+    ├── setup-new-project.md    # 設置新專案流程
+    ├── setup-client.md         # 設置前端專案流程
+    ├── setup-server.md         # 設置後端專案流程
+    ├── setup-monorepo.md       # 設置 Monorepo 專案流程
+    └── add-shared-module.md    # 新增 Shared 模組流程
 ```
 
 ---
@@ -60,11 +67,29 @@
 
 #### standards/core/documentation.md
 
--   文檔目錄結構
+-   文檔目錄結構（傳統專案 + Monorepo 專案）
 -   命名規範（kebab-case）
 -   文檔內容原則
 -   必填章節（概述、相關文檔、版本歷史）
 -   文檔模板
+
+#### standards/core/monorepo.md
+
+-   Monorepo 適用場景（前端多版本管理）
+-   專案結構規範
+-   Package 命名規範（Scoped Name）
+-   pnpm Workspace 指令規範
+-   Workspace 依賴管理
+-   開發流程規範
+
+#### standards/core/shared-package.md
+
+-   Shared Package 設計原則
+-   目錄結構規範
+-   Export 配置規範
+-   類型定義管理
+-   服務設計規範
+-   最佳實踐
 
 ---
 
@@ -206,6 +231,52 @@
 -   建立腳本檔案
 -   測試與文檔
 
+### workflows/setup-new-project.md
+
+設置新專案的基本結構：
+
+-   初始化 Git
+-   複製 .agent 模板
+-   建立基本目錄結構
+
+### workflows/setup-client.md
+
+設置前端專案（Vue 3 + TypeScript + Tailwind CSS v4 + PrimeVue v4）：
+
+-   使用 Vite 創建專案
+-   安裝核心依賴
+-   配置 Vite、TypeScript、Tailwind CSS、PrimeVue
+-   設置 i18n、Router、Pinia、Axios
+
+### workflows/setup-server.md
+
+設置後端專案（Node.js + TypeScript + Express + MongoDB）：
+
+-   初始化專案
+-   安裝核心依賴
+-   配置 TypeScript
+-   建立錯誤處理工具
+-   建立 DB Backup/Restore Scripts
+
+### workflows/setup-monorepo.md
+
+設置 pnpm Workspace Monorepo 專案（前端多版本管理）：
+
+-   確定專案名稱（Scoped Name）
+-   初始化 pnpm workspace
+-   建立 Shared Package
+-   建立 App/Web Packages（可選）
+-   配置統一的開發工具
+
+### workflows/add-shared-module.md
+
+在 Shared Package 中新增可重用模組：
+
+-   確定模組類型（Interface、Service、Util、Constant、Type）
+-   建立模組檔案
+-   更新 index.ts 和 package.json exports
+-   在其他 package 中使用
+
 ---
 
 ## 🎯 適用專案類型
@@ -215,13 +286,15 @@
 -   Vue 3 + TypeScript 前端專案
 -   Node.js + Express 後端專案
 -   .NET 6+ WPF 桌面應用
+-   **pnpm Workspace Monorepo 專案（前端多版本管理）**
 -   使用 MongoDB 的專案
--   使用 Tailwind CSS v4 的專案
+-   使用 Tailwind CSS v4 + PrimeVue v4 的專案
 
 ---
 
 ## 📝 版本歷史
 
-| 版本 | 日期       | 說明     | 作者 |
-| ---- | ---------- | -------- | ---- |
-| 1.0  | 2025-12-10 | 初始版本 | -    |
+| 版本 | 日期       | 說明                           | 作者 |
+| ---- | ---------- | ------------------------------ | ---- |
+| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows | -    |
+| 1.0  | 2025-12-10 | 初始版本                       | -    |

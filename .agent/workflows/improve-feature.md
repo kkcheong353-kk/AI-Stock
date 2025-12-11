@@ -1,4 +1,4 @@
-﻿---
+---
 description: 改善現有功能的標準流程
 ---
 
@@ -175,8 +175,8 @@ perf: 優化搜尋功能效能
 
 ## 相關文檔
 
--   [文檔規範](../standards/documentation.md)
--   [Commit 規範](../standards/commit-guidelines.md)
+-   [文檔規範](../standards/core/documentation.md)
+-   [Commit 規範](../standards/core/commit-guidelines.md)
 -   [新增功能 Workflow](./add-feature.md)
 
 ## 版本歷史

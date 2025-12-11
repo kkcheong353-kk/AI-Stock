@@ -1,4 +1,4 @@
-﻿---
+---
 description: 建立測試或工具腳本的標準流程
 ---
 
@@ -237,8 +237,8 @@ exportData();
 
 ## 相關文檔
 
--   [文檔規範](../standards/documentation.md)
--   [Commit 規範](../standards/commit-guidelines.md)
+-   [文檔規範](../standards/core/documentation.md)
+-   [Commit 規範](../standards/core/commit-guidelines.md)
 
 ## 版本歷史
 

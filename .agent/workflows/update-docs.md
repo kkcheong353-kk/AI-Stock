@@ -1,4 +1,4 @@
-﻿---
+---
 description: 更新文檔的標準流程
 ---
 
@@ -95,6 +95,14 @@ docs: [文檔更新描述]
 
 ## 文檔類型對照表
 
+> [!NOTE]
+> 文檔路徑根據專案類型而異：
+>
+> -   **傳統專案**: `server/docs/` 或 `client/docs/`
+> -   **Monorepo 專案**: `packages/<package-name>/docs/` 或根目錄 `docs/`
+
+### 傳統專案
+
 | 變更類型     | 需要更新的文檔                                             |
 | ------------ | ---------------------------------------------------------- |
 | 新增 API     | `server/docs/api/[相關檔案].md`                            |
@@ -105,6 +113,20 @@ docs: [文檔更新描述]
 | 新增功能     | `server/docs/features/` 或 `client/docs/features/`         |
 | 修改開發流程 | `docs/development-workflow.md`                             |
 | 修改部署方式 | `docs/deployment.md`                                       |
+
+### Monorepo 專案（前端多版本管理）
+
+| 變更類型     | 需要更新的文檔                                                     |
+| ------------ | ------------------------------------------------------------------ |
+| 新增 API     | 獨立 `server/` 專案的 `docs/api/`（後端不在 monorepo 中）          |
+| 修改 API     | 獨立 `server/` 專案的 `docs/api/`（後端不在 monorepo 中）          |
+| 新增資料模型 | `packages/shared/docs/architecture/`（前端類型定義）               |
+| 新增前端組件 | `packages/app/docs/components/` 或 `packages/web/docs/components/` |
+| 新增共用組件 | `packages/shared/docs/components/`                                 |
+| 修改架構     | 對應 package 的 `docs/architecture/`                               |
+| 新增功能     | 對應 package 的 `docs/features/` 或根目錄 `docs/features/`         |
+| 修改開發流程 | 根目錄 `docs/development-workflow.md`                              |
+| 修改部署方式 | 根目錄 `docs/deployment.md`                                        |
 
 ---
 
@@ -149,9 +171,9 @@ docs: [文檔更新描述]
 
 ## 相關文檔
 
--   [文檔規範](../standards/documentation.md)
+-   [文檔規範](../standards/core/documentation.md)
 -   [新增功能 Workflow](./add-feature.md)
--   [Commit 規範](../standards/commit-guidelines.md)
+-   [Commit 規範](../standards/core/commit-guidelines.md)
 
 ## 版本歷史
 

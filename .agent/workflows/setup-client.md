@@ -22,6 +22,14 @@ description: 設置前端專案（Vue 3 + TypeScript + Tailwind CSS v4 + PrimeVu
 
 ## 📋 執行步驟
 
+### 0. 準備專案名稱
+
+> [!NOTE]
+> Vite 在創建專案時會詢問專案名稱（Project name）。
+> 此名稱將用於 `package.json` 的 `name` 欄位。
+>
+> 建議使用 kebab-case 格式（例如：`my-app`、`pos-client`）。
+
 ### 1. 使用 Vite 創建專案
 
 ```powershell
@@ -240,7 +248,7 @@ export const pinia = createPinia();
 
 ### 10. 設置 Axios
 
-> 💡 **參考規範**：[API 開發規範](../.agent/standards/api/development.md)
+> 💡 **參考規範**：[API 開發規範](../standards/api/development.md)
 
 創建 `src/utils/axiosInstance.ts`：
 
@@ -432,10 +440,10 @@ npm run build
 
 ## 📚 相關文檔
 
--   [Tailwind CSS 規範](../.agent/standards/frontend/tailwindcss.md)
--   [錯誤處理規範](../.agent/standards/frontend/error-handling.md)
--   [深色模式實作](../.agent/standards/frontend/dark-mode.md)
--   [API 開發規範](../.agent/standards/api/development.md) ✅
+-   [Tailwind CSS 規範](../standards/frontend/tailwindcss.md)
+-   [錯誤處理規範](../standards/frontend/error-handling.md)
+-   [深色模式實作](../standards/frontend/dark-mode.md)
+-   [API 開發規範](../standards/api/development.md) ✅
 
 ---
 

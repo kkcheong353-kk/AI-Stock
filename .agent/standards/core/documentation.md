@@ -14,7 +14,9 @@ description: 專案文檔組織規範與指南
 
 ## 📁 文檔目錄結構
 
-### 整體結構
+### 傳統專案結構
+
+適用於獨立的前端或後端專案：
 
 ```
 YourProject/
@@ -43,6 +45,61 @@ YourProject/
         ├── guides/                    # 開發指南
         └── design/                    # 設計文檔
 ```
+
+### Monorepo 專案結構（前端多版本管理）
+
+適用於 pnpm workspace monorepo 專案（只包含前端）：
+
+```
+YourProject/
+├── docs/                              # 專案級文檔（與傳統專案相同）
+│   ├── README.md                      # 專案總覽與導航
+│   ├── project-structure.md           # 專案結構說明
+│   ├── development-workflow.md        # 開發流程
+│   ├── deployment.md                  # 部署指南
+│   └── contributing.md                # 貢獻指南
+│
+├── monorepo/                          # 前端 monorepo（取代 client/）
+│   └── packages/                      # 所有前端 packages
+│       ├── app/                       # App package
+│       │   └── docs/                  # App 文檔
+│       │       ├── README.md          # App 文檔導航
+│       │       ├── architecture/      # 架構文檔
+│       │       ├── features/          # 功能文檔
+│       │       ├── components/        # 組件文檔
+│       │       └── guides/            # 開發指南
+│       │
+│       ├── web/                       # Web package
+│       │   └── docs/                  # Web 文檔
+│       │       ├── README.md          # Web 文檔導航
+│       │       ├── architecture/      # 架構文檔
+│       │       ├── features/          # 功能文檔
+│       │       ├── components/        # 組件文檔
+│       │       └── guides/            # 開發指南
+│       │
+│       └── shared/                    # Shared package
+│           └── docs/                  # Shared 文檔
+│               ├── README.md          # Shared 文檔導航
+│               ├── architecture/      # 架構設計
+│               ├── api/               # API 說明
+│               └── guides/            # 使用指南
+│
+└── server/                            # 後端應用（獨立專案）
+    └── docs/                          # 後端詳細文檔
+        ├── README.md                  # 後端文檔導航
+        ├── architecture/              # 架構文檔
+        ├── features/                  # 功能文檔
+        ├── api/                       # API 端點文檔
+        ├── guides/                    # 開發指南
+        └── design/                    # 設計文檔
+```
+
+> [!TIP] > **Monorepo 文檔組織原則**:
+>
+> -   專案級 `docs/` 與 `monorepo/`、`server/` 同層，存放整體專案文檔
+> -   `monorepo/` 只包含前端 packages（app、web、shared）
+> -   每個 package 的 `docs/` 存放該 package 的詳細文檔
+> -   `server/` 是獨立的後端專案，有自己的 `docs/`
 
 ### 文檔分類說明
 

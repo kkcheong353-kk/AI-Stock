@@ -1,4 +1,4 @@
-﻿---
+---
 description: 新增功能的標準流程
 ---
 
@@ -31,25 +31,49 @@ description: 新增功能的標準流程
 
 如果功能需要新的資料模型:
 
+**傳統專案**:
+
 -   在 `server/src/models/` 建立新的 Model
 -   定義 Schema 和索引
 -   更新 `server/docs/architecture/data-models.md`
 
+**Monorepo 專案**:
+
+-   **後端**: 在獨立的 `server/` 專案中建立 Model（後端不在 monorepo 中）
+-   **前端**: 在 `packages/shared/src/interfaces/` 定義對應的 TypeScript 介面
+
 ### 3. 實作後端 API (如果需要)
 
 如果功能需要後端 API:
+
+**傳統專案**:
 
 -   在 `server/src/controllers/` 建立 Controller
 -   在 `server/src/routes/` 建立 Route
 -   實作業務邏輯
 -   新增錯誤處理
 
+**Monorepo 專案**:
+
+-   **後端**: 在獨立的 `server/` 專案中實作 API（後端不在 monorepo 中）
+-   **前端**: 在 `packages/shared/src/types/` 定義 API 類型（Request/Response）
+
 ### 4. 實作前端組件 (如果需要)
 
 如果功能需要前端 UI:
 
+**傳統專案**:
+
 -   在 `client/src/components/` 建立組件
 -   在 `client/src/stores/` 建立或更新 Store (如果需要)
+-   實作 UI 邏輯
+-   整合 API 呼叫
+
+**Monorepo 專案**:
+
+-   在 `packages/app/src/components/` 或 `packages/web/src/components/` 建立組件
+-   在對應 package 的 `src/stores/` 建立或更新 Store
+-   如果需要跨 package 共享，考慮放在 `packages/shared/src/`
 -   實作 UI 邏輯
 -   整合 API 呼叫
 
@@ -94,30 +118,73 @@ feat: [功能描述]
 
 ## 文檔更新檢查清單
 
+> [!NOTE]
+> 文檔路徑根據專案類型而異：
+>
+> -   **傳統專案**: `server/docs/` 或 `client/docs/`
+> -   **Monorepo 專案**: `packages/<package-name>/docs/` 或根目錄 `docs/`
+
 ### 如果新增後端 API
+
+**傳統專案**:
 
 -   [ ] 更新 `server/docs/api/[相關檔案].md`
 -   [ ] 如果是新的 API 類別，建立新的 API 文檔檔案
 -   [ ] 更新 `server/docs/api/endpoints.md` (端點總覽)
 
+**Monorepo 專案**:
+
+-   [ ] 更新後端 package 的 `docs/api/[相關檔案].md`
+-   [ ] 或更新根目錄 `docs/api/` 文檔
+
 ### 如果新增資料模型
+
+**傳統專案**:
 
 -   [ ] 更新 `server/docs/architecture/data-models.md`
 -   [ ] 說明新模型的用途、Schema 和索引
 
+**Monorepo 專案**:
+
+-   [ ] 更新 `packages/shared/docs/architecture/` 或後端 package 的文檔
+-   [ ] 說明新模型的用途、Schema 和索引
+
 ### 如果新增前端組件
+
+**傳統專案**:
 
 -   [ ] 更新 `client/docs/components/[相關檔案].md`
 -   [ ] 說明組件的用途、Props 和 Emits
 
+**Monorepo 專案**:
+
+-   [ ] 更新 `packages/app/docs/components/` 或 `packages/web/docs/components/`
+-   [ ] 如果是共用組件，更新 `packages/shared/docs/`
+-   [ ] 說明組件的用途、Props 和 Emits
+
 ### 如果新增重要功能
+
+**傳統專案**:
 
 -   [ ] 在 `server/docs/features/` 或 `client/docs/features/` 建立新的功能文檔
 -   [ ] 更新 `server/docs/README.md` 或 `client/docs/README.md` 的導航
 
+**Monorepo 專案**:
+
+-   [ ] 在對應 package 的 `docs/features/` 建立新的功能文檔
+-   [ ] 更新對應 package 的 `docs/README.md` 導航
+-   [ ] 如果是跨 package 功能，在根目錄 `docs/features/` 建立文檔
+
 ### 如果新增 Store
 
+**傳統專案**:
+
 -   [ ] 更新 `client/docs/architecture/state-management.md`
+
+**Monorepo 專案**:
+
+-   [ ] 更新 `packages/app/docs/architecture/` 或 `packages/web/docs/architecture/`
+-   [ ] 如果是共用 store，更新 `packages/shared/docs/`
 
 ---
 
@@ -173,9 +240,9 @@ feat: [功能描述]
 
 ## 相關文檔
 
--   [文檔規範](../standards/documentation.md)
+-   [文檔規範](../standards/core/documentation.md)
 -   [修復錯誤 Workflow](./fix-bug.md)
--   [Commit 規範](../standards/commit-guidelines.md)
+-   [Commit 規範](../standards/core/commit-guidelines.md)
 
 ## 版本歷史
 

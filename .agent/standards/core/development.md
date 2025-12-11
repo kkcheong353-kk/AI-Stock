@@ -138,6 +138,7 @@ AI Agent 應根據專案結構自動識別專案類型：
 
 | 專案類型            | 識別條件                                             | 應用規範                                 |
 | ------------------- | ---------------------------------------------------- | ---------------------------------------- |
+| **Monorepo (pnpm)** | 存在 `pnpm-workspace.yaml`                           | pnpm workspace + 各 package 對應規範     |
 | **Web Frontend**    | 存在 `package.json` 且包含 Vue 相關依賴              | Vue 3 + TypeScript + Tailwind + PrimeVue |
 | **Backend Service** | 存在 `package.json` 且包含 Express/Fastify/NestJS 等 | Node.js + TypeScript                     |
 | **.NET Desktop**    | 存在 `.csproj` 檔案                                  | .NET 6+ + C# + WPF + MVVM                |
@@ -237,6 +238,36 @@ npm run test
 
 ```bash
 tsc  # ❌ 可能找不到本地安裝的 tsc
+```
+
+#### pnpm Workspace 專案
+
+**必須**使用 **pnpm** 指令管理 monorepo：
+
+✅ 正確方式：
+
+```bash
+# 安裝所有依賴
+pnpm install
+
+# 在所有 package 執行指令
+pnpm -r build
+pnpm -r lint
+
+# 在特定 package 執行指令
+pnpm --filter @pos-system/web dev
+pnpm --filter @pos-system/app build
+
+# 新增依賴
+pnpm --filter @pos-system/web add axios
+pnpm add -w -D typescript  # 根目錄
+```
+
+❌ 錯誤方式：
+
+```bash
+npm install  # ❌ 應使用 pnpm
+cd packages/web && npm run dev  # ❌ 應使用 pnpm --filter
 ```
 
 #### .NET 專案
@@ -361,10 +392,34 @@ dotnet run
 
 ---
 
+## 🏢 Monorepo 專案規範
+
+### 專案識別
+
+當專案根目錄存在 `pnpm-workspace.yaml` 時，識別為 pnpm monorepo 專案。
+
+### 基本原則
+
+1. **統一配置** - ESLint、TypeScript、Git 配置放在根目錄
+2. **Scoped Name** - 使用 scoped name（如 `@pos-system/app`、`@pos-system/web`）
+3. **Workspace 依賴** - 使用 `workspace:*` 語法
+4. **指令執行** - 使用 pnpm workspace 指令（`pnpm -r`、`pnpm --filter`）
+
+### 詳細規範
+
+完整的 monorepo 開發規範請參考：
+
+-   [Monorepo 開發規範](./monorepo.md) - pnpm Workspace 專案的完整規範
+-   [Shared Package 設計規範](./shared-package.md) - 可重用模組的設計標準
+
+---
+
 ## 相關文檔
 
 -   [Commit 規範](./commit-guidelines.md) - Git Commit 訊息規範
 -   [文檔規範](./documentation.md) - 文檔撰寫規範
+-   [Monorepo 開發規範](./monorepo.md) - pnpm Workspace 專案規範
+-   [Shared Package 設計規範](./shared-package.md) - 可重用模組設計規範
 -   [API 開發規範](./api-development.md) - API 設計與開發規範
 -   [資料庫設計規範](./database-schema-guidelines.md) - 資料庫 Schema 設計規範
 

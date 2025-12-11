@@ -36,7 +36,7 @@ client/
 
 ### 2. 複製組件檔案
 
-從來源專案複製以下檔案到目標專案：
+從 `.agent/templates` 目錄複製以下檔案到目標專案：
 
 #### UI 組件
 
@@ -45,10 +45,10 @@ client/
 New-Item -ItemType Directory -Force -Path "client/src/components/ui"
 
 # 複製組件檔案
-Copy-Item "SOURCE_PROJECT/client/src/components/ui/ConfirmationDialog.vue" "client/src/components/ui/"
-Copy-Item "SOURCE_PROJECT/client/src/components/ui/ToastNotification.vue" "client/src/components/ui/"
-Copy-Item "SOURCE_PROJECT/client/src/components/ui/LoadingIndicator.vue" "client/src/components/ui/"
-Copy-Item "SOURCE_PROJECT/client/src/components/ui/index.ts" "client/src/components/ui/"
+Copy-Item ".agent/templates/components/ui/ConfirmationDialog.vue" "client/src/components/ui/"
+Copy-Item ".agent/templates/components/ui/ToastNotification.vue" "client/src/components/ui/"
+Copy-Item ".agent/templates/components/ui/LoadingIndicator.vue" "client/src/components/ui/"
+Copy-Item ".agent/templates/components/ui/index.ts" "client/src/components/ui/"
 ```
 
 #### Composables
@@ -58,11 +58,11 @@ Copy-Item "SOURCE_PROJECT/client/src/components/ui/index.ts" "client/src/compone
 New-Item -ItemType Directory -Force -Path "client/src/composables"
 
 # 複製 composables
-Copy-Item "SOURCE_PROJECT/client/src/composables/useConfirmDialog.ts" "client/src/composables/"
-Copy-Item "SOURCE_PROJECT/client/src/composables/useToast.ts" "client/src/composables/"
+Copy-Item ".agent/templates/composables/useConfirmDialog.ts" "client/src/composables/"
+Copy-Item ".agent/templates/composables/useToast.ts" "client/src/composables/"
 ```
 
-> **注意**：請將 `SOURCE_PROJECT` 替換為來源專案的實際路徑。
+> **注意**：這些檔案會從當前專案的 `.agent/templates` 目錄複製，確保你已經有這些模板檔案。
 
 ### 3. 整合到 App.vue
 

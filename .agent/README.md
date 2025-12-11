@@ -30,7 +30,7 @@
 │       ├── dark-mode.md        # 深色模式實作
 │       └── sse-implementation.md # SSE 實作指南
 │
-└── workflows/                  # 工作流程（11個）
+└── workflows/                  # 工作流程（12個）
     ├── add-feature.md          # 新增功能流程
     ├── fix-bug.md              # 修復錯誤流程
     ├── update-docs.md          # 更新文檔流程
@@ -42,7 +42,8 @@
     ├── setup-server.md         # 設置後端專案流程
     ├── setup-monorepo.md       # 設置 Monorepo 專案流程
     ├── add-shared-module.md    # 新增 Shared 模組流程
-    └── add-production-build.md # 新增生產建置腳本流程
+    ├── add-production-build.md # 新增生產建置腳本流程
+    └── add-deployment-script.md # 新增部署腳本流程
 ```
 
 ---
@@ -287,6 +288,17 @@
 -   新增 build scripts 到 package.json
 -   測試建置流程
 
+### workflows/add-deployment-script.md
+
+新增 Google Cloud Run 部署腳本和配置：
+
+-   收集配置參數（詢問使用者）
+-   建立 Dockerfile
+-   建立本地部署腳本（PowerShell）
+-   建立 Cloud Build 配置
+-   新增 package.json scripts
+-   設置 gcloud 配置
+
 ---
 
 ## 🎯 適用專案類型
@@ -304,8 +316,9 @@
 
 ## 📝 版本歷史
 
-| 版本 | 日期       | 說明                                | 作者 |
-| ---- | ---------- | ----------------------------------- | ---- |
-| 1.2  | 2025-12-11 | 新增 /add-production-build workflow | -    |
-| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows      | -    |
-| 1.0  | 2025-12-10 | 初始版本                            | -    |
+| 版本 | 日期       | 說明                                 | 作者 |
+| ---- | ---------- | ------------------------------------ | ---- |
+| 1.3  | 2025-12-11 | 新增 /add-deployment-script workflow | -    |
+| 1.2  | 2025-12-11 | 新增 /add-production-build workflow  | -    |
+| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows       | -    |
+| 1.0  | 2025-12-10 | 初始版本                             | -    |

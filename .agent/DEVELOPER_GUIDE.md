@@ -68,7 +68,7 @@ MyProject/
     -   `api/` - API 規範（2 個）
     -   `backend/` - 後端規範（3 個）
     -   `frontend/` - 前端規範（4 個）
--   **workflows/** - 工作流程（11 個）
+-   **workflows/** - 工作流程（12 個）
 
 ---
 
@@ -187,20 +187,21 @@ AI: 按照流程執行（記錄需求 → 設計 → 實作 → 測試 → 文�
 
 ### 可用的工作流程
 
-| 指令                    | 用途               | 使用時機                       |
-| ----------------------- | ------------------ | ------------------------------ |
-| `/add-feature`          | 新增功能           | 需要新增完整功能時             |
-| `/fix-bug`              | 修復錯誤           | 發現錯誤需要修復時             |
-| `/update-docs`          | 更新文檔           | 程式碼變更後需要更新文檔時     |
-| `/research`             | 研究分析           | 需要調查技術方案或比較選項時   |
-| `/improve-feature`      | 改善功能           | 需要優化現有功能時             |
-| `/create-script`        | 建立腳本           | 需要建立測試或工具腳本時       |
-| `/setup-new-project`    | 設置新專案         | 初始化新專案的基本結構時       |
-| `/setup-client`         | 設置前端專案       | 建立 Vue 3 前端專案時          |
-| `/setup-server`         | 設置後端專案       | 建立 Node.js 後端專案時        |
-| `/setup-monorepo`       | 設置 Monorepo 專案 | 建立前端多版本 Monorepo 專案時 |
-| `/add-shared-module`    | 新增 Shared 模組   | 在 Monorepo 中新增共用模組時   |
-| `/add-production-build` | 新增生產建置腳本   | 為現有專案設置生產建置配置時   |
+| 指令                     | 用途               | 使用時機                        |
+| ------------------------ | ------------------ | ------------------------------- |
+| `/add-feature`           | 新增功能           | 需要新增完整功能時              |
+| `/fix-bug`               | 修復錯誤           | 發現錯誤需要修復時              |
+| `/update-docs`           | 更新文檔           | 程式碼變更後需要更新文檔時      |
+| `/research`              | 研究分析           | 需要調查技術方案或比較選項時    |
+| `/improve-feature`       | 改善功能           | 需要優化現有功能時              |
+| `/create-script`         | 建立腳本           | 需要建立測試或工具腳本時        |
+| `/setup-new-project`     | 設置新專案         | 初始化新專案的基本結構時        |
+| `/setup-client`          | 設置前端專案       | 建立 Vue 3 前端專案時           |
+| `/setup-server`          | 設置後端專案       | 建立 Node.js 後端專案時         |
+| `/setup-monorepo`        | 設置 Monorepo 專案 | 建立前端多版本 Monorepo 專案時  |
+| `/add-shared-module`     | 新增 Shared 模組   | 在 Monorepo 中新增共用模組時    |
+| `/add-production-build`  | 新增生產建置腳本   | 為現有專案設置生產建置配置時    |
+| `/add-deployment-script` | 新增部署腳本       | 為現有專案設置 Cloud Run 部署時 |
 
 ### 分階段執行大型功能
 
@@ -459,8 +460,9 @@ AI 會為重要的分析和計畫建立 artifacts：
 
 ## 版本歷史
 
-| 版本 | 日期       | 說明                                | 作者 |
-| ---- | ---------- | ----------------------------------- | ---- |
-| 1.2  | 2025-12-11 | 新增 /add-production-build workflow | -    |
-| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows      | -    |
-| 1.0  | 2025-12-10 | 初始版本                            | -    |
+| 版本 | 日期       | 說明                                 | 作者 |
+| ---- | ---------- | ------------------------------------ | ---- |
+| 1.3  | 2025-12-11 | 新增 /add-deployment-script workflow | -    |
+| 1.2  | 2025-12-11 | 新增 /add-production-build workflow  | -    |
+| 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows       | -    |
+| 1.0  | 2025-12-10 | 初始版本                             | -    |

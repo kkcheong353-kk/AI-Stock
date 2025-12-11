@@ -8,19 +8,22 @@
 
 ```
 templates/
-├── components/
-│   └── ui/                    # UI 組件模板
-│       ├── ConfirmationDialog.vue
-│       ├── ToastNotification.vue
-│       ├── LoadingIndicator.vue
-│       └── index.ts
-├── composables/               # Composables 模板
+├── components/ui/          # UI 組件模板
+│   ├── ConfirmationDialog.vue
+│   ├── ToastNotification.vue
+│   ├── LoadingIndicator.vue
+│   └── index.ts
+├── composables/            # Composables 模板
 │   ├── useConfirmDialog.ts
 │   ├── useToast.ts
 │   ├── useLocalSettings.ts
 │   ├── useTheme.ts
-│   └── useLanguage.ts
-└── types/                     # 類型定義模板
+│   ├── useLanguage.ts
+│   ├── useErrorHandler.ts
+│   └── useAuth.ts
+├── stores/                 # Pinia Stores 模板
+│   └── authStore.ts
+└── types/                  # 類型定義模板
     └── ILocalSettings.ts
 ```
 

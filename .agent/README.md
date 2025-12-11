@@ -19,10 +19,11 @@
 │   │   ├── development.md      # API 設計與開發
 │   │   └── response-format.md  # API Response 格式
 │   │
-│   ├── backend/                # 後端規範（3個）
+│   ├── backend/                # 後端規範（4個）
 │   │   ├── database-schema.md  # 資料庫 Schema 設計
 │   │   ├── error-handling.md   # 錯誤處理策略
-│   │   └── test-scripts.md     # 測試腳本規範
+│   │   ├── test-scripts.md     # 測試腳本規範
+│   │   └── type-extensions.md  # TypeScript 類型擴展
 │   │
 │   └── frontend/               # 前端規範（4個）
 │       ├── error-handling.md   # 錯誤處理策略
@@ -139,6 +140,14 @@
 -   標準模板
 -   資源清理
 -   輸出格式
+
+#### standards/backend/type-extensions.md
+
+-   TypeScript 類型擴展標準
+-   Express Request 擴展範例
+-   tsconfig.json 配置要點
+-   類型定義檔案管理
+-   常見問題與解決方案
 
 ---
 
@@ -318,6 +327,7 @@
 
 | 版本 | 日期       | 說明                                 | 作者 |
 | ---- | ---------- | ------------------------------------ | ---- |
+| 1.4  | 2025-12-12 | 新增 TypeScript 類型擴展標準         | -    |
 | 1.3  | 2025-12-11 | 新增 /add-deployment-script workflow | -    |
 | 1.2  | 2025-12-11 | 新增 /add-production-build workflow  | -    |
 | 1.1  | 2025-12-11 | 新增 Monorepo 規範和 Workflows       | -    |

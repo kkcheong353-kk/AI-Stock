@@ -1,0 +1,3 @@
+[submodule ".agent"]
+	path = .agent
+	url = http://ddrichard.synology.me:8991/Bonobo.Git.Server/AgentInstruction.git

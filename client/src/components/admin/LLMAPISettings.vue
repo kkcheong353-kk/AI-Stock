@@ -262,15 +262,15 @@ const openEditDialog = (data: ILLMApiKeyConfig) => {
 const saveKey = async () => {
     // Validation
     if (!formData.model) {
-        toast.add({ severity: 'warning', summary: '提示', detail: '請輸入模型名稱', life: 3000 });
+        toast.warning('提示', '請輸入模型名稱');
         return;
     }
     if (formData.roles.length === 0) {
-        toast.add({ severity: 'warning', summary: '提示', detail: '請至少選擇一個角色', life: 3000 });
+        toast.warning('提示', '請至少選擇一個角色');
         return;
     }
     if (formData.updateKey && !formData.key) {
-        toast.add({ severity: 'warning', summary: '提示', detail: '請輸入 API 金鑰', life: 3000 });
+        toast.warning('提示', '請輸入 API 金鑰');
         return;
     }
 
@@ -290,7 +290,7 @@ const saveKey = async () => {
             }
 
             await updateAPIKey(selectedKeyId.value, 'llm', updateData);
-            toast.add({ severity: 'success', summary: '成功', detail: 'API 金鑰已更新', life: 3000 });
+            toast.success('成功', 'API 金鑰已更新');
         } else {
             // Create
             await addLLMKey({
@@ -301,7 +301,7 @@ const saveKey = async () => {
                 dailyLimit: formData.dailyLimit,
                 notes: formData.notes
             });
-            toast.add({ severity: 'success', summary: '成功', detail: 'API 金鑰已新增', life: 3000 });
+            toast.success('成功', 'API 金鑰已新增');
         }
         dialogVisible.value = false;
         loadKeys();
@@ -315,7 +315,7 @@ const saveKey = async () => {
 const handleStatusChange = async (data: ILLMApiKeyConfig) => {
     try {
         await updateAPIKey(data._id!, 'llm', { isActive: data.isActive });
-        toast.add({ severity: 'success', summary: '成功', detail: `已${data.isActive ? '啟用' : '停用'}金鑰`, life: 2000 });
+        toast.success('成功', `已${data.isActive ? '啟用' : '停用'}金鑰`);
     } catch (error) {
         // Revert on error
         data.isActive = !data.isActive;
@@ -334,7 +334,7 @@ const executeDelete = async () => {
     deleting.value = true;
     try {
         await deleteAPIKey(selectedKeyId.value, 'llm');
-        toast.add({ severity: 'success', summary: '成功', detail: 'API 金鑰已刪除', life: 3000 });
+        toast.success('成功', 'API 金鑰已刪除');
         deleteDialogVisible.value = false;
         loadKeys();
     } catch (error: any) {

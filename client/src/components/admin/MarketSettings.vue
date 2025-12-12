@@ -388,7 +388,7 @@ async function loadMarkets() {
 async function handleToggle(market: MarketConfig) {
     try {
         await updateMarkets(markets.value)
-        toast.add({ severity: 'success', summary: '成功', detail: `${market.name} 已${market.enabled ? '啟用' : '停用'}`, life: 2000 })
+        toast.success('成功', `${market.name} 已${market.enabled ? '啟用' : '停用'}`)
     } catch (error) {
         handleError(error, { defaultTitle: '狀態更新失敗' })
         market.enabled = !market.enabled // Revert
@@ -422,7 +422,7 @@ async function movePriority(market: MarketConfig, direction: number) {
     // Save
     try {
         await updateMarkets(markets.value)
-        toast.add({ severity: 'success', summary: '成功', detail: '優先順序已更新', life: 2000 })
+        toast.success('成功', '優先順序已更新')
     } catch (error) {
         handleError(error, { defaultTitle: '無法儲存優先順序' })
         await loadMarkets() // Reload
@@ -511,13 +511,13 @@ function editMarket(market: MarketConfig) {
 }
 
 function confirmDelete(market: MarketConfig) {
-    toast.add({ severity: 'warning', summary: '功能未開放', detail: '暫時無法刪除市場', life: 3000 })
+    toast.warning('功能未開放', '暫時無法刪除市場')
 }
 
 async function saveMarket() {
     // Validation
     if (!editForm.value.code || !editForm.value.name) {
-        toast.add({ severity: 'warning', summary: '警告', detail: '請填寫必填欄位', life: 3000 })
+        toast.warning('警告', '請填寫必填欄位')
         return
     }
 
@@ -542,7 +542,7 @@ async function saveMarket() {
         markets.value.forEach((m, idx) => m.priority = idx + 1)
 
         await updateMarkets(markets.value)
-        toast.add({ severity: 'success', summary: '成功', detail: '市場設定已儲存', life: 3000 })
+        toast.success('成功', '市場設定已儲存')
         showEditDialog.value = false
         await loadMarkets()
     } catch (error) {

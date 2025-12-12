@@ -57,7 +57,6 @@
                 </form>
             </div>
         </div>
-        <Toast />
     </div>
 </template>
 
@@ -65,7 +64,7 @@
 import { ref, reactive, onMounted } from 'vue';
 import { useAuthStore } from '@/stores/authStore';
 import { useAuth } from '@/composables/useAuth';
-import { useToast } from 'primevue/usetoast';
+import { useToast } from '@/composables/useToast';
 import { useErrorHandler } from '@/composables/useErrorHandler';
 
 const authStore = useAuthStore();
@@ -89,12 +88,7 @@ const handleUpdateProfile = async () => {
     try {
         const response = await updateProfile(form);
         if (response.success) {
-            toast.add({
-                severity: 'success',
-                summary: 'Success',
-                detail: 'Profile updated successfully',
-                life: 3000
-            });
+            toast.success('Success', 'Profile updated successfully');
             await authStore.fetchCurrentUser(); // Refresh user data
         }
     } catch (err) {
@@ -106,12 +100,7 @@ const handleResendVerification = async () => {
     try {
         const response = await resendVerificationEmail();
         if (response.success) {
-            toast.add({
-                severity: 'success',
-                summary: 'Email Sent',
-                detail: 'Verification email has been resent.',
-                life: 3000
-            });
+            toast.success('Email Sent', 'Verification email has been resent.');
         }
     } catch (err) {
         handleError(err, { defaultTitle: 'Resend Failed' });

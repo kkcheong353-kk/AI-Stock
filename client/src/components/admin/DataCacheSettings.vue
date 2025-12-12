@@ -219,7 +219,7 @@ const saveFormats = async () => {
     savingFormats.value = true;
     try {
         await updateDataFormats(formats);
-        toast.add({ severity: 'success', summary: '成功', detail: '數據格式已更新', life: 3000 });
+        toast.success('成功', '數據格式已更新');
     } catch (error) {
         handleError(error, { defaultTitle: '儲存失敗' });
     } finally {
@@ -235,7 +235,7 @@ const saveLookback = async () => {
             companyNewsDays: lookback.companyNewsLookbackDays,
             globalNewsDays: lookback.globalNewsLookbackDays
         });
-        toast.add({ severity: 'success', summary: '成功', detail: '回溯設定已更新', life: 3000 });
+        toast.success('成功', '回溯設定已更新');
     } catch (error) {
         handleError(error, { defaultTitle: '儲存失敗' });
     } finally {
@@ -247,7 +247,7 @@ const saveCache = async () => {
     savingCache.value = true;
     try {
         await updateCacheSettings(cache);
-        toast.add({ severity: 'success', summary: '成功', detail: '快取設定已更新', life: 3000 });
+        toast.success('成功', '快取設定已更新');
     } catch (error) {
         handleError(error, { defaultTitle: '儲存失敗' });
     } finally {
@@ -263,7 +263,7 @@ const executeReset = async () => {
     resetting.value = true;
     try {
         await resetToDefaults();
-        toast.add({ severity: 'success', summary: '成功', detail: '系統已重置為預設值', life: 3000 });
+        toast.success('成功', '系統已重置為預設值');
         resetDialogVisible.value = false;
         loadSettings();
     } catch (error) {

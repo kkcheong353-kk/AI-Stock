@@ -64,7 +64,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, onMounted, watch } from 'vue';
-import { useToast } from 'primevue/usetoast';
+import { useToast } from '@/composables/useToast';
 import { useUserConfig } from '@/composables/useUserConfig';
 import { useLocalSettings } from '@/composables/useLocalSettings';
 import { useLanguage } from '@/composables/useLanguage';
@@ -110,23 +110,19 @@ const userConfig = reactive<IUserConfig>({
 
 // Watch for theme changes and show toast
 watch(() => localSettings.value.theme, (newTheme) => {
-  toast.add({
-    severity: 'success',
-    summary: '主題已更新',
-    detail: `已切換至${newTheme === 'light' ? '淺色' : newTheme === 'dark' ? '深色' : '系統預設'}模式`,
-    life: 2000
-  });
+  toast.success(
+    '主題已更新',
+    `已切換至${newTheme === 'light' ? '淺色' : newTheme === 'dark' ? '深色' : '系統預設'}模式`
+  );
 });
 
 // Watch for language changes and show toast
 watch(() => localSettings.value.language, (newLanguage) => {
   changeLanguage(newLanguage);
-  toast.add({
-    severity: 'success',
-    summary: '語言已更新',
-    detail: `已切換至${newLanguage === 'zh-TW' ? '繁體中文' : 'English'}`,
-    life: 2000
-  });
+  toast.success(
+    '語言已更新',
+    `已切換至${newLanguage === 'zh-TW' ? '繁體中文' : 'English'}`
+  );
 });
 
 // Options
@@ -163,7 +159,7 @@ const saveUserConfig = async () => {
   savingUser.value = true;
   try {
     await updateUserConfigApi(userConfig);
-    toast.add({ severity: 'success', summary: '儲存成功', detail: '個人設定已更新', life: 3000 });
+    toast.success('儲存成功', '個人設定已更新');
   } catch (error) {
     handleError(error, { defaultTitle: '儲存失敗' });
   } finally {

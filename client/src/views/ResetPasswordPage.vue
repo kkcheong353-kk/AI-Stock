@@ -35,7 +35,6 @@
                 </form>
             </div>
         </div>
-        <Toast />
     </div>
 </template>
 
@@ -43,7 +42,7 @@
 import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuth } from '@/composables/useAuth';
-import { useToast } from 'primevue/usetoast';
+import { useToast } from '@/composables/useToast';
 import { useErrorHandler } from '@/composables/useErrorHandler';
 
 const route = useRoute();
@@ -67,12 +66,7 @@ const handleSubmit = async () => {
     try {
         const response = await resetPassword(token, password.value);
         if (response.success) {
-            toast.add({
-                severity: 'success',
-                summary: 'Success',
-                detail: 'Password reset successfully',
-                life: 3000
-            });
+            toast.success('Success', 'Password reset successfully');
             setTimeout(() => {
                 router.push('/login');
             }, 2000);

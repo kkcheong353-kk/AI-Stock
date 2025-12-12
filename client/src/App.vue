@@ -4,9 +4,6 @@
     <router-view />
     <ConfirmationDialog ref="confirmDialogRef" />
     <ToastNotification ref="toastRef" position="top-right" />
-    <!-- PrimeVue Components -->
-    <ConfirmDialog />
-    <Toast />
   </div>
 </template>
 

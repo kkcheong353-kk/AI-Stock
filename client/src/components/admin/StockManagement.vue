@@ -75,8 +75,8 @@
 import { ref, onMounted, reactive } from "vue";
 import { useStockManagement, type StockFilter } from "@/composables/useStockManagement";
 import { useErrorHandler } from "@/composables/useErrorHandler";
-import { useConfirm } from "primevue/useconfirm";
-import { useToast } from "primevue/usetoast";
+import { useConfirmDialog } from "@/composables/useConfirmDialog";
+import { useToast } from "@/composables/useToast";
 import type { Stock } from "@/types/stock";
 import StockEditDialog from "@/components/admin/StockEditDialog.vue";
 import { LoadingIndicator } from "@/components/ui";
@@ -91,7 +91,7 @@ import Tag from "primevue/tag";
 
 const { fetchStocks, createStock, updateStock, deleteStock, loading } = useStockManagement();
 const { handleError } = useErrorHandler();
-const confirm = useConfirm();
+const { confirm } = useConfirmDialog();
 const toast = useToast();
 
 // State
@@ -157,11 +157,11 @@ const handleSave = async (stockData: Partial<Stock>) => {
         if (selectedStock.value) {
             // Update
             await updateStock(selectedStock.value._id, stockData);
-            toast.add({ severity: "success", summary: "成功", detail: "股票已更新", life: 3000 });
+            toast.success("成功", "股票已更新");
         } else {
             // Create
             await createStock(stockData);
-            toast.add({ severity: "success", summary: "成功", detail: "股票已新增", life: 3000 });
+            toast.success("成功", "股票已新增");
         }
         dialogVisible.value = false;
         loadStocks();
@@ -172,22 +172,24 @@ const handleSave = async (stockData: Partial<Stock>) => {
     }
 };
 
-const confirmDelete = (stock: Stock) => {
-    confirm.require({
+const confirmDelete = async (stock: Stock) => {
+    const result = await confirm({
+        title: "確認刪除",
         message: `確定要刪除 ${stock.symbol} (${stock.name}) 嗎？`,
-        header: "確認刪除",
-        icon: "pi pi-exclamation-triangle",
-        acceptClass: "p-button-danger",
-        accept: async () => {
-            try {
-                await deleteStock(stock._id);
-                toast.add({ severity: "success", summary: "成功", detail: "股票已刪除", life: 3000 });
-                loadStocks();
-            } catch (err) {
-                handleError(err, { defaultTitle: "刪除失敗" });
-            }
-        },
+        severity: "danger",
+        confirmLabel: "刪除",
+        cancelLabel: "取消",
     });
+
+    if (result) {
+        try {
+            await deleteStock(stock._id);
+            toast.success("成功", "股票已刪除");
+            loadStocks();
+        } catch (err) {
+            handleError(err, { defaultTitle: "刪除失敗" });
+        }
+    }
 };
 
 onMounted(() => {

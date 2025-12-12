@@ -111,7 +111,7 @@ const saveSettings = async () => {
     saving.value = true;
     try {
         await updateAnalysisParams(localParams);
-        toast.add({ severity: 'success', summary: '成功', detail: '分析參數已更新', life: 3000 });
+        toast.success('成功', '分析參數已更新');
     } catch (error) {
         handleError(error, { defaultTitle: '儲存失敗' });
     } finally {

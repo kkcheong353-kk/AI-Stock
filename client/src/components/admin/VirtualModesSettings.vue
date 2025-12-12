@@ -158,7 +158,7 @@ const saveSettings = async () => {
     saving.value = true;
     try {
         await updateVirtualModes(modes);
-        toast.add({ severity: 'success', summary: '成功', detail: '虛擬模式設定已更新', life: 3000 });
+        toast.success('成功', '虛擬模式設定已更新');
     } catch (error) {
         handleError(error, { defaultTitle: '儲存失敗' });
     } finally {

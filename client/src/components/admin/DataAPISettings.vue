@@ -124,17 +124,7 @@
             </template>
         </Dialog>
 
-        <!-- Delete Confirmation -->
-        <Dialog v-model:visible="deleteDialogVisible" header="確認刪除" modal class="w-full max-w-sm">
-            <div class="flex items-center gap-3">
-                <i class="pi pi-exclamation-triangle text-red-500 text-2xl"></i>
-                <span>確定要刪除此 API 金鑰嗎？此操作無法撤銷。</span>
-            </div>
-            <template #footer>
-                <Button label="取消" icon="pi pi-times" text @click="deleteDialogVisible = false" />
-                <Button label="刪除" icon="pi pi-trash" severity="danger" @click="executeDelete" :loading="deleting" />
-            </template>
-        </Dialog>
+
     </div>
 </template>
 
@@ -143,6 +133,7 @@ import { ref, onMounted, reactive } from 'vue';
 import { useToast } from '@/composables/useToast';
 import { useErrorHandler } from '@/composables/useErrorHandler';
 import { useAppConfig } from '@/composables/useAppConfig';
+import { useConfirmDialog } from '@/composables/useConfirmDialog';
 import type { IDataApiKeyConfig } from '@/types/config';
 
 // PrimeVue Components
@@ -158,6 +149,7 @@ import Textarea from 'primevue/textarea';
 import api from '@/utils/axiosInstance';
 
 const toast = useToast();
+const { confirm } = useConfirmDialog();
 const { handleError } = useErrorHandler();
 const { fetchAPIKeys, addLLMKey, updateAPIKey, deleteAPIKey } = useAppConfig(); // Note: addLLMKey is misnamed in composable, but specific addDataKey wasn't created, we should fix composable or reuse post endpoint manually? 
 // Wait, useAppConfig in my previous step has addLLMKey but NOT addDataKey. I need to update useAppConfig or just use axios directly or generic addKey function.
@@ -247,7 +239,7 @@ const openEditDialog = (data: IDataApiKeyConfig) => {
 
 const saveKey = async () => {
     if (formData.updateKey && !formData.key) {
-        toast.add({ severity: 'warning', summary: '提示', detail: '請輸入 API 金鑰', life: 3000 });
+        toast.warning('提示', '請輸入 API 金鑰');
         return;
     }
 
@@ -264,7 +256,7 @@ const saveKey = async () => {
             }
 
             await updateAPIKey(selectedKeyId.value, 'data', updateData);
-            toast.add({ severity: 'success', summary: '成功', detail: 'API 金鑰已更新', life: 3000 });
+            toast.success('成功', 'API 金鑰已更新');
         } else {
             // Create
             // Manually calling api because useAppConfig lacks addDataKey
@@ -276,7 +268,7 @@ const saveKey = async () => {
                 notes: formData.notes
             });
 
-            toast.add({ severity: 'success', summary: '成功', detail: 'API 金鑰已新增', life: 3000 });
+            toast.success('成功', 'API 金鑰已新增');
         }
         dialogVisible.value = false;
         loadKeys();
@@ -290,7 +282,7 @@ const saveKey = async () => {
 const handleStatusChange = async (data: IDataApiKeyConfig) => {
     try {
         await updateAPIKey(data._id!, 'data', { isActive: data.isActive });
-        toast.add({ severity: 'success', summary: '成功', detail: `已${data.isActive ? '啟用' : '停用'}金鑰`, life: 2000 });
+        toast.success('成功', `已${data.isActive ? '啟用' : '停用'}金鑰`);
     } catch (error) {
         // Revert on error
         data.isActive = !data.isActive;
@@ -298,26 +290,34 @@ const handleStatusChange = async (data: IDataApiKeyConfig) => {
     }
 };
 
-const confirmDelete = (data: IDataApiKeyConfig) => {
-    selectedKeyId.value = data._id!;
-    deleteDialogVisible.value = true;
-};
-
 const executeDelete = async () => {
     if (!selectedKeyId.value) return;
 
-    deleting.value = true;
     try {
+        const confirmed = await confirm({
+            title: '確認刪除',
+            message: '確定要刪除此 API 金鑰嗎？此操作無法撤銷。',
+            confirmLabel: '刪除',
+            cancelLabel: '取消'
+        });
+
+        if (!confirmed) return;
+
+        deleting.value = true;
         await deleteAPIKey(selectedKeyId.value, 'data');
-        toast.add({ severity: 'success', summary: '成功', detail: 'API 金鑰已刪除', life: 3000 });
-        deleteDialogVisible.value = false;
-        deleteDialogVisible.value = false;
+        toast.success('成功', 'API 金鑰已刪除');
         loadKeys();
     } catch (error) {
         handleError(error, { defaultTitle: '刪除失敗' });
     } finally {
         deleting.value = false;
+        selectedKeyId.value = ''; // Reset selection
     }
+};
+
+const confirmDelete = (data: IDataApiKeyConfig) => {
+    selectedKeyId.value = data._id!;
+    executeDelete();
 };
 
 onMounted(() => {

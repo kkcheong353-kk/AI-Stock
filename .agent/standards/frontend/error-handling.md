@@ -285,6 +285,105 @@ try {
 
 ---
 
+## Pinia Store 錯誤處理
+
+> [!CAUTION]
+>
+> **`useErrorHandler` 無法在 Pinia Store 中使用**
+>
+> `useErrorHandler` 依賴 `useToast()`、`useRouter()` 和 `useI18n()`，這些 composables 需要 Vue setup context。Pinia store actions 沒有 setup context，因此無法使用 `inject()`。
+
+### 正確模式：Store 簡單處理 + UI 層使用 useErrorHandler
+
+#### ✅ Store 層責任
+
+```typescript
+// stores/orders.ts
+import { defineStore } from "pinia";
+import { ref } from "vue";
+
+export const useOrdersStore = defineStore("orders", () => {
+    const orders = ref([]);
+    const loading = ref(false);
+    const error = ref<Error | null>(null);
+
+    async function fetchOrders() {
+        loading.value = true;
+        error.value = null;
+
+        try {
+            const response = await api.get("/orders");
+            orders.value = response.data;
+            return response.data;
+        } catch (err) {
+            error.value = err as Error;
+            console.error("[OrdersStore] fetchOrders failed:", err);
+            throw err; // 重新拋出，讓 UI 層處理
+        } finally {
+            loading.value = false;
+        }
+    }
+
+    return { orders, loading, error, fetchOrders };
+});
+```
+
+**Store 層應該**：
+
+-   ✅ 設定 `loading` state
+-   ✅ 設定 `error` state
+-   ✅ 使用 `console.error` 記錄錯誤
+-   ✅ **重新拋出錯誤**（`throw err`）讓 UI 層處理
+
+**Store 層不應該**：
+
+-   ❌ 使用 `useErrorHandler`
+-   ❌ 顯示 Toast 通知
+-   ❌ 執行路由導向
+
+#### ✅ UI 層責任
+
+```vue
+<script setup lang="ts">
+import { onMounted } from "vue";
+import { useOrdersStore } from "@/stores/orders";
+import { useErrorHandler } from "@/composables/useErrorHandler";
+
+const ordersStore = useOrdersStore();
+const { handleError } = useErrorHandler();
+
+onMounted(async () => {
+    try {
+        await ordersStore.fetchOrders();
+    } catch (error) {
+        // UI 層使用 useErrorHandler 顯示友善的錯誤訊息
+        handleError(error, { defaultTitle: "載入訂單失敗" });
+    }
+});
+</script>
+```
+
+**UI 層應該**：
+
+-   ✅ 使用 `try-catch` 捕獲 store action 錯誤
+-   ✅ 使用 `useErrorHandler` 顯示友善的錯誤訊息
+-   ✅ 根據需求執行特定操作
+
+### 為什麼這樣設計？
+
+**關注點分離（Separation of Concerns）**：
+
+-   **Store**：負責資料邏輯和狀態管理
+-   **UI**：負責使用者互動和錯誤顯示
+
+**優點**：
+
+-   ✅ Store 可重用（不依賴 UI 邏輯）
+-   ✅ 易於測試（Store 和 UI 可獨立測試）
+-   ✅ 符合 Pinia 和 Vue 3 最佳實踐
+
+---
+
 ## 注意事項
 
 > [!WARNING]

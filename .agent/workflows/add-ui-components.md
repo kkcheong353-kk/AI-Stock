@@ -110,7 +110,85 @@ onMounted(() => {
 </script>
 ```
 
-### 4. 確認 PrimeVue 依賴
+### 4. 確認 main.ts 配置
+
+> [!NOTE] > **重要說明**：此模板組件使用自訂實作，**不依賴** PrimeVue 的 `ToastService` 和 `ConfirmationService`。
+> 請**不要**註冊這些服務，也不要在 App.vue 中添加 `<Toast />` 或 `<ConfirmDialog />`。
+
+確保 `client/src/main.ts` 已包含基本的 PrimeVue 配置：
+
+```typescript
+import { createApp } from "vue";
+import PrimeVue from "primevue/config";
+import Aura from "@primevue/themes/aura"; // 或其他主題
+import Tooltip from "primevue/tooltip"; // 可選：如果需要使用 Tooltip 指令
+
+import App from "./App.vue";
+
+const app = createApp(App);
+
+// 註冊 PrimeVue
+app.use(PrimeVue, {
+    theme: {
+        preset: Aura, // 或你使用的主題
+        options: {
+            darkModeSelector: ".dark",
+        },
+    },
+});
+
+// 可選：註冊 Tooltip 指令（這個可以使用）
+app.directive("tooltip", Tooltip);
+
+app.mount("#app");
+```
+
+> [!NOTE]
+>
+> **可以使用的 PrimeVue 功能**：
+>
+> -   ✅ PrimeVue 主題配置
+> -   ✅ PrimeVue 的其他 UI 組件（Button、Dialog、DataTable 等）
+> -   ✅ PrimeVue 指令（如 `Tooltip`、`Ripple` 等）
+>
+> 這些不會與自訂的 `ConfirmationDialog` 和 `ToastNotification` 衝突。
+
+> [!CAUTION]
+>
+> **不要註冊 PrimeVue 的 ToastService 和 ConfirmationService**
+>
+> 專案使用自訂的 composables，**不需要**以下程式碼：
+>
+> ```typescript
+> // ❌ 不要這樣做！
+> import ToastService from "primevue/toastservice";
+> import ConfirmationService from "primevue/confirmationservice";
+> import Toast from "primevue/toast";
+> import ConfirmDialog from "primevue/confirmdialog";
+>
+> app.use(ToastService); // ❌ 不需要
+> app.use(ConfirmationService); // ❌ 不需要
+> app.component("Toast", Toast); // ❌ 不需要
+> app.component("ConfirmDialog", ConfirmDialog); // ❌ 不需要
+> ```
+>
+> 同樣地，在 `App.vue` 中也**不要**加入：
+>
+> ```vue
+> <!-- ❌ 不要這樣做！ -->
+> <template>
+>     <div id="app">
+>         <ConfirmDialog />
+>         <!-- ❌ 不需要 -->
+>         <Toast />
+>         <!-- ❌ 不需要 -->
+>     </div>
+> </template>
+> ```
+>
+> **原因**：專案使用自訂的 `ConfirmationDialog` 和 `ToastNotification` 組件，它們有自己的實作邏輯，不依賴 PrimeVue 的服務。
+
+### 5. 確認 PrimeVue 依賴
 
 確保 `package.json` 包含以下依賴：
 
@@ -129,7 +207,7 @@ onMounted(() => {
 pnpm add primevue @primevue/themes
 ```
 
-### 5. 確認 Tailwind CSS 配置
+### 6. 確認 Tailwind CSS 配置
 
 確保 `tailwind.config.js` 包含深色模式配置：
 
@@ -140,7 +218,7 @@ export default {
 };
 ```
 
-### 6. 驗證安裝
+### 7. 驗證安裝
 
 在任何 Vue 組件中測試：
 
@@ -174,154 +252,22 @@ async function testDialog() {
 
 ---
 
-## 使用範例
+## 故障排除 (Troubleshooting)
 
-### ConfirmDialog
+### Error: No PrimeVue Toast provided!
 
-```typescript
-import { useConfirmDialog } from "@/composables/useConfirmDialog";
+如果你看到這個錯誤，表示你**錯誤地**匯入了 PrimeVue 的 `useToast`，而不是專案自訂的 composable。
 
-const { confirm } = useConfirmDialog();
-
-// 基本用法
-await confirm({
-    title: "刪除確認",
-    message: "確定要刪除這個項目嗎？",
-    severity: "danger",
-    confirmLabel: "刪除",
-    cancelLabel: "取消",
-});
-
-// 帶非同步操作
-await confirm({
-    title: "提交確認",
-    message: "確定要提交嗎？",
-    severity: "warning",
-    onConfirm: async () => {
-        await submitData();
-    },
-});
-```
-
-### Toast
+**❌ 錯誤寫法：**
 
 ```typescript
-import { useToast } from "@/composables/useToast";
-
-const toast = useToast();
-
-// 成功訊息（3 秒後消失）
-toast.success("操作成功", "資料已儲存");
-
-// 錯誤訊息（5 秒後消失）
-toast.error("操作失敗", "請稍後再試");
-
-// 警告訊息（4 秒後消失）
-toast.warning("注意", "此操作不可逆");
-
-// 資訊訊息（3 秒後消失）
-toast.info("提示", "這是一個提示訊息");
-
-// 自訂顯示時間
-toast.add({
-    severity: "success",
-    summary: "自訂訊息",
-    detail: "這個訊息會顯示 10 秒",
-    life: 10000,
-});
+import { useToast } from "primevue/usetoast"; // 錯誤！這是 PrimeVue 的
 ```
 
-### LoadingIndicator
+**✅ 正確寫法：**
 
-```vue
-<script setup lang="ts">
-import { ref } from "vue";
-import { LoadingIndicator } from "@/components/ui";
-
-const isLoading = ref(false);
-const loadingProgress = ref(0);
-
-async function loadData() {
-    isLoading.value = true;
-    loadingProgress.value = 0;
-
-    // 模擬載入進度
-    const interval = setInterval(() => {
-        loadingProgress.value += 10;
-        if (loadingProgress.value >= 100) {
-            clearInterval(interval);
-            isLoading.value = false;
-        }
-    }, 500);
-}
-</script>
-
-<template>
-    <div>
-        <button @click="loadData">載入資料</button>
-
-        <!-- 基本用法 -->
-        <LoadingIndicator :visible="isLoading" />
-
-        <!-- 帶進度條 -->
-        <LoadingIndicator :visible="isLoading" title="載入中" message="請稍候..." :showProgress="true" :progress="loadingProgress" />
-    </div>
-</template>
+```typescript
+import { useToast } from "@/composables/useToast"; // 正確！這是專案自訂的
 ```
 
----
-
-## 組件特點
-
-### ConfirmationDialog
-
--   ✅ 支援 4 種嚴重程度（info、warning、danger、success）
--   ✅ 自動圖示和顏色配置
--   ✅ 支援非同步確認操作（顯示 loading）
--   ✅ Promise-based API
--   ✅ 深色模式支援
-
-### ToastNotification
-
--   ✅ 支援 4 種訊息類型（success、error、warning、info）
--   ✅ 美觀的漸層背景
--   ✅ 自動消失（可自訂時間）
--   ✅ 支援 6 種位置（top/bottom + left/center/right）
--   ✅ 進度條動畫
--   ✅ 滑入/滑出動畫
--   ✅ 深色模式支援
-
-### LoadingIndicator
-
--   ✅ 雙層旋轉動畫
--   ✅ 支援進度百分比顯示
--   ✅ 淡入/淡出過渡效果
--   ✅ 固定在右下角
--   ✅ 深色模式支援
-
----
-
-## 注意事項
-
-1. **PrimeVue 版本**：確保使用 PrimeVue 4.4.1 或更高版本
-2. **Tailwind CSS**：組件使用 Tailwind CSS 類別，確保已正確配置
-3. **深色模式**：組件支援深色模式，需要在 Tailwind 配置中啟用 `darkMode: 'class'`
-4. **TypeScript**：組件使用 TypeScript，確保專案支援 TS
-5. **全域註冊**：組件必須在 `App.vue` 中全域註冊才能使用 composables
-
----
-
-## 相關文檔
-
--   [PrimeVue Dialog](https://primevue.org/dialog/)
--   [PrimeVue Button](https://primevue.org/button/)
--   [Vue 3 Composition API](https://vuejs.org/guide/extras/composition-api-faq.html)
--   [Tailwind CSS Dark Mode](https://tailwindcss.com/docs/dark-mode)
-
----
-
-## 版本歷史
-
-| 版本 | 日期       | 說明     | 作者 |
-| ---- | ---------- | -------- | ---- |
-| 1.0  | 2025-12-12 | 初始版本 | -    |
+請檢查你的 import 路徑。

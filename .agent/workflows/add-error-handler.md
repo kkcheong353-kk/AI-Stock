@@ -173,6 +173,19 @@ try {
 > -   **依賴 vue-i18n**：需要正確配置 vue-i18n
 > -   **依賴 vue-router**：401 錯誤會自動導向 `/login`
 
+> [!CAUTION]
+>
+> **Pinia Store 限制**
+>
+> `useErrorHandler` **無法在 Pinia store actions 中使用**，因為它依賴 `useToast()`、`useRouter()` 和 `useI18n()`，這些需要 Vue setup context。
+>
+> **正確做法**：
+>
+> -   **Store 層**：使用簡單錯誤處理（設定 error state、console.error、重新拋出錯誤）
+> -   **UI 層**：使用 `useErrorHandler` 顯示友善的錯誤訊息
+>
+> 詳細說明請參考：[錯誤處理使用規範 - Pinia Store 錯誤處理](../standards/frontend/error-handling.md#pinia-store-錯誤處理)
+
 > [!TIP]
 >
 > -   **自訂錯誤代碼**：在 i18n 中加入 `errors.YOUR_ERROR_CODE` 即可自動翻譯

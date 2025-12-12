@@ -14,6 +14,64 @@
 
 所有組件都支援深色模式，並使用 Tailwind CSS 和 PrimeVue。
 
+> [!CAUTION]
+>
+> **不要使用 PrimeVue 的 ToastService 和 ConfirmationService**
+>
+> 本專案使用**自訂的** `ConfirmationDialog` 和 `ToastNotification` 組件，**不依賴** PrimeVue 的服務。
+>
+> **錯誤做法（不要這樣做）**：
+>
+> ```typescript
+> // ❌ main.ts - 不要註冊這些服務
+> import ToastService from "primevue/toastservice";
+> import ConfirmationService from "primevue/confirmationservice";
+> import Toast from "primevue/toast";
+> import ConfirmDialog from "primevue/confirmdialog";
+>
+> app.use(ToastService); // ❌ 不需要
+> app.use(ConfirmationService); // ❌ 不需要
+> app.component("Toast", Toast); // ❌ 不需要
+> app.component("ConfirmDialog", ConfirmDialog); // ❌ 不需要
+> ```
+>
+> ```vue
+> <!-- ❌ App.vue - 不要加入這些組件 -->
+> <template>
+>     <div id="app">
+>         <ConfirmDialog />
+>         <!-- ❌ 不需要 -->
+>         <Toast />
+>         <!-- ❌ 不需要 -->
+>     </div>
+> </template>
+> ```
+>
+> ```typescript
+> // ❌ 組件中 - 不要匯入 PrimeVue 的 composables
+> import { useToast } from "primevue/usetoast"; // ❌ 錯誤！
+> ```
+>
+> **正確做法**：
+>
+> ```typescript
+> // ✅ 組件中 - 使用專案自訂的 composables
+> import { useToast } from "@/composables/useToast";
+> import { useConfirmDialog } from "@/composables/useConfirmDialog";
+> ```
+>
+> 詳細安裝步驟請參考：[安裝 UI 組件 Workflow](../../workflows/add-ui-components.md)
+
+> [!NOTE]
+>
+> **可以使用的 PrimeVue 功能**：
+>
+> -   ✅ PrimeVue 主題配置
+> -   ✅ PrimeVue 的其他 UI 組件（Button、Dialog、DataTable、Select 等）
+> -   ✅ PrimeVue 指令（如 `Tooltip`、`Ripple` 等）
+>
+> 這些不會與自訂的 `ConfirmationDialog` 和 `ToastNotification` 衝突。
+
 ---
 
 ## ConfirmationDialog（確認對話框）
@@ -1088,6 +1146,38 @@ async function handleDelete(item: Item) {
 > -   組合使用這三個組件可以提供完整的使用者體驗
 > -   所有組件都支援深色模式，無需額外配置
 > -   使用 TypeScript 可以獲得完整的類型提示
+
+---
+
+## 故障排除 (Troubleshooting)
+
+### Error: No PrimeVue Toast provided!
+
+如果你看到這個錯誤 `Error: No PrimeVue Toast provided!`，通常是因為錯誤地匯入了 PrimeVue 的 `useToast`。
+
+**問題原因**：
+Vue 組件中錯誤地使用了 `import { useToast } from "primevue/usetoast"`。
+
+**解決方法**：
+請使用專案自訂的 composable：
+
+```typescript
+// ❌ 錯誤
+import { useToast } from "primevue/usetoast";
+
+// ✅ 正確
+import { useToast } from "@/composables/useToast";
+```
+
+此外，PrimeVue 的 `useToast` 使用 `toast.add()`，而自訂的 composable 使用 `toast.success()`、`toast.error()` 等方法，API 也不相容。
+
+### Toast 沒出現
+
+如果呼叫了 `toast.success()` 但畫面沒反應：
+
+1. 檢查 `App.vue` 是否有加入 `<ToastNotification ref="toastRef" />`
+2. 檢查 `App.vue` 的 `onMounted` 是否有初始化 `setToastRef(toastRef.value)`
+3. 檢查 Console 是否有錯誤訊息
 
 ---
 

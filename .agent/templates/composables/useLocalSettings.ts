@@ -1,5 +1,5 @@
 import { ref, watch } from "vue";
-import type { ILocalSettings } from "@/types/config";
+import type { ILocalSettings } from "@/types/ILocalSettings";
 
 /**
  * localStorage 鍵名常數
